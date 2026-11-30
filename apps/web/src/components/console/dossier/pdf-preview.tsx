@@ -1,7 +1,41 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Spinner } from "@/components/ui/spinner";
 import { apiDownload, ApiRequestError } from "@/lib/api";
+
+/** After this long a preview that is still loading gets a way out: the download. */
+const SLOW_MS = 8000;
+
+/**
+ * The page about to appear, in proportion: a sheet with its edge, a spinner and what is
+ * happening. The decision beside it already works, the automatic check is there. Past 8 s it
+ * offers the file itself.
+ */
+export function PreviewLoading({ onDownload }: { onDownload: () => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+  return (
+    <div role="status" className="grid min-h-[70dvh] place-items-center p-6">
+      <div className="grid aspect-[3/4] h-[min(70dvh,calc(100dvh-9rem))] max-w-full place-content-center justify-items-center gap-3 rounded-xs border border-line bg-surface p-6 text-center">
+        <Spinner className="size-5 text-ink-3" />
+        <p className="text-[0.8125rem] text-ink-3">Carico l’anteprima…</p>
+        {slow && (
+          <button
+            type="button"
+            onClick={onDownload}
+            className="text-[0.8125rem] font-semibold text-stamp underline underline-offset-2"
+          >
+            Non si carica? Scarica il file
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 type State =
   { kind: "loading" } | { kind: "ready"; src: string } | { kind: "error"; message: string | null };
@@ -10,7 +44,15 @@ type State =
  * Files are always served as attachments (a citizen's upload must never render as a page of
  * this origin), so the PDF is fetched and shown from a local blob URL instead.
  */
-export function PdfPreview({ url, title }: { url: string; title: string }) {
+export function PdfPreview({
+  url,
+  title,
+  onDownload,
+}: {
+  url: string;
+  title: string;
+  onDownload: () => void;
+}) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
@@ -35,18 +77,7 @@ export function PdfPreview({ url, title }: { url: string; title: string }) {
     };
   }, [url]);
 
-  if (state.kind === "loading") {
-    return (
-      // The page about to appear, at A4 proportions: the panel keeps its shape while it loads.
-      <div role="status" className="grid min-h-[70dvh] place-items-center p-6">
-        <span className="sr-only">Caricamento del documento</span>
-        <div
-          aria-hidden
-          className="aspect-[1/1.414] h-[min(70dvh,calc(100dvh-9rem))] max-w-full animate-pulse rounded-xs bg-surface shadow-raised ring-1 ring-line"
-        />
-      </div>
-    );
-  }
+  if (state.kind === "loading") return <PreviewLoading onDownload={onDownload} />;
   if (state.kind === "error") {
     return (
       <p role="alert" className="mx-auto max-w-sm p-8 text-center text-body-sm text-ink-2">

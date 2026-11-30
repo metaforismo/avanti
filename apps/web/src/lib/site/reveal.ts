@@ -4,9 +4,14 @@
  * What is already on screen at that point is marked revealed first, so it never blinks; only
  * what is below the fold gets the hidden starting state, from a <style> added at the same time.
  */
+// Screen only: a printed page (or a PDF saved for the archive) is never scrolled, so nothing in
+// it may wait for a reveal.
 const HIDDEN = [
+  "@media screen{",
   "[data-reveal]:not([data-revealed]),[data-reveal=stagger]:not([data-revealed])>*{opacity:0;transform:translate3d(0,var(--reveal-distance),0)}",
-  "[data-reveal=stagger]:not([data-revealed]){opacity:1;transform:none}",
+  "[data-reveal=stagger]:not([data-revealed]),[data-reveal=fade]:not([data-revealed]){transform:none}",
+  "[data-reveal=stagger]:not([data-revealed]){opacity:1}",
+  "}",
 ].join("");
 
 const STYLE_ID = "site-reveal";

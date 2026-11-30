@@ -11,11 +11,7 @@ export function RuleList({ items, label }: { items: readonly Rule[]; label: stri
     <div className="bg-surface py-20 lg:py-28">
       <ol aria-label={label} className="frame grid gap-y-14 lg:gap-y-20">
         {items.map((item) => (
-          <li
-            key={item.title}
-            data-reveal="stagger"
-            className="grid gap-x-6 gap-y-3 lg:grid-cols-12"
-          >
+          <li key={item.title} data-reveal="fade" className="grid gap-x-6 gap-y-3 lg:grid-cols-12">
             <h2 className="font-display text-[clamp(1.5rem,1.1rem+1.4vw,2.25rem)] leading-[1.1] font-semibold tracking-[-0.008em] text-balance lg:col-span-5">
               {item.title}
             </h2>

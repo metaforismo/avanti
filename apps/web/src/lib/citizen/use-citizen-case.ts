@@ -18,6 +18,7 @@ import {
   withRetryKey,
 } from "@/lib/idempotency";
 import { casePath } from "./case-path";
+import { loadCatalog } from "./catalog-loader";
 import { createLimiter } from "./limiter";
 import { prepareUpload } from "./prepare-upload";
 
@@ -26,8 +27,22 @@ export type LoadState =
   | { kind: "error"; code: ErrorCode | "network" }
   | { kind: "ready"; data: CitizenCase };
 
-/** Server messages are only shown for validation errors, which the API localizes. */
-export type ActionError = { code: ErrorCode | "network"; serverMessage: string | null };
+/** The case as the server page read it (lib/citizen/load-case); null: the browser reads it. */
+export type InitialCase =
+  | { kind: "ready"; data: CitizenCase }
+  | { kind: "error"; code: "not_found" | "link_expired" }
+  | null;
+
+/**
+ * Server messages are only shown for validation errors, which the API localizes. `fields` names
+ * the inputs the server refused: the form marks them in its own words. «gone»: what the action
+ * was about no longer exists (deleted in another tab), while the case and the link are fine.
+ */
+export type ActionError = {
+  code: ErrorCode | "network" | "gone";
+  serverMessage: string | null;
+  fields: Record<string, string> | null;
+};
 
 export type PendingUpload = {
   id: string;
@@ -35,6 +50,8 @@ export type PendingUpload = {
   checklistItemId: string | null;
   progress: number;
   error: ErrorCode | "network" | "compress" | null;
+  /** The server's own words for this file (a PDF with too many pages), in the case language. */
+  message: string | null;
   /** The photo as the citizen took it, to show it while it goes up; null for PDFs and HEIC. */
   previewUrl: string | null;
 };
@@ -56,7 +73,7 @@ function uploadWithProgress(
   body: FormData,
   key: string,
   onProgress: (fraction: number) => void,
-): Promise<CitizenCase> {
+): Promise<{ data: CitizenCase; status: number }> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     let watchdog = 0;
@@ -82,13 +99,17 @@ function uploadWithProgress(
     xhr.ontimeout = lost;
     xhr.onload = () => {
       window.clearTimeout(watchdog);
-      if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.response as CitizenCase);
-      const payload = xhr.response as { error?: { code?: ErrorCode; message?: string } } | null;
+      if (xhr.status >= 200 && xhr.status < 300)
+        return resolve({ data: xhr.response as CitizenCase, status: xhr.status });
+      const payload = xhr.response as {
+        error?: { code?: ErrorCode; message?: string; fields?: Record<string, string> };
+      } | null;
       reject(
         new ApiRequestError(
           xhr.status,
           payload?.error?.code ?? (xhr.status === 413 ? "file_too_large" : "internal"),
           payload?.error?.message ?? "",
+          payload?.error?.fields,
         ),
       );
     };
@@ -113,10 +134,18 @@ async function readCase(path: string, retries: number): Promise<CitizenCase> {
   }
 }
 
-export function useCitizenCase(token: string) {
-  const [state, setState] = useState<LoadState>({ kind: "loading" });
+export function useCitizenCase(token: string, initial: InitialCase = null) {
+  const [state, setState] = useState<LoadState>(initial ?? { kind: "loading" });
   const [pending, setPending] = useState<string | null>(null);
   const [actionError, setActionError] = useState<ActionError | null>(null);
+  // Kept apart from actionError: the language menu is in the header, on every step, and the
+  // «Fatto» page shows no action errors. A failed switch must never pass in silence.
+  const [languageError, setLanguageError] = useState<ActionError | null>(null);
+  // The last upload sent nothing new: these exact bytes were already there. Shown where the
+  // citizen picked the file (the item, or «any document» for null).
+  const [duplicateUpload, setDuplicateUpload] = useState<{ checklistItemId: string | null } | null>(
+    null,
+  );
   const [uploads, setUploads] = useState<PendingUpload[]>([]);
   // Assistant replies only answer free text; after a tapped answer they would be stale.
   const [lastTurn, setLastTurn] = useState<IntakeTurn["type"] | null>(null);
@@ -151,14 +180,20 @@ export function useCitizenCase(token: string) {
   const keys = useRef(createRetryKeys());
 
   const loadedAt = useRef(0);
+  // Bumped by every change the citizen makes. A read that left before one answers about the
+  // case as it was: applied, it would bring back a document just deleted (QA-03).
+  const version = useRef(0);
 
   const read = useCallback(
     async (retries: number) => {
+      const started = version.current;
       try {
         const data = await readCase(base, retries);
+        if (version.current !== started) return;
         loadedAt.current = Date.now();
         setState({ kind: "ready", data });
       } catch (error) {
+        if (version.current !== started) return;
         setState((current) =>
           // A failed background refresh must not wipe a case the citizen is looking at.
           current.kind === "ready" && errorCode(error) === "network"
@@ -177,12 +212,40 @@ export function useCitizenCase(token: string) {
     return load();
   }, [load]);
 
+  const readOnMount = useRef(initial === null);
   useEffect(() => {
+    if (!readOnMount.current) {
+      // Read with the page: the refresh on return counts from now.
+      loadedAt.current = Date.now();
+      return;
+    }
     // Initial fetch: setState happens after the await, not synchronously in the effect.
     // It leaves with the page's scripts, when a slow connection is busiest: one lost request
     // is tried again before the citizen is asked to.
     void read(1);
   }, [read]);
+
+  /**
+   * An action answered 404. The link and a document share that answer: ask for the case. If it
+   * is still there only the document was gone (deleted in another tab): show the case as it is
+   * and say so. Only a case that is gone too means the link is no longer valid.
+   */
+  const confirmLink = useCallback(
+    async (report: (error: ActionError) => void) => {
+      version.current += 1;
+      try {
+        const data = await readCase(base, 1);
+        loadedAt.current = Date.now();
+        setState({ kind: "ready", data });
+        report({ code: "gone", serverMessage: null, fields: null });
+      } catch (error) {
+        const code = errorCode(error);
+        if (code === "not_found" || code === "link_expired") setState({ kind: "error", code });
+        else report({ code, serverMessage: null, fields: null });
+      }
+    },
+    [base],
+  );
 
   // Operators may change the case (requests, verification): refresh when the citizen returns.
   useEffect(() => {
@@ -210,23 +273,34 @@ export function useCitizenCase(token: string) {
   }, [analysing, load]);
 
   const run = useCallback(
-    async <T>(key: string, action: () => Promise<T>): Promise<T | undefined> => {
+    async <T>(
+      key: string,
+      action: () => Promise<T>,
+      report: (error: ActionError | null) => void = setActionError,
+    ): Promise<T | undefined> => {
       inFlight.current += 1;
+      version.current += 1;
       setPending(key);
-      setActionError(null);
+      report(null);
       try {
         return await action();
       } catch (error) {
         const code = errorCode(error);
-        if (code === "link_expired" || code === "not_found") setState({ kind: "error", code });
+        if (code === "link_expired") setState({ kind: "error", code });
+        else if (code === "not_found") await confirmLink(report);
         else {
           // The case changed elsewhere (another phone, a sent case, the desk): retrying the same
           // action would fail forever, so show the case as it is now.
           if (code === "conflict") void load();
-          setActionError({
+          const fields =
+            code === "bad_request" && error instanceof ApiRequestError && error.fields
+              ? error.fields
+              : null;
+          report({
             code,
             serverMessage:
               code === "bad_request" && error instanceof ApiRequestError ? error.message : null,
+            fields,
           });
         }
         return undefined;
@@ -235,11 +309,14 @@ export function useCitizenCase(token: string) {
         setPending((current) => (current === key ? null : current));
       }
     },
-    [load],
+    [confirmLink, load],
   );
 
   const apply = useCallback((data: CitizenCase | undefined) => {
-    if (data) setState({ kind: "ready", data });
+    if (data) {
+      version.current += 1;
+      setState({ kind: "ready", data });
+    }
     return data;
   }, []);
 
@@ -259,10 +336,23 @@ export function useCitizenCase(token: string) {
     [apply, base, run],
   );
 
+  // The page changes language in one go: the case in the new language and the interface strings,
+  // downloaded together. A catalog that cannot be downloaded is a lost connection.
   const setLanguage = useCallback(
     (language: Language) =>
-      run("language", () =>
-        apiFetch<CitizenCase>(`${base}/language`, { method: "PUT", body: { language } }),
+      run(
+        "language",
+        async () => {
+          const strings = loadCatalog(language).catch(() => {
+            throw new ApiRequestError(0, "internal", "network");
+          });
+          const [data] = await Promise.all([
+            apiFetch<CitizenCase>(`${base}/language`, { method: "PUT", body: { language } }),
+            strings,
+          ]);
+          return data;
+        },
+        setLanguageError,
       ).then(apply),
     [apply, base, run],
   );
@@ -327,6 +417,8 @@ export function useCitizenCase(token: string) {
       prepared = false,
     ) => {
       const id = crypto.randomUUID();
+      version.current += 1;
+      setDuplicateUpload(null);
       uploadFiles.current.set(id, { file, checklistItemId, key, prepared });
       // HEIC is not drawn by most browsers: it would show a broken image.
       const previewUrl =
@@ -338,7 +430,15 @@ export function useCitizenCase(token: string) {
         setUploads((list) => list.map((u) => (u.id === id ? { ...u, ...update } : u)));
       setUploads((list) => [
         ...list,
-        { id, fileName: file.name, checklistItemId, progress: 0, error: null, previewUrl },
+        {
+          id,
+          fileName: file.name,
+          checklistItemId,
+          progress: 0,
+          error: null,
+          message: null,
+          previewUrl,
+        },
       ]);
 
       // Several photos at once wait in line: resizing them all together strains older phones,
@@ -356,24 +456,30 @@ export function useCitizenCase(token: string) {
         if (checklistItemId) body.append("checklistItemId", checklistItemId);
         inFlight.current += 1;
         try {
-          const data = await uploadWithProgress(`${base}/documents`, body, key, (p) =>
+          const { data, status } = await uploadWithProgress(`${base}/documents`, body, key, (p) =>
             patch({ progress: p }),
           );
           setUploads((list) => list.filter((u) => u.id !== id));
           uploadFiles.current.delete(id);
           forgetPreview(id);
+          // 200 instead of 201: the same bytes were already on this item, nothing was added.
+          if (status === 200) setDuplicateUpload({ checklistItemId });
           apply(data);
         } catch (error) {
           const code = errorCode(error);
-          if (code === "link_expired" || code === "not_found") setState({ kind: "error", code });
+          if (code === "link_expired") setState({ kind: "error", code });
+          else if (code === "not_found") void confirmLink(setActionError);
           if (code === "conflict") void load();
-          patch({ error: code });
+          patch({
+            error: code,
+            message: error instanceof ApiRequestError && error.fields?.file ? error.message : null,
+          });
         } finally {
           inFlight.current -= 1;
         }
       });
     },
-    [apply, base, load, forgetPreview],
+    [apply, base, confirmLink, load, forgetPreview],
   );
 
   const dismissUpload = useCallback(
@@ -400,6 +506,10 @@ export function useCitizenCase(token: string) {
     pending,
     actionError,
     clearActionError: () => setActionError(null),
+    languageError,
+    clearLanguageError: () => setLanguageError(null),
+    duplicateUpload,
+    clearDuplicateUpload: () => setDuplicateUpload(null),
     uploads,
     lastTurn,
     unavailablePractice,

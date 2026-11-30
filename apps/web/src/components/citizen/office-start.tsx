@@ -2,6 +2,7 @@
 
 import { Check, Clock, History, MapPin, Phone, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Language, Office, OrganizationPublic, StartIntakeResponse } from "@avanti/contracts";
@@ -14,15 +15,27 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { officePlace } from "@/lib/office-place";
 import { forgetCase, recallCase, rememberCase } from "@/lib/citizen/local-cases";
-import { errorMessage, format, LANGUAGE_NAMES, messagesFor } from "@/lib/citizen/messages";
+import {
+  cachedCatalog,
+  loadCatalog,
+  provideCatalog,
+  useCatalog,
+  type Catalog,
+} from "@/lib/citizen/catalog-loader";
+import { errorMessage, format, it, LANGUAGE_NAMES } from "@/lib/citizen/messages-core";
 import { cn } from "@/lib/cn";
 import { browserLanguage, directionOf, useDocumentLanguage } from "@/lib/citizen/document-language";
 import { ErrorScreen } from "./error-screen";
-import { PrivacySheet } from "./privacy-sheet";
 import { rise } from "./motion";
 import "./citizen.css";
 
 const NON_LATIN = new Set<Language>(["ar", "bn"]);
+
+// The notice opens on demand: its code is fetched with the next screen's, after load.
+const loadPrivacy = () => import("./privacy-sheet");
+const PrivacySheet = dynamic(() => loadPrivacy().then((module) => module.PrivacySheet), {
+  ssr: false,
+});
 
 /**
  * The language radio checked in the page. Before hydration only the DOM knows what the citizen
@@ -57,14 +70,23 @@ export type OfficeInfo = { office: Office; organization: OrganizationPublic };
 export function OfficeStart({
   officeSlug,
   initial,
+  initialLanguage = "it",
+  catalog,
 }: {
   officeSlug: string;
   /** Loaded with the page when possible; otherwise fetched here. */
   initial: OfficeInfo | "missing" | null;
+  /** The phone's language as the server read it from Accept-Language. */
+  initialLanguage?: Language;
+  /** Its interface strings, when it is not Italian. */
+  catalog?: Catalog;
 }) {
+  if (catalog) provideCatalog(initialLanguage, catalog);
   const router = useRouter();
   const [info, setInfo] = useState<OfficeInfo | "missing" | "error" | null>(initial);
-  const [language, setLanguage] = useState<Language>("it");
+  // The language picked; the page shows it as soon as its strings are here.
+  const [language, setLanguage] = useState<Language>(initialLanguage);
+  const [noticeMounted, setNoticeMounted] = useState(false);
   const [consentError, setConsentError] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -90,13 +112,14 @@ export function OfficeStart({
   // Client-only values (browser language, local storage) are read after hydration.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      // A language other than the default, checked already, was the citizen's own choice.
+      // A language other than the one the page came in, checked already, was the citizen's own
+      // choice.
       const picked = checkedLanguage(document);
-      setLanguage(picked && picked !== "it" ? picked : browserLanguage());
+      setLanguage(picked && picked !== initialLanguage ? picked : browserLanguage());
       setResumeToken(recallCase(officeSlug));
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [officeSlug]);
+  }, [officeSlug, initialLanguage]);
 
   // The next screen's code downloads while the citizen reads and chooses: on a slow connection
   // it was most of the wait after «Inizia». It starts after this page's own fonts and icons,
@@ -108,10 +131,11 @@ export function OfficeStart({
     let timer = 0;
     const prefetch = () => {
       timer = window.setTimeout(() => {
-        prefetched.current = import("./citizen-app").then(
+        prefetched.current = Promise.all([import("./citizen-app"), import("./need-step")]).then(
           () => true,
           () => false,
         );
+        loadPrivacy().catch(() => {});
       }, 300);
     };
     if (document.readyState === "complete") prefetch();
@@ -122,9 +146,15 @@ export function OfficeStart({
     };
   }, [officeReady]);
 
-  const m = messagesFor(language);
-  const dir = directionOf(language);
-  useDocumentLanguage(language);
+  // Until the picked language's strings arrive, the page stays in the one it shows.
+  const strings = useCatalog(language) ?? { m: it, language: "it" as const };
+  const m = strings.m;
+  const shown = strings.language;
+  const dir = directionOf(shown);
+  useDocumentLanguage(shown);
+  useEffect(() => {
+    document.title = `${m.start.pageTitle} · Avanti`;
+  }, [m]);
 
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -155,10 +185,12 @@ export function OfficeStart({
       if ((await prefetched.current) === false) window.location.assign(path);
       else router.push(path);
     } catch (error) {
+      // Told in the language just picked: its strings may still be on their way.
+      const strings = await loadCatalog(chosen).catch(() => cachedCatalog(chosen) ?? m);
       setStarting(false);
       setStartError(
         errorMessage(
-          messagesFor(chosen),
+          strings,
           error instanceof ApiRequestError
             ? error.status === 0
               ? "network"
@@ -172,7 +204,7 @@ export function OfficeStart({
   if (info === "missing" || info === "error") {
     return (
       <ErrorScreen
-        lang={language}
+        lang={shown}
         dir={dir}
         retryLabel={m.common.retry}
         title={info === "missing" ? m.start.officeNotFound : m.errors.generic}
@@ -185,7 +217,7 @@ export function OfficeStart({
   const orgName = info?.organization.name ?? "";
 
   return (
-    <div lang={language} dir={dir} className="min-h-dvh">
+    <div lang={shown} dir={dir} className="min-h-dvh">
       <header className="bg-surface shadow-[0_1px_0_var(--line)]">
         <div className="mx-auto flex max-w-xl items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4">
           {info ? (
@@ -249,15 +281,11 @@ export function OfficeStart({
           />
         )}
 
-        <h1
-          {...rise(
-            0,
-            "font-display text-[clamp(1.75rem,9vw,2.125rem)] leading-[1.04] font-bold tracking-[-0.03em] sm:text-[2.75rem]",
-          )}
-        >
+        {/* The first paint's largest text (LCP): it rises, but is never transparent or late. */}
+        <h1 className="cz-lcp font-display text-[clamp(1.75rem,9vw,2.125rem)] leading-[1.04] font-bold tracking-[-0.03em] sm:text-[2.75rem]">
           {m.start.title}
         </h1>
-        <p {...rise(1, "mt-3 text-[1.0625rem] text-ink-2")}>{m.start.lead}</p>
+        <p className="cz-lcp mt-3 text-[1.0625rem] text-ink-2">{m.start.lead}</p>
         <p
           {...rise(
             1,
@@ -282,6 +310,9 @@ export function OfficeStart({
                   className={cn(
                     "flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-xl bg-surface px-4 text-[1.0625rem] ring-1 ring-line transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) select-none ring-inset active:scale-[0.97]",
                     "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-stamp",
+                    // Windows high contrast drops shadows, rings included: a transparent outline is
+                    // drawn in the system colour instead.
+                    "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-transparent",
                     // From the radio, not from state: a choice made before hydration shows too.
                     "group has-checked:bg-stamp-wash has-checked:font-semibold has-checked:text-stamp has-checked:shadow-raised has-checked:ring-2 has-checked:ring-stamp",
                   )}
@@ -291,7 +322,10 @@ export function OfficeStart({
                     name="language"
                     value={code}
                     checked={language === code}
-                    onChange={() => setLanguage(code)}
+                    onChange={() => {
+                      loadCatalog(code).catch(() => {});
+                      setLanguage(code);
+                    }}
                     className="sr-only"
                   />
                   {/* System font for the other scripts' names: one word isn't worth a 100–200 KB font
@@ -345,6 +379,7 @@ export function OfficeStart({
                   rel="noopener"
                   onClick={(event) => {
                     event.preventDefault();
+                    setNoticeMounted(true);
                     setNoticeOpen(true);
                   }}
                   className="inline-flex min-h-8 items-center font-semibold text-stamp underline underline-offset-2"
@@ -385,6 +420,9 @@ export function OfficeStart({
                       "peer-checked:bg-stamp peer-checked:ring-stamp peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stamp",
                       "[&>svg]:scale-0 [&>svg]:transition-transform [&>svg]:duration-200 [&>svg]:ease-(--ease-out) peer-checked:[&>svg]:scale-100",
                       consentError && "ring-danger",
+                      // Windows high contrast (forced colors) removes rings and backgrounds: the
+                      // box keeps a system-colour border and its tick (perf audit A4).
+                      "forced-colors:border-2 forced-colors:border-[CanvasText] forced-colors:bg-[Canvas] forced-colors:[forced-color-adjust:none] peer-checked:forced-colors:border-[Highlight] peer-checked:forced-colors:bg-[Highlight] forced-colors:[&>svg]:text-[HighlightText]",
                     )}
                   >
                     <Check className="size-3.5 text-on-stamp" strokeWidth={3.5} />
@@ -413,13 +451,15 @@ export function OfficeStart({
             </div>
           </div>
         </Form>
-        <PrivacySheet
-          open={noticeOpen}
-          onOpenChange={setNoticeOpen}
-          m={m}
-          language={language}
-          orgName={orgName}
-        />
+        {noticeMounted && (
+          <PrivacySheet
+            open={noticeOpen}
+            onOpenChange={setNoticeOpen}
+            m={m}
+            language={shown}
+            orgName={orgName}
+          />
+        )}
 
         {info && (info.office.address || info.office.phone) && (
           <address {...rise(5, "mt-8 grid gap-1 rounded-xl bg-sunk/70 p-2 text-ink-2 not-italic")}>

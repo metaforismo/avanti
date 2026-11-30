@@ -17,7 +17,12 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Spinner } from "@/components/ui/spinner";
 import { useAssistant, type AssistantFocus, type AssistantTurn } from "@/lib/citizen/assistant";
-import { errorMessage, plural, type CitizenMessages, type Widen } from "@/lib/citizen/messages";
+import {
+  errorMessage,
+  plural,
+  type CitizenMessages,
+  type Widen,
+} from "@/lib/citizen/messages-core";
 import type { View } from "@/lib/citizen/view";
 import { cn } from "@/lib/cn";
 import { AssistantAvatar, ChatBubble, Thinking } from "./chat-bubble";
@@ -126,7 +131,7 @@ export function AssistantSheet({
                         type="button"
                         disabled={assistant.pending !== null}
                         onClick={() => void assistant.ask(text, focus)}
-                        className="group flex w-full items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none active:bg-sunk disabled:opacity-50"
+                        className="group flex w-full items-center gap-3 px-4 py-3.5 text-start transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none focus-visible:ring-inset active:bg-sunk disabled:opacity-50"
                       >
                         <span className="min-w-0 flex-1">{text}</span>
                         <ArrowUpRight

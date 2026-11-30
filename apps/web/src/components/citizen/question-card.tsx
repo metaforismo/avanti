@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { useOpenAssistant } from "@/lib/citizen/assistant";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 import type { CitizenCaseApi } from "@/lib/citizen/use-citizen-case";
 import { cn } from "@/lib/cn";
 import { Bidi } from "./bidi";

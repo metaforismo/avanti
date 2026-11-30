@@ -1,6 +1,6 @@
 import { expect, request, test, type Page } from "@playwright/test";
 import type { ConversationState } from "@avanti/contracts";
-import { apiLogIn, finishInterview, origin, startCase } from "./helpers";
+import { apiLogIn, finishInterview, origin, startCase, citizenReady } from "./helpers";
 
 const PNG = {
   name: "documento.png",
@@ -16,6 +16,7 @@ async function openDocuments(page: Page) {
   await finishInterview(page, token);
   await page.goto(`/pratica/${token}`);
   await expect(page.getByRole("heading", { name: "I documenti da preparare" })).toBeVisible();
+  await citizenReady(page);
   return token;
 }
 

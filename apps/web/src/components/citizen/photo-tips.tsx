@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Camera, ChevronDown, Files, Frame, Sun, ZapOff } from "lucide-react";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 
 /**
  * Most unusable uploads are bad photos, and every one costs the CAF a phone call.

@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { PageCta, PageHero } from "@/components/landing/page-hero";
 import { RuleList } from "@/components/landing/rule-list";
+import { sitePage } from "@/lib/site/metadata";
 
-export const metadata: Metadata = {
+export const metadata = sitePage({
   title: "Accessibilità",
   description:
     "Come Avanti è pensato per chi usa uno screen reader, la tastiera, una lingua diversa dall’italiano o un telefono vecchio, e cosa verifichiamo a ogni rilascio.",
-};
+  path: "/accessibilita",
+});
 
 // Only what the product does and what the automated suite checks: no conformance claims.
 const PRACTICES = [

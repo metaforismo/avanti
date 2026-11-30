@@ -24,7 +24,7 @@ export class ApiFailure extends Error {
     public code: ErrorCode,
     public status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 415 | 429 | 500 | 503,
     message: string,
-    /** Safe, per-field messages (`ApiError.error.fields`). */
+    /** Safe per-field messages (`ApiError.error.fields`), keyed by dotted path: never the values. */
     public fields?: Record<string, string>,
   ) {
     super(message);

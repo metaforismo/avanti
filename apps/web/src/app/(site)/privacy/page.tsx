@@ -1,8 +1,13 @@
-import type { Metadata } from "next";
 import { PageHero } from "@/components/landing/page-hero";
 import { Notice } from "@/components/ui/notice";
+import { sitePage } from "@/lib/site/metadata";
 
-export const metadata: Metadata = { title: "Privacy" };
+export const metadata = sitePage({
+  title: "Privacy",
+  description:
+    "Informativa privacy di Avanti: chi tratta i dati delle pratiche preparate con Avanti e del modulo del pilota, quali dati, per quanto tempo e come esercitare i diritti.",
+  path: "/privacy",
+});
 
 const SECTIONS = [
   {

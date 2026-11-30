@@ -14,7 +14,7 @@ function Card({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div
       data-ui
-      className="field-card w-full max-w-[17.5rem] overflow-hidden rounded-[10px] bg-surface text-ink"
+      className="field-card w-full overflow-hidden rounded-[10px] bg-surface text-ink sm:max-w-[17.5rem]"
     >
       <p className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5 text-[0.8125rem]">
         <span className="font-semibold">{label}</span>
@@ -150,33 +150,32 @@ const FIELDS = [
   },
 ] as const;
 
-/** Four fields edge to edge: one practice, further along in each. */
-export function HowItWorks({ titleId }: { titleId: string }) {
+/**
+ * Four fields edge to edge: one practice, further along in each. The cards start at the same
+ * height in every field and arrive one after the other (the section's one sequence); the
+ * sentences only appear.
+ */
+export function HowItWorks() {
   return (
     <ol className="grid sm:grid-cols-2 xl:grid-cols-4">
       {FIELDS.map(({ clause, tone, Visual }, i) => (
         <li
           key={clause}
           className={cn(
-            "field relative flex flex-col gap-7 px-[var(--site-margin)] py-10 sm:min-h-[30rem] sm:px-8 sm:py-10 xl:min-h-[34rem]",
+            "field relative flex flex-col justify-between gap-10 px-[var(--site-margin)] pt-10 pb-10 sm:min-h-[30rem] sm:px-8 sm:pt-16 xl:min-h-[34rem]",
             tone,
           )}
         >
-          {i === 0 && (
-            <h2 id={titleId} className="t-sub font-extrabold">
-              Prima dello sportello
-            </h2>
-          )}
           <div
             data-reveal
-            style={{ "--reveal-delay": `${i * 90}ms` } as CSSProperties}
-            className="flex flex-1 items-center sm:justify-center"
+            style={{ "--reveal-delay": `${i * 80}ms` } as CSSProperties}
+            className="flex sm:justify-center"
           >
             <Visual />
           </div>
           <p
-            data-reveal
-            style={{ "--reveal-delay": `${i * 90 + 120}ms` } as CSSProperties}
+            data-reveal="fade"
+            style={{ "--reveal-delay": `${i * 80 + 160}ms` } as CSSProperties}
             className="font-display text-[clamp(1.375rem,1.66vw,1.5rem)] leading-[1.15] font-semibold tracking-[-0.006em] text-balance"
           >
             {clause}

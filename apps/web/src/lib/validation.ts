@@ -3,8 +3,11 @@
  * these only exist to give instant feedback without shipping zod to the browser.
  */
 
-// Same shape the server accepts: something@something.tld, no spaces.
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+// The pattern of the server's `z.string().email()` (zod 4), so the browser never lets through
+// what the server refuses: «ali@caf.it.», «mario..rossi@caf.it», «mário@caf.it».
+// validation.test.ts compares the two.
+const EMAIL =
+  /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 
 export const isEmail = (value: string) => value.length <= 200 && EMAIL.test(value);
 

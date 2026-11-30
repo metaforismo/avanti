@@ -251,11 +251,17 @@ export function OperatorShowcase({ titleId }: { titleId: string }) {
   }, []);
 
   return (
-    <div className="frame grid gap-10 py-24 xl:grid-cols-12 xl:gap-x-6 xl:py-28">
+    <div className="frame grid gap-10 py-24 xl:grid-cols-12 xl:gap-x-6 xl:gap-y-16 xl:py-32">
+      {/* The title on a line of its own, at the size of every other section's: the names of the
+          parts below it are a list, not more headings. First on the phone too. */}
+      <h2 id={titleId} data-reveal className="t-head text-on-contrast xl:col-span-12">
+        Cosa vede l’operatore
+      </h2>
+
       {/* The ticket and the part of the console laid on it. */}
-      <div className="relative xl:col-span-7 xl:col-start-6 xl:row-start-1">
+      <div className="relative xl:col-span-7 xl:col-start-6 xl:row-start-2">
         <div
-          className="relative mx-auto w-full max-w-[36rem] px-[5%]"
+          className="relative mx-auto w-full max-w-[44rem] px-[4%]"
           style={{ paddingBottom: TICKET_BELOW }}
         >
           {PARTS.map((p, i) => {
@@ -295,13 +301,9 @@ export function OperatorShowcase({ titleId }: { titleId: string }) {
         </div>
       </div>
 
-      {/* The names of the parts, the heading as their first line, and what the chosen one does.
-          Top-aligned with the part on the right. */}
-      <div className="xl:col-span-5 xl:col-start-1 xl:row-start-1">
-        <h2 id={titleId} className="t-sub text-on-contrast/70">
-          Cosa vede l’operatore
-        </h2>
-        <ul data-reveal="stagger" className="mt-1" aria-describedby={factId}>
+      {/* The names of the parts and what the chosen one does, top-aligned with the part. */}
+      <div className="xl:col-span-5 xl:col-start-1 xl:row-start-2">
+        <ul data-reveal="stagger" aria-describedby={factId}>
           {PARTS.map((p, i) => (
             <li key={p.name}>
               <button

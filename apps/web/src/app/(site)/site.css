@@ -17,14 +17,17 @@
     --reveal-distance: 22px;
     /* One pair of outer margins for the whole site, header included. */
     --site-margin: clamp(1.25rem, 2.4vw, 2.25rem);
+    /* Height of the sticky header (h-16): anchors and focused fields stop under it. */
+    --site-bar: 4rem;
   }
 
   html:has(.site) {
     scrollbar-color: var(--line-strong) var(--paper);
     scroll-behavior: smooth;
-    /* globals.css reserves room for the citizen's header (144px): here the sections bring their
-       own `scroll-mt` for the 64px bar, and the two would add up. */
-    scroll-padding: 0;
+    /* globals.css reserves room for the citizen's header (144px). Here every anchor, and every
+       field brought into view by focus, stops right under the site's bar; the bar reads its
+       tone from the first pixel under itself, so after a jump it takes the section's colour. */
+    scroll-padding: var(--site-bar) 0 0;
   }
   /* The hero stage bleeds off the right edge: clip it, never scroll sideways. `clip`, not
      `hidden`, keeps the sticky header and sticky headings working. */
@@ -129,6 +132,12 @@
       background-color: var(--ticket-fill-hover, var(--stamp-hover)) !important;
     }
   }
+  /* High contrast drops the fill: an inner border keeps the ticket a visible button. */
+  @media (forced-colors: active) {
+    .ticket-btn {
+      border: 2px solid ButtonText;
+    }
+  }
   /* The bullet: the same slip at text size. */
   .ticket-dot {
     display: inline-block;
@@ -182,6 +191,10 @@
       transform 900ms var(--ease-out-expo);
     transition-delay: var(--reveal-delay, 0ms);
   }
+  /* Text that follows a title only appears: one movement per section is enough. */
+  [data-reveal="fade"] {
+    transition: opacity 300ms var(--ease-out) var(--reveal-delay, 0ms);
+  }
   [data-reveal="stagger"] > :nth-child(2) {
     --reveal-delay: 80ms;
   }
@@ -196,24 +209,23 @@
   }
 
   /*
-   * The hero title, word by word: each word rises out of its own line box. The clip has room
-   * for the ascender of an «f», the descender of a «p» and the marker stroke; the negative
-   * margin gives that room back. The word is transparent for its first moments: a clip with a
-   * hard edge never shows a half-cut letter.
+   * The hero title beside the stage, from 900px: sized on its column (five of twelve) so that
+   * «arriva pronto.» holds one line, never three. Below, the stacked hero keeps t-display.
    */
-  .hero-word {
-    display: inline-block;
-    overflow: clip;
-    padding: 0.14em 0.12em 0.16em;
-    margin: -0.14em -0.12em -0.16em;
-    vertical-align: top;
+  @media (width >= 56.25rem) {
+    /* On the section: the stage beside the title starts at its cap height (page.tsx). */
+    #hero {
+      --hero-size: clamp(3.75rem, 6.6vw, 6rem);
+    }
+    .t-hero {
+      font-size: var(--hero-size);
+    }
   }
-  .hero-word > span {
-    display: inline-block;
-    animation: word-rise 700ms var(--ease-out-expo) both;
-    animation-delay: var(--d, 0ms);
-  }
-  /* The hero arrives on load, from CSS: it must not wait for hydration. */
+  /*
+   * The hero arrives on load, from CSS: it must not wait for hydration. The title and the line
+   * under it are not part of it: they are the largest text of the page and are painted with the
+   * first frame (an entrance from opacity 0 delays the LCP by half a second on a phone).
+   */
   .hero-in {
     animation: site-rise var(--dur, 700ms) var(--ease-out-expo) both;
     animation-delay: var(--d, 0ms);
@@ -224,14 +236,18 @@
    * below its place while the work on it settles from a slightly larger scale. Transform and
    * opacity only (a clip-path shutter would repaint the whole stage every frame).
    */
+  /* Opacity and movement on two clocks: the blue is full after 240ms, while the stage is still
+     rising, so it never shows washed out over the paper. */
   .stage-open {
-    animation: stage-rise 1100ms var(--ease-out-expo) both;
-    animation-delay: var(--d, 0ms);
+    animation:
+      site-fade 240ms var(--ease-out) var(--d, 0ms) both,
+      stage-rise 1100ms var(--ease-out-expo) var(--d, 0ms) both;
   }
   .stage-open > .stage-settle {
     transform-origin: 0 0;
-    animation: stage-settle 1300ms var(--ease-out-expo) both;
-    animation-delay: calc(var(--d, 0ms) + 60ms);
+    animation:
+      site-fade 240ms var(--ease-out) calc(var(--d, 0ms) + 60ms) both,
+      stage-settle 1300ms var(--ease-out-expo) calc(var(--d, 0ms) + 60ms) both;
   }
 
   /* The hero stage: a flat stamp-blue field with the ticket's notch cut into its left edge. */
@@ -259,7 +275,7 @@
     border-radius: 0.06em;
     background: var(--marker);
     transform-origin: left center;
-    animation: marker-draw 500ms var(--ease-out-expo) 640ms both;
+    animation: marker-draw 500ms var(--ease-out-expo) 200ms both;
   }
   [dir="rtl"] .marker-draw::before {
     transform-origin: right center;
@@ -275,7 +291,8 @@
   .flow-pulse {
     animation: flow-pulse 620ms var(--ease-out) both;
   }
-  @media (width >= 48rem) {
+  /* Side by side when the demo's own box is wide enough (intake-demo.tsx, @container). */
+  @container (width >= 34rem) {
     .flow-dot {
       animation-name: flow-x;
     }
@@ -283,6 +300,36 @@
   [dir="rtl"] .flow-dot {
     --flow-dir: -1;
   }
+  /*
+   * The demo before React runs (intake-demo.tsx): the server sends the finished dossier, drawn
+   * here in its starting look. A zero-length animation holds the start (backwards fill) and,
+   * if the scripts never come, lets the finished state through after 8 s.
+   */
+  [data-demo="static"] :is(.demo-show, .demo-bar, .demo-mark) {
+    animation: demo-hidden 0s linear 8s both;
+  }
+  [data-demo="static"] .demo-bar {
+    animation-name: demo-shown;
+  }
+  [data-demo="static"] .demo-mark {
+    animation-name: demo-unmarked;
+  }
+  @keyframes demo-hidden {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes demo-shown {
+    from {
+      opacity: 1;
+    }
+  }
+  @keyframes demo-unmarked {
+    from {
+      background-size: 0% 0.95em;
+    }
+  }
+
   /* The row of the dossier that just got its fact: one flash of the marker, then gone. */
   .land-flash {
     animation: land-flash 1100ms var(--ease-out) both;
@@ -324,6 +371,68 @@
   }
 
   /*
+   * The slider of «Quante DSU fate in un anno?»: a 6px track, a 24px knob in the marker, and
+   * 44px of height to touch. Focus is drawn around the knob.
+   */
+  .peak-range {
+    appearance: none;
+    height: 2.75rem;
+    background: transparent;
+    cursor: pointer;
+  }
+  .peak-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--on-stamp) 35%, transparent);
+  }
+  .peak-range::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--on-stamp) 35%, transparent);
+  }
+  .peak-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
+    border-radius: 999px;
+    background: var(--marker);
+    transition: transform 150ms var(--ease-out);
+  }
+  .peak-range::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--marker);
+  }
+  .peak-range:active::-webkit-slider-thumb {
+    transform: scale(1.12);
+  }
+  .peak-range:focus-visible {
+    outline: none;
+  }
+  .peak-range:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 3px var(--stamp),
+      0 0 0 5px var(--marker);
+  }
+  .peak-range:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 3px var(--stamp),
+      0 0 0 5px var(--marker);
+  }
+  @media (forced-colors: active) {
+    .peak-range::-webkit-slider-runnable-track {
+      background: CanvasText;
+    }
+    .peak-range::-webkit-slider-thumb {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+
+  /*
    * The closing band is one link: the field and the word swap colours under the pointer and
    * on keyboard focus.
    */
@@ -348,19 +457,15 @@
   }
   @media (hover: hover) {
     .call-band:hover .call-arrow {
-      transform: translate3d(4px, -4px, 0);
+      transform: translate3d(4px, 0, 0);
     }
+  }
+  /* «Avanti» fills the frame edge to edge: its size follows the frame's inner width (the word
+     is 2.36 times as wide as its size in this cut). */
+  .call-word {
+    font-size: calc((min(100vw, 105rem) - 2 * var(--site-margin)) * 0.42);
   }
 
-  @keyframes word-rise {
-    from {
-      opacity: 0;
-      transform: translate3d(0, 115%, 0);
-    }
-    35% {
-      opacity: 1;
-    }
-  }
   @keyframes site-rise {
     from {
       opacity: 0;
@@ -374,20 +479,12 @@
   }
   @keyframes stage-rise {
     from {
-      opacity: 0;
       transform: translate3d(0, 64px, 0);
-    }
-    40% {
-      opacity: 1;
     }
   }
   @keyframes stage-settle {
     from {
-      opacity: 0;
       transform: scale(1.06);
-    }
-    35% {
-      opacity: 1;
     }
   }
   @keyframes marker-draw {
@@ -502,7 +599,6 @@
       animation-duration: 120ms;
       animation-delay: 0ms;
     }
-    .hero-word > span,
     .hero-in,
     .stage-open,
     .stage-open > .stage-settle,
@@ -521,8 +617,36 @@
     }
     .flow-dot,
     .flow-pulse,
-    .land-flash {
+    .land-flash,
+    [data-demo="static"] :is(.demo-show, .demo-bar, .demo-mark) {
       animation: none;
+    }
+  }
+
+  /*
+   * Printing (the privacy page is archived as a PDF by the CAF): everything visible at once,
+   * nothing moving, and a header that stays at the top of the first page instead of covering
+   * the top of every page.
+   */
+  @media print {
+    .site *,
+    .site *::before,
+    .site *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+    .site [data-reveal],
+    .site [data-reveal] > * {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .site > header {
+      position: static !important;
+    }
+    .site > header [aria-hidden] > div,
+    #salta,
+    #mobile-nav {
+      display: none !important;
     }
   }
 }

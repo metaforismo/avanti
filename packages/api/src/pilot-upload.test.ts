@@ -73,6 +73,8 @@ function upload(
 }
 async function pdf() {
   const pdf = await PDFDocument.create();
+  // Distinct bytes per file: the same file twice on a case is stored once (QA-08).
+  pdf.setTitle(crypto.randomUUID());
   pdf.addPage();
   return pdf;
 }
@@ -299,14 +301,14 @@ it("pilot: a fifth concurrent upload on one case waits its turn; other cases are
     return original(key, bytes);
   });
   try {
-    const bytes = await (await pdf()).save();
-    const requests = Array.from({ length: 4 }, () => upload(bytes));
+    const files = await Promise.all(Array.from({ length: 6 }, async () => (await pdf()).save()));
+    const requests = files.slice(0, 4).map((bytes) => upload(bytes));
     await started;
-    const blocked = await upload(bytes);
+    const blocked = await upload(files[4]!);
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("Retry-After")).toBe("5");
     // Four slow uploads on one case must not lock other citizens out.
-    const elsewhere = upload(bytes, "application/pdf", "ESEMPIO.pdf", other);
+    const elsewhere = upload(files[5]!, "application/pdf", "ESEMPIO.pdf", other);
     release();
     expect((await elsewhere).status).toBe(201);
     expect((await Promise.all(requests)).every((r) => r.status === 201)).toBe(true);

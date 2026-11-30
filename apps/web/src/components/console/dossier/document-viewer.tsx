@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Notice } from "@/components/ui/notice";
 import { Pill } from "@/components/ui/pill";
-import { PdfPreview } from "./pdf-preview";
+import { PdfPreview, PreviewLoading } from "./pdf-preview";
+import { documentReading, type Reading } from "@/lib/console/readings";
 import {
   CHECKLIST_STATUS,
   DECIDED,
@@ -65,6 +66,8 @@ export function DocumentViewer({
     ? dossier.checklist.find((i) => i.id === doc.checklistItemId)
     : undefined;
   const analysis = doc?.analysis;
+  // What the check read is highlighted until the item is verified (as on the dossier's chips).
+  const reading = doc ? documentReading(doc, item) : null;
   // The automatic check thinks the file is something else than the item it was filed under.
   const mismatch = Boolean(
     item &&
@@ -141,6 +144,12 @@ export function DocumentViewer({
     if (done) setRejecting(null);
   };
 
+  const download = async () => {
+    if (!doc) return;
+    const problem = await files.download(url, doc.fileName);
+    setDownloadError(problem ? { doc: doc.id, message: problem } : null);
+  };
+
   // Rebound every render: the handler reads the current item and pending state.
   useEffect(() => {
     if (!doc) return;
@@ -168,7 +177,7 @@ export function DocumentViewer({
   return (
     <Primitive.Root open={Boolean(doc)} onOpenChange={(open) => !open && onClose()}>
       <Primitive.Portal>
-        <Primitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim data-[state=closed]:animate-fade-out" />
+        <Primitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim/60 data-[state=closed]:animate-fade-out" />
         <Primitive.Content
           onOpenAutoFocus={(event) => {
             opener.current = document.activeElement as HTMLElement | null;
@@ -178,9 +187,13 @@ export function DocumentViewer({
             (event.currentTarget as HTMLElement).focus();
           }}
           onCloseAutoFocus={(event) => {
-            if (opener.current?.isConnected) return;
+            // Opened from state (the URL), with no Radix trigger: left alone, focus would fall
+            // on <body>. Back to the chip or button that opened it, else to the list it was in.
             event.preventDefault();
-            document.getElementById("checklist-section")?.focus();
+            const back = opener.current?.isConnected
+              ? opener.current
+              : document.getElementById("checklist-section");
+            back?.focus();
           }}
           className="console-viewer fixed inset-0 z-50 flex flex-col overflow-hidden bg-surface outline-none lg:inset-y-2 lg:start-auto lg:end-2 lg:w-[min(64rem,calc(100vw-1rem))] lg:rounded-lg lg:border lg:border-line xl:w-[min(80rem,calc(100vw-1rem))]"
         >
@@ -194,8 +207,9 @@ export function DocumentViewer({
                     <Primitive.Title className="min-w-0 truncate text-body-sm font-semibold">
                       {item?.title ?? analysis?.detectedLabel ?? doc.fileName}
                     </Primitive.Title>
+                    {/* On a phone the title needs the room: the person is in the decision below. */}
                     {item && memberSuffix(item) && (
-                      <Pill tone="neutral" className="max-w-40 min-w-0">
+                      <Pill tone="neutral" className="max-w-40 min-w-0 max-sm:hidden">
                         <span dir="auto" className="truncate">
                           {memberSuffix(item)}
                         </span>
@@ -230,10 +244,7 @@ export function DocumentViewer({
                 <IconButton
                   label="Scarica il file"
                   disabled={files.pending === url}
-                  onClick={async () => {
-                    const problem = await files.download(url, doc.fileName);
-                    setDownloadError(problem ? { doc: doc.id, message: problem } : null);
-                  }}
+                  onClick={download}
                 >
                   <Download className="size-4.5" aria-hidden />
                 </IconButton>
@@ -248,7 +259,7 @@ export function DocumentViewer({
                 <DocumentRail dossier={dossier} current={doc.id} onNavigate={onNavigate} />
                 <div className="min-h-[60dvh] overflow-auto bg-sunk lg:min-h-0">
                   {doc.mimeType === "application/pdf" ? (
-                    <PdfPreview key={doc.id} url={url} title={doc.fileName} />
+                    <PdfPreview key={doc.id} url={url} title={doc.fileName} onDownload={download} />
                   ) : doc.mimeType === "image/heic" ? (
                     <p className="p-8 text-center text-ink-2">
                       Anteprima HEIC non supportata da questo browser. Scarica il file per aprirlo.
@@ -258,6 +269,7 @@ export function DocumentViewer({
                       key={doc.id}
                       url={url}
                       alt={analysis?.detectedLabel ?? doc.fileName}
+                      onDownload={download}
                     />
                   )}
                 </div>
@@ -352,9 +364,14 @@ export function DocumentViewer({
                             label="Abbinato a"
                             value={item ? withMember(item, ", ") : "Nessuna voce"}
                           />
-                          <Row label="Intestatario" value={analysis.ownerName} />
-                          <Row label="Anno" value={analysis.referenceYear?.toString() ?? null} />
+                          <Row label="Intestatario" value={analysis.ownerName} reading={reading} />
                           <Row
+                            label="Anno"
+                            value={analysis.referenceYear?.toString() ?? null}
+                            reading={reading}
+                          />
+                          <Row
+                            reading={reading}
                             label="Scadenza"
                             value={
                               analysis.expiresOn
@@ -501,8 +518,17 @@ function railState(item: ChecklistItem | undefined) {
   return { label: status.label, dot };
 }
 
-function ImagePreview({ url, alt }: { url: string; alt: string }) {
+function ImagePreview({
+  url,
+  alt,
+  onDownload,
+}: {
+  url: string;
+  alt: string;
+  onDownload: () => void;
+}) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   if (failed)
     return (
       <p role="alert" className="p-8 text-center text-ink-2">
@@ -512,13 +538,22 @@ function ImagePreview({ url, alt }: { url: string; alt: string }) {
     );
   return (
     // A sheet on the desk: the edge shows where the photo ends on the grey background.
-    <div className="grid min-h-full place-items-center p-6">
+    <div className="grid min-h-full place-items-center p-6 [grid-template-areas:'stack']">
+      {!loaded && (
+        <div className="[grid-area:stack]">
+          <PreviewLoading onDownload={onDownload} />
+        </div>
+      )}
       {/* eslint-disable-next-line @next/next/no-img-element -- authenticated private file */}
       <img
         src={url}
         alt={alt}
+        onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        className="max-h-[calc(100dvh-9rem)] rounded-xs bg-surface object-contain shadow-raised ring-1 ring-line"
+        className={cn(
+          "max-h-[calc(100dvh-9rem)] rounded-xs bg-surface object-contain ring-1 ring-line [grid-area:stack]",
+          !loaded && "invisible",
+        )}
       />
     </div>
   );
@@ -637,12 +672,35 @@ function KeyHint({ children }: { children: string }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: string | null }) {
+function Row({
+  label,
+  value,
+  reading,
+}: {
+  label: string;
+  value: string | null;
+  /** Read by the check: highlighted until the item is verified, then ticked. */
+  reading?: Reading | null;
+}) {
   return (
     <>
       <dt className="text-ink-3">{label}</dt>
       <dd className={cn("min-w-0", value ? "font-medium text-ink" : "text-ink-3")}>
-        {value ?? "Non rilevato"}
+        {value && reading ? (
+          <span className="inline-flex max-w-full items-center gap-1">
+            <span className="console-reading" data-confirmed={reading === "confirmed" || undefined}>
+              {value}
+            </span>
+            {reading === "confirmed" && (
+              <Check className="size-3.5 shrink-0 text-stamp" aria-hidden />
+            )}
+            <span className="sr-only">
+              {reading === "confirmed" ? ", confermato" : ", letto da Avanti, da confermare"}
+            </span>
+          </span>
+        ) : (
+          (value ?? "Non rilevato")
+        )}
       </dd>
     </>
   );

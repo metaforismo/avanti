@@ -15,7 +15,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import type { ChecklistItem, CitizenCase, DocumentSummary, Finding } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ import {
   plural,
   type CitizenMessages,
   type Widen,
-} from "@/lib/citizen/messages";
+} from "@/lib/citizen/messages-core";
 import type { CitizenCaseApi, PendingUpload } from "@/lib/citizen/use-citizen-case";
 import { cn } from "@/lib/cn";
 import { directionOf } from "@/lib/citizen/document-language";
@@ -60,6 +60,13 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
   const operatorMessage = data.status === "needs_citizen" ? lastOperatorMessage(data) : null;
   const sections = useFrozenOrder(groupByMember(data, m));
   const request = operatorMessage ? splitRequest(operatorMessage.text, data.checklist) : null;
+  // The bottom bar is portalled to <body>, which exists only in the browser: rendered once
+  // hydrated, as the page arrives already drawn by the server.
+  const mounted = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
 
   // A waiting-room connection comes and goes: when the browser says it is back, what failed while
   // it was away is sent again without a tap the citizen may not know they need. A stall on a Wi-Fi
@@ -240,6 +247,7 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
         <p className="mt-1 text-body-sm text-ink-3">{m.docs.uploadAnyHint}</p>
         <PendingUploads
           uploads={api.uploads.filter((u) => u.checklistItemId === null)}
+          duplicate={api.duplicateUpload?.checklistItemId === null}
           api={api}
           m={m}
         />
@@ -259,43 +267,44 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
 
       {/* Portalled: the step's entrance animation moves its content, and a moving ancestor
           would carry a fixed bar along with it. */}
-      {createPortal(
-        <div
-          lang={data.language}
-          dir={directionOf(data.language)}
-          className="fixed inset-x-0 bottom-0 z-20 animate-dock-in bg-surface shadow-dock"
-        >
-          <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-            {/* On a short screen the button alone: the sentence repeats the count above. */}
-            <p
-              className={cn(
-                "flex items-center gap-2 text-sm [@media(max-height:640px)]:hidden",
-                counts.todo + counts.checking === 0 ? "font-semibold text-ok" : "text-ink-2",
-              )}
-            >
-              {counts.todo + counts.checking === 0 && (
-                <Check className="cz-pop size-4 shrink-0" strokeWidth={3} aria-hidden />
-              )}
-              {counts.todo > 0
-                ? plural(data.language, counts.todo, m.docs.missing)
-                : counts.checking > 0
-                  ? plural(data.language, counts.checking, m.docs.allUploaded)
-                  : m.docs.allDone}
-            </p>
-            {/* While documents are missing, uploading is the next step: the way on stays, quieter. */}
-            <Button
-              size="lg"
-              variant={counts.todo > 0 ? "secondary" : "primary"}
-              className="min-h-14 w-full rounded-xl text-[1.0625rem]"
-              onClick={() => goTo("review")}
-              disabled={api.uploads.some((u) => !u.error)}
-            >
-              {m.docs.toReview}
-            </Button>
-          </div>
-        </div>,
-        document.body,
-      )}
+      {mounted &&
+        createPortal(
+          <div
+            lang={data.language}
+            dir={directionOf(data.language)}
+            className="fixed inset-x-0 bottom-0 z-20 animate-dock-in bg-surface shadow-dock"
+          >
+            <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+              {/* On a short screen the button alone: the sentence repeats the count above. */}
+              <p
+                className={cn(
+                  "flex items-center gap-2 text-sm [@media(max-height:640px)]:hidden",
+                  counts.todo + counts.checking === 0 ? "font-semibold text-ok" : "text-ink-2",
+                )}
+              >
+                {counts.todo + counts.checking === 0 && (
+                  <Check className="cz-pop size-4 shrink-0" strokeWidth={3} aria-hidden />
+                )}
+                {counts.todo > 0
+                  ? plural(data.language, counts.todo, m.docs.missing)
+                  : counts.checking > 0
+                    ? plural(data.language, counts.checking, m.docs.allUploaded)
+                    : m.docs.allDone}
+              </p>
+              {/* While documents are missing, uploading is the next step: the way on stays, quieter. */}
+              <Button
+                size="lg"
+                variant={counts.todo > 0 ? "secondary" : "primary"}
+                className="min-h-14 w-full rounded-xl text-[1.0625rem]"
+                onClick={() => goTo("review")}
+                disabled={api.uploads.some((u) => !u.error)}
+              >
+                {m.docs.toReview}
+              </Button>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -550,7 +559,12 @@ function ChecklistCard({
           ))}
         </ul>
       )}
-      <PendingUploads uploads={uploads} api={api} m={m} />
+      <PendingUploads
+        uploads={uploads}
+        duplicate={api.duplicateUpload?.checklistItemId === item.id}
+        api={api}
+        m={m}
+      />
 
       {item.status !== "verified" &&
         item.status !== "waived" &&
@@ -733,10 +747,13 @@ const RETRYABLE = new Set<PendingUpload["error"]>(["network", "rate_limited", "i
 
 function PendingUploads({
   uploads,
+  duplicate,
   api,
   m,
 }: {
   uploads: PendingUpload[];
+  /** The last file picked here was already on the case: nothing was added (QA-08). */
+  duplicate: boolean;
   api: CitizenCaseApi;
   m: M;
 }) {
@@ -745,12 +762,15 @@ function PendingUploads({
     <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 not-empty:mt-3" aria-live="polite">
       {uploads.map((upload) => {
         const message = upload.error
-          ? upload.error === "compress"
-            ? m.docs.compressFailed
-            : // Upload conflicts are mostly the case limits, not a change made elsewhere.
-              upload.error === "conflict"
-              ? m.errors.generic
-              : errorMessage(m, upload.error)
+          ? // The server's own words, in the case language: a PDF with too many pages.
+            upload.message
+            ? upload.message
+            : upload.error === "compress"
+              ? m.docs.compressFailed
+              : // Upload conflicts are mostly the case limits, not a change made elsewhere.
+                upload.error === "conflict"
+                ? m.errors.generic
+                : errorMessage(m, upload.error)
           : upload.progress >= 1
             ? m.docs.checking
             : m.docs.uploading;
@@ -794,6 +814,19 @@ function PendingUploads({
           </li>
         );
       })}
+      {duplicate && (
+        <li className="flex animate-pop items-center gap-3 rounded-xl bg-sunk p-2.5 ps-3.5 ring-1 ring-line ring-inset">
+          <p className="min-w-0 flex-1 text-sm text-ink-2">{m.docs.duplicate}</p>
+          <button
+            type="button"
+            onClick={api.clearDuplicateUpload}
+            className="grid size-11 shrink-0 place-items-center rounded-full text-ink-3 transition-transform duration-150 ease-(--ease-out) hover:bg-line active:scale-[0.92]"
+            aria-label={m.common.close}
+          >
+            <X className="size-4" aria-hidden />
+          </button>
+        </li>
+      )}
     </ul>
   );
 }
@@ -1067,3 +1100,5 @@ function formatSize(bytes: number, language: string) {
     maximumFractionDigits: megabytes ? 1 : 0,
   }).format(megabytes ? bytes / (1024 * 1024) : Math.max(1, bytes / 1024));
 }
+
+const noSubscribe = () => () => {};

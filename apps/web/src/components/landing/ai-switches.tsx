@@ -73,14 +73,19 @@ export function AiSwitches() {
                   onClick={() => setOn((prev) => prev.map((v, k) => (k === i ? !v : v)))}
                   className={cn(
                     "relative inline-flex h-11 w-[4.5rem] shrink-0 items-center rounded-full p-1 transition-colors duration-200 ease-(--ease-out) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stamp",
+                    // High contrast paints every background as the page: the track gets a border
+                    // and the knob keeps a system colour, filled (Highlight) when on.
+                    "forced-colors:border-2 forced-colors:border-[ButtonText] forced-colors:p-0.5",
                     checked ? "bg-stamp" : "bg-line-field",
                   )}
                 >
                   <span
                     aria-hidden
                     className={cn(
-                      "size-9 rounded-full bg-surface transition-transform duration-200 ease-(--ease-out)",
-                      checked ? "translate-x-7 rtl:-translate-x-7" : "translate-x-0",
+                      "size-9 rounded-full bg-surface transition-transform duration-200 ease-(--ease-out) forced-colors:forced-color-adjust-none",
+                      checked
+                        ? "translate-x-7 rtl:-translate-x-7 forced-colors:bg-[Highlight]"
+                        : "translate-x-0 forced-colors:bg-[ButtonText]",
                     )}
                   />
                 </button>

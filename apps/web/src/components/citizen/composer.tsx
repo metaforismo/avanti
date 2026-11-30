@@ -13,7 +13,8 @@ import {
 } from "react";
 import type { Language } from "@avanti/contracts";
 import { Spinner } from "@/components/ui/spinner";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import { nearLimit } from "@/lib/citizen/limits";
+import { format, type CitizenMessages, type Widen } from "@/lib/citizen/messages-core";
 import { MAX_RECORDING_SECONDS, useVoice, voiceSupported } from "@/lib/citizen/use-voice";
 import { cn } from "@/lib/cn";
 
@@ -72,6 +73,8 @@ export function Composer({
   /** Focus left the box while it was empty and quiet: the caller may fold it back. */
   onIdleBlur?: () => void;
 }) {
+  // The box is uncontrolled: on a page drawn by the server, hydration would wipe a controlled
+  // value typed before it. `text` mirrors the box; `write` changes both.
   const [text, setText] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
   const ownId = useId();
@@ -92,10 +95,16 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
   }, [text, max]);
 
+  const write = (value: string) => {
+    if (field.current) field.current.value = value;
+    setText(value);
+  };
+
   const started = useRef(false);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    if (field.current?.value) setText(field.current.value);
     if (autoStartVoice) void speak();
     else if (autoFocus) field.current?.focus({ preventScroll: true });
     // Once, on mount: the pill hands over the gesture that opened the box.
@@ -104,13 +113,13 @@ export function Composer({
 
   async function submit(event?: FormEvent) {
     event?.preventDefault();
-    const value = text.trim();
+    const value = (field.current?.value ?? text).trim();
     if (busy) return;
     if (!value) {
       field.current?.focus();
       return;
     }
-    if (await onSend(value)) setText("");
+    if (await onSend(value)) write("");
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -130,7 +139,8 @@ export function Composer({
     }
     const transcript = await voice.start();
     if (transcript) {
-      setText((current) => (current ? `${current.trimEnd()} ${transcript}` : transcript));
+      const current = field.current?.value ?? "";
+      write(current ? `${current.trimEnd()} ${transcript}` : transcript);
       requestAnimationFrame(() => field.current?.focus());
     }
   }
@@ -149,6 +159,9 @@ export function Composer({
       ? m.conversation.transcribing
       : voiceNotice;
   const empty = !text.trim();
+  // The limit is the server's: the box says how much room is left before it stops taking text.
+  const counted = nearLimit(text.length, maxLength);
+  const counterId = `${id}-count`;
 
   return (
     <form
@@ -182,11 +195,13 @@ export function Composer({
           id={id}
           dir="auto"
           rows={size === "hero" ? 3 : 1}
-          value={text}
+          defaultValue=""
           maxLength={maxLength}
           placeholder={recording ? "" : placeholder}
           aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
+          aria-describedby={
+            [describedBy, counted ? counterId : null].filter(Boolean).join(" ") || undefined
+          }
           onChange={(e) => {
             setText(e.target.value);
             onTextChange?.();
@@ -221,6 +236,22 @@ export function Composer({
             </span>
           )}
           <span className="ms-auto" />
+          {counted && !recording && (
+            <span
+              id={counterId}
+              className={cn(
+                "tabular shrink-0 px-1 text-sm",
+                text.length >= maxLength ? "font-semibold text-danger" : "text-ink-3",
+              )}
+            >
+              <span aria-hidden dir="ltr">
+                {text.length}/{maxLength}
+              </span>
+              <span className="sr-only">
+                {format(m.conversation.charCount, { n: text.length, max: maxLength })}
+              </span>
+            </span>
+          )}
           {canSpeak && voiceEnabled && (
             <button
               type="button"
