@@ -37,18 +37,21 @@ export function ProposalsCard({
   return (
     <section
       aria-labelledby="proposals-title"
-      className="animate-rise rounded-lg bg-surface p-5 ring-1 ring-line-strong"
+      className="animate-rise rounded-lg bg-surface p-4 ring-1 ring-line-strong min-[360px]:p-5"
     >
       <h2 id="proposals-title" className="flex items-center gap-2 font-semibold">
         <Sparkles className="size-4 text-stamp" aria-hidden />
         {m.conversation.understoodTitle}
       </h2>
-      <p className="mt-0.5 text-sm text-ink-3">{m.conversation.understoodHint}</p>
-      <ul className="mt-3 divide-y divide-line">
+      {/* On a short screen the key must stay above the composer: the hint gives its line back. */}
+      <p className="mt-0.5 text-sm text-ink-3 [@media(max-height:640px)]:sr-only">
+        {m.conversation.understoodHint}
+      </p>
+      <ul className="mt-2 divide-y divide-line">
         {proposals.map((proposal) => {
           const isDropped = dropped.includes(proposal.id);
           return (
-            <li key={proposal.id} className="flex items-start gap-3 py-2.5">
+            <li key={proposal.id} className="flex items-start gap-2 py-2">
               <div
                 className={cn(
                   "min-w-0 flex-1 transition-opacity duration-150",
@@ -102,7 +105,7 @@ export function ProposalsCard({
       <Button
         type="button"
         size="lg"
-        className="ticket-btn mt-4 min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
+        className="ticket-btn mt-3 min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
         loading={busy}
         onClick={() =>
           onConfirm(

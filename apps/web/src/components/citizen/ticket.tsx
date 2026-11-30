@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { CitizenCase } from "@avanti/contracts";
 import { CHEVRON_PATH } from "@/components/brand/mark";
-import { format, type CitizenMessages, type Widen } from "@/lib/citizen/messages-core";
+import { format, plural, type CitizenMessages, type Widen } from "@/lib/citizen/messages-core";
 import { ticketDocuments, ticketNumber } from "@/lib/citizen/ticket";
 import { cn } from "@/lib/cn";
 import { Bidi } from "./bidi";
@@ -66,7 +66,12 @@ export function TicketStub({ data, m, onOpen }: { data: CitizenCase; m: M; onOpe
       aria-haspopup="dialog"
       aria-label={[
         format(m.ticket.open, { number: `${letter} ${digits}`.trim() }),
-        docs ? format(m.docs.progress.other, { done: docs.ready, total: docs.required }) : null,
+        docs
+          ? plural(data.language, docs.required, m.docs.progress, {
+              done: docs.ready,
+              total: docs.required,
+            })
+          : null,
       ]
         .filter(Boolean)
         .join(". ")}
