@@ -32,6 +32,7 @@ export function registerErrors(app: App, logger: ApiOptions["errorLogger"], s?: 
         error: {
           code: failure.code,
           message: failure.message,
+          ...(failure.fields ? { fields: failure.fields } : {}),
           requestId: context.get("requestId"),
         },
       },
