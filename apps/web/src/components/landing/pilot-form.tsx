@@ -3,8 +3,16 @@
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { PilotLeadRequest } from "@avanti/contracts";
-import { isEmail, text } from "@/lib/validation";
+import { isEmail } from "@/lib/validation";
+import {
+  LEAD_MAX_LENGTH,
+  LEAD_MESSAGES,
+  firstLeadField,
+  isLeadField,
+  leadErrors,
+  leadFromForm,
+  type LeadErrors,
+} from "@/lib/site/pilot-lead";
 import { Stamp } from "@/components/brand/desk-objects";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,14 +21,17 @@ import { Form } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 
-type Errors = Partial<Record<string, string>>;
-
-const FIELD_MESSAGES: Record<string, string> = {
-  name: "Scrivi nome e cognome.",
-  organization: "Scrivi il nome del CAF o del patronato.",
-  email: "Controlla l’indirizzo email, per esempio nome@caf.it.",
-  offices: "Indica un numero di sportelli tra 1 e 5000.",
-  privacyAccepted: "Serve il consenso per poterti ricontattare.",
+/*
+ * The contract the API checks, fetched apart from the page (it brings zod with it) and only once
+ * someone starts on the form: the browser then refuses exactly what the server would refuse,
+ * field by field.
+ */
+let contract: Promise<(typeof import("@avanti/contracts"))["PilotLeadRequest"]> | null = null;
+const loadContract = () => {
+  contract ??= import("@avanti/contracts").then((module) => module.PilotLeadRequest);
+  // A chunk that failed to load is tried again on the next attempt.
+  contract.catch(() => (contract = null));
+  return contract;
 };
 
 /** What happens after sending: no promised response time, there is no on-call rota yet. */
@@ -31,11 +42,11 @@ const NEXT_STEPS = [
 ] as const;
 
 /** Optional details, folded away so the form reads as four fields. */
-const DETAIL_FIELDS = ["role", "offices", "message"];
+const DETAIL_FIELDS = ["role", "offices", "message"] as const;
 
 export function PilotForm() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useState<LeadErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState("");
   const detailsRef = useRef<HTMLDetailsElement>(null);
@@ -46,7 +57,7 @@ export function PilotForm() {
     if (status === "sent") doneRef.current?.focus();
   }, [status]);
 
-  function showErrors(form: HTMLFormElement, next: Errors) {
+  function showErrors(form: HTMLFormElement, next: LeadErrors) {
     setErrors(next);
     // The details open only for an error that is inside them: a send with the main fields
     // empty must not make the form grow by itself under the pointer.
@@ -57,7 +68,7 @@ export function PilotForm() {
     // then bring the field to the middle of the screen.
     for (const element of Array.from(form.elements)) {
       const name = element.getAttribute("name");
-      if (!name || !next[name]) continue;
+      if (!isLeadField(name) || !next[name]) continue;
       const field = element as HTMLElement;
       field.focus({ preventScroll: true });
       field.scrollIntoView({
@@ -70,31 +81,26 @@ export function PilotForm() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (status === "sending") return;
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const officesText = text(data.get("offices"));
-    const offices = officesText ? Number(officesText) : undefined;
-    const lead: PilotLeadRequest = {
-      name: text(data.get("name")),
-      organization: text(data.get("organization")),
-      role: text(data.get("role")) || undefined,
-      email: text(data.get("email")),
-      phone: text(data.get("phone")) || undefined,
-      offices,
-      message: text(data.get("message")) || undefined,
-      privacyAccepted: true,
-      website: text(data.get("website")) || undefined,
-    };
+    const lead = leadFromForm(new FormData(form));
 
-    const next: Errors = {};
-    if (lead.name.length < 2) next.name = FIELD_MESSAGES.name;
-    if (lead.organization.length < 2) next.organization = FIELD_MESSAGES.organization;
-    if (!isEmail(lead.email)) next.email = FIELD_MESSAGES.email;
-    if (offices !== undefined && (!Number.isInteger(offices) || offices < 1 || offices > 5000)) {
-      next.offices = FIELD_MESSAGES.offices;
+    setStatus("sending");
+    let next: LeadErrors;
+    try {
+      const result = (await loadContract()).safeParse(lead);
+      next = result.success ? {} : leadErrors(result.error.issues);
+    } catch {
+      // The contract could not be fetched (connection lost): the obvious checks, then the
+      // server answers for the rest.
+      next = {};
+      if (lead.name.length < 2) next.name = LEAD_MESSAGES.name;
+      if (lead.organization.length < 2) next.organization = LEAD_MESSAGES.organization;
+      if (!isEmail(lead.email)) next.email = LEAD_MESSAGES.email;
+      if (!lead.privacyAccepted) next.privacyAccepted = LEAD_MESSAGES.privacyAccepted;
     }
-    if (data.get("privacyAccepted") !== "on") next.privacyAccepted = FIELD_MESSAGES.privacyAccepted;
-    if (Object.keys(next).length > 0) {
+    if (firstLeadField(next)) {
+      setStatus("idle");
       setFormError(null);
       showErrors(form, next);
       return;
@@ -102,7 +108,6 @@ export function PilotForm() {
 
     setErrors({});
     setFormError(null);
-    setStatus("sending");
     try {
       await apiFetch("/api/leads", { method: "POST", body: lead });
       setSentTo(lead.email);
@@ -113,7 +118,7 @@ export function PilotForm() {
       setFormError(
         error instanceof ApiRequestError
           ? error.message
-          : "Invio non riuscito. Controlla la connessione e riprova.",
+          : "Invio non riuscito. Controllate la connessione e riprovate.",
       );
     }
   }
@@ -152,15 +157,27 @@ export function PilotForm() {
 
   return (
     <Coupon>
+      {/* Without JavaScript the browser posts the fields to /pilota/invia, which checks them
+          with the same contract and answers with a page. */}
       <Form
         noValidate
+        action="/pilota/invia"
         onSubmit={onSubmit}
+        onFocus={() => void loadContract()}
         aria-labelledby="pilot-form-title"
         className="grid content-start gap-5"
       >
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="Nome e cognome" error={errors.name}>
-            {(p) => <Input {...p} name="name" autoComplete="name" maxLength={120} required />}
+            {(p) => (
+              <Input
+                {...p}
+                name="name"
+                autoComplete="name"
+                maxLength={LEAD_MAX_LENGTH.name}
+                required
+              />
+            )}
           </Field>
           <Field label="CAF o patronato" error={errors.organization}>
             {(p) => (
@@ -168,7 +185,7 @@ export function PilotForm() {
                 {...p}
                 name="organization"
                 autoComplete="organization"
-                maxLength={160}
+                maxLength={LEAD_MAX_LENGTH.organization}
                 required
               />
             )}
@@ -185,12 +202,12 @@ export function PilotForm() {
                 inputMode="email"
                 spellCheck={false}
                 autoCapitalize="none"
-                maxLength={200}
+                maxLength={LEAD_MAX_LENGTH.email}
                 required
               />
             )}
           </Field>
-          <Field label="Telefono" optional="facoltativo" error={errors.phone}>
+          <Field label={<Optional>Telefono</Optional>} error={errors.phone}>
             {(p) => (
               <Input
                 {...p}
@@ -198,7 +215,7 @@ export function PilotForm() {
                 type="tel"
                 autoComplete="tel"
                 inputMode="tel"
-                maxLength={30}
+                maxLength={LEAD_MAX_LENGTH.phone}
               />
             )}
           </Field>
@@ -208,7 +225,7 @@ export function PilotForm() {
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-md px-4 py-2.5 text-[0.9375rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
             <span>
               Aggiungi qualche dettaglio{" "}
-              <span className="font-normal text-ink-2">(facoltativo)</span>
+              <span className="text-[0.8125rem] font-normal text-ink-3">(facoltativo)</span>
             </span>
             <ChevronDown
               className="size-4 shrink-0 text-ink-2 transition-transform duration-200 ease-(--ease-out) group-open:rotate-180"
@@ -224,20 +241,32 @@ export function PilotForm() {
                     name="role"
                     placeholder="es. Responsabile di sede…"
                     autoComplete="organization-title"
-                    maxLength={120}
+                    maxLength={LEAD_MAX_LENGTH.role}
                   />
                 )}
               </Field>
               <Field label="Quanti sportelli?" error={errors.offices}>
-                {(p) => <Input {...p} name="offices" type="number" min={1} inputMode="numeric" />}
+                {(p) => (
+                  <Input
+                    {...p}
+                    name="offices"
+                    type="number"
+                    min={1}
+                    max={5000}
+                    step={1}
+                    inputMode="numeric"
+                  />
+                )}
               </Field>
             </div>
             <Field
               label="Cosa vi fa perdere più tempo oggi?"
               error={errors.message}
-              hint="Anche il gestionale che usate. Non inserire nomi o documenti dei cittadini."
+              hint="Anche il gestionale che usate. Non inserite nomi o documenti dei cittadini."
             >
-              {(p) => <Textarea {...p} name="message" rows={3} maxLength={2000} />}
+              {(p) => (
+                <Textarea {...p} name="message" rows={3} maxLength={LEAD_MAX_LENGTH.message} />
+              )}
             </Field>
           </div>
         </details>
@@ -303,6 +332,16 @@ export function PilotForm() {
   );
 }
 
+/** A label with «facoltativo» at its far end, at the site's smallest size (13px). */
+function Optional({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      <span className="text-[0.8125rem] font-normal text-ink-3">facoltativo</span>
+    </>
+  );
+}
+
 /**
  * The form as a slip to tear off: a stamp-blue stub with what happens next, a perforation of
  * dots, the fields on the folder-blue body. Each half carries half of the two notches, so they
@@ -313,8 +352,8 @@ function Coupon({ children }: { children: ReactNode }) {
     <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <div className="coupon-stub relative flex flex-col justify-between gap-10 rounded-t-[14px] bg-stamp p-7 text-on-stamp sm:p-10 lg:rounded-s-[14px] lg:rounded-tr-none lg:p-12">
         <div>
-          <h3 id="pilot-form-title" className="t-sub max-w-[12ch] font-bold">
-            Parliamo del pilota
+          <h3 id="pilot-form-title" className="t-sub max-w-[14ch]">
+            Mezz’ora, quattro campi.
           </h3>
           <p className="t-body mt-4 max-w-[30ch]">
             Bastano nome, CAF ed email. Vi ricontattiamo noi.
