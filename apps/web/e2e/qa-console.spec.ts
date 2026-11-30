@@ -56,7 +56,7 @@ test.fixme("salvare un parametro non annulla quello salvato da un'altra scheda",
 
 // QA-07: «Segna comunque come pronta» non può mai riuscire con documenti obbligatori mancanti
 // (il server rifiuta) e il 409 viene spiegato come modifica di un collega.
-test.fixme("«Segna comunque come pronta» non promette un'azione impossibile", async ({ page }) => {
+test("«Segna comunque come pronta» non promette un'azione impossibile", async ({ page }) => {
   const { id } = await submittedCase(page, { firstName: "Pronta", lastName: "Comunque" });
   await logIn(page, DEMO);
   await openCase(page, id);
@@ -71,7 +71,7 @@ test.fixme("«Segna comunque come pronta» non promette un'azione impossibile", 
 });
 
 // QA-12: la ricerca trova «Nome Cognome» ma non «Cognome Nome», come spesso la si scrive.
-test.fixme("la ricerca trova una pratica anche scrivendo cognome e nome", async ({
+test("la ricerca trova una pratica anche scrivendo cognome e nome", async ({
   page,
   playwright,
 }) => {
