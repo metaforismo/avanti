@@ -97,6 +97,10 @@ export function OperatorsSection() {
   );
   const [error, setError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  // The «⋯» of the person being changed: confirmations and the new password go back to it, not
+  // to the top of the page (the dialogs open from a menu item that no longer exists).
+  const menus = useRef(new Map<string, HTMLButtonElement>());
+  const opener = useRef<HTMLElement | null>(null);
 
   async function act(key: string, run: () => Promise<unknown>, inDialog = false) {
     setPending(key);
@@ -120,6 +124,7 @@ export function OperatorsSection() {
   const ask = (kind: Risky, operator: OperatorSummary) => {
     setError(null);
     setConfirmError(null);
+    opener.current = menus.current.get(operator.id) ?? null;
     setConfirming({ kind, operator });
   };
 
@@ -161,7 +166,15 @@ export function OperatorsSection() {
         title="Operatori"
         lead="Chi può accedere alla console di questo CAF."
         actions={
-          <Button ref={addButton} variant="secondary" size="sm" onClick={() => setAdding(true)}>
+          <Button
+            ref={addButton}
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              opener.current = addButton.current;
+              setAdding(true);
+            }}
+          >
             <UserPlus className="size-4" aria-hidden />
             Aggiungi operatore
           </Button>
@@ -234,7 +247,14 @@ export function OperatorsSection() {
                           Riattiva
                         </Button>
                       )}
-                      <OperatorMenu operator={operator} onAsk={ask} />
+                      <OperatorMenu
+                        operator={operator}
+                        onAsk={ask}
+                        triggerRef={(node) => {
+                          if (node) menus.current.set(operator.id, node);
+                          else menus.current.delete(operator.id);
+                        }}
+                      />
                     </div>
                   )}
                 </li>
@@ -252,6 +272,7 @@ export function OperatorsSection() {
         >
           <AddOperatorForm
             onCreated={(result) => {
+              opener.current = addButton.current;
               setAdding(false);
               setIssued(result);
               list.reload();
@@ -262,6 +283,7 @@ export function OperatorsSection() {
         <Dialog
           open={confirming !== null}
           onOpenChange={(open) => !open && setConfirming(null)}
+          returnFocusTo={opener}
           title={confirming ? RISKY[confirming.kind].title : ""}
           description={confirming ? RISKY[confirming.kind].description : undefined}
         >
@@ -291,6 +313,8 @@ export function OperatorsSection() {
         <Dialog
           open={issued !== null}
           onOpenChange={(open) => !open && setIssued(null)}
+          // A new colleague's password goes back to «Aggiungi operatore», a reset to its «⋯».
+          returnFocusTo={opener}
           dismissible={false}
           title="Password temporanea"
           description="Non la vedrai più: comunicala di persona o per telefono, non per email."
@@ -331,15 +355,18 @@ function MenuItem({
 function OperatorMenu({
   operator,
   onAsk,
+  triggerRef,
 }: {
   operator: OperatorSummary;
   onAsk: (kind: Risky, operator: OperatorSummary) => void;
+  triggerRef: (node: HTMLButtonElement | null) => void;
 }) {
   const icon = "size-4 shrink-0 text-ink-3";
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <Button
+          ref={triggerRef}
           variant="ghost"
           size="icon-sm"
           aria-label={`Azioni per ${operator.name}`}

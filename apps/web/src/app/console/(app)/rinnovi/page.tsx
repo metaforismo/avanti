@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, Inbox, Link2, RefreshCw, Users } from "lucide-react";
+import { ArrowRight, Inbox, Link2, Mail, RefreshCw, Users } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import type { Route } from "next";
 import type {
   CreateRenewalsResponse,
@@ -19,12 +19,14 @@ import { Notice } from "@/components/ui/notice";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip } from "@/components/ui/tooltip";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { formatDateTime, type Tone } from "@/lib/console/labels";
 
 import { useResource } from "@/lib/console/use-resource";
 import { cn } from "@/lib/cn";
 import { PANEL } from "@/components/console/admin/panel";
+import { useReturnFocus } from "@/components/console/admin/use-return-focus";
 
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("it-IT", {
@@ -80,6 +82,9 @@ export default function RenewalsPage() {
   const suggested = useMemo(() => campaignYear(), []);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
   const [status, setStatus] = useState<RenewalStatus>("not_invited");
+  // After «Prepara» the selection bar goes away: focus then lands on the current tab.
+  const activeTab = useRef<HTMLButtonElement>(null);
+  const [returnTo, remember] = useReturnFocus(activeTab);
   const [more, setMore] = useState<{ items: RenewalItem[]; next: string | null } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   // Bumped whenever the list starts over, so a late "Mostra altre famiglie" page is dropped.
@@ -208,6 +213,7 @@ export default function RenewalsPage() {
   return (
     <PageContainer width="wide" className="pb-28 lg:pb-28">
       <PageHeader
+        className="items-start"
         title="Rinnovi ISEE"
         lead={`Le famiglie che hanno fatto l'ISEE ${shownYear - 1} con voi. Il rinnovo ${shownYear} riparte da nucleo e documenti già raccolti: il cittadino conferma chi vive con lui e risponde solo alle domande del nuovo anno.`}
         actions={
@@ -242,6 +248,7 @@ export default function RenewalsPage() {
             <button
               key={key}
               type="button"
+              ref={active ? activeTab : undefined}
               aria-pressed={active}
               title={hint}
               onClick={() => {
@@ -325,26 +332,28 @@ export default function RenewalsPage() {
             <div className={cn(PANEL, "overflow-hidden")}>
               <div className="hidden h-9 grid-cols-[2rem_minmax(0,1.6fr)_7rem_minmax(0,1.4fr)_minmax(0,1fr)] items-center gap-4 border-b border-line px-4 text-[0.8125rem] font-medium text-ink-3 md:grid">
                 {selectable ? (
-                  <input
-                    type="checkbox"
-                    aria-label="Seleziona tutte le famiglie mostrate"
-                    checked={allSelected}
-                    onChange={() =>
-                      setSelected(
-                        allSelected
-                          ? new Set()
-                          : new Set(items.slice(0, BATCH).map((item) => item.sourceCaseId)),
-                      )
-                    }
-                    className="size-4.5 accent-stamp"
-                  />
+                  <label className="-m-1.5 inline-flex size-7.5 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Seleziona tutte le famiglie mostrate"
+                      checked={allSelected}
+                      onChange={() =>
+                        setSelected(
+                          allSelected
+                            ? new Set()
+                            : new Set(items.slice(0, BATCH).map((item) => item.sourceCaseId)),
+                        )
+                      }
+                      className="size-4.5 accent-stamp"
+                    />
+                  </label>
                 ) : (
                   <span />
                 )}
                 <span>Famiglia</span>
                 <span>Nucleo</span>
                 <span>Documenti dell&apos;anno scorso</span>
-                <span>Rinnovo</span>
+                <span>{status === "not_invited" ? "Rinnovo: da preparare" : "Rinnovo"}</span>
               </div>
               <ul className="divide-y divide-line">
                 {items.map((item) => (
@@ -354,7 +363,10 @@ export default function RenewalsPage() {
                     selectable={selectable}
                     checked={selected.has(item.sourceCaseId)}
                     onToggle={() => toggle(item.sourceCaseId)}
-                    onWithdraw={() => setWithdrawing(item)}
+                    onWithdraw={() => {
+                      remember();
+                      setWithdrawing(item);
+                    }}
                   />
                 ))}
               </ul>
@@ -390,12 +402,24 @@ export default function RenewalsPage() {
                 Annulla
               </Button>
               {status === "not_invited" ? (
-                <Button loading={pending} onClick={() => void prepare(false)}>
+                <Button
+                  loading={pending}
+                  onClick={() => {
+                    remember();
+                    void prepare(false);
+                  }}
+                >
                   <RefreshCw className="size-4" aria-hidden />
                   {selected.size === 1 ? "Prepara il rinnovo" : `Prepara ${selected.size} rinnovi`}
                 </Button>
               ) : (
-                <Button variant="secondary" onClick={() => setConfirmRegenerate(true)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    remember();
+                    setConfirmRegenerate(true);
+                  }}
+                >
                   <Link2 className="size-4" aria-hidden />
                   {selected.size === 1 ? "Nuovo link" : `Nuovi link per ${selected.size}`}
                 </Button>
@@ -408,6 +432,7 @@ export default function RenewalsPage() {
       <Dialog
         open={confirmRegenerate}
         onOpenChange={setConfirmRegenerate}
+        returnFocusTo={returnTo}
         title="Generare nuovi link?"
         description="I link inviati prima smettono di funzionare subito. Serve quando un cittadino ha perso il suo o non l'ha mai ricevuto."
       >
@@ -424,6 +449,7 @@ export default function RenewalsPage() {
       <Dialog
         open={withdrawing !== null}
         onOpenChange={(open) => !open && setWithdrawing(null)}
+        returnFocusTo={returnTo}
         title="Revocare l'avviso email?"
         description="Usalo quando il cittadino chiede di non ricevere più l'email per il rinnovo. Vale per tutta la famiglia in questo CAF; se resta solo il promemoria, viene cancellato subito."
       >
@@ -441,7 +467,9 @@ export default function RenewalsPage() {
         </div>
       </Dialog>
 
-      {result && <ResultDialog result={result} onClose={() => setResult(null)} />}
+      {result && (
+        <ResultDialog result={result} returnTo={returnTo} onClose={() => setResult(null)} />
+      )}
     </PageContainer>
   );
 }
@@ -469,13 +497,16 @@ function RenewalRow({
       )}
     >
       {selectable ? (
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={onToggle}
-          aria-label={`Seleziona ${name}, ${item.reference}`}
-          className="size-4.5 accent-stamp"
-        />
+        // The label widens the 18 px box to a 30 px target without moving it.
+        <label className="-m-1.5 inline-flex size-7.5 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={onToggle}
+            aria-label={`Seleziona ${name}, ${item.reference}`}
+            className="size-4.5 accent-stamp"
+          />
+        </label>
       ) : (
         <span className="hidden md:block" />
       )}
@@ -528,27 +559,35 @@ function RenewalRow({
               aria-hidden
             />
           </Link>
-        ) : (
-          <span className="text-ink-3">Da preparare</span>
-        )}
+        ) : null}
         {item.lastInvitedAt && (
           <span className="block text-[0.8125rem] text-ink-3">
             Link del {formatDateTime(item.lastInvitedAt)}
           </span>
         )}
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ink-3">
-          {item.renewalContactConsent ? "Avviso email: sì" : "Avviso email: no"}
-          {item.renewalContactConsent && (
+        {/* Only the exception is written: «no» is the usual case and would repeat on every row. */}
+        {item.renewalContactConsent && (
+          <span className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ink-3">
+            <Tooltip label="Ha chiesto l'avviso email per il rinnovo">
+              <span
+                role="img"
+                tabIndex={0}
+                aria-label="Avviso email chiesto"
+                className="inline-flex size-6 items-center justify-center rounded-xs focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
+              >
+                <Mail className="size-3.5 text-ink-2" aria-hidden />
+              </span>
+            </Tooltip>
             <button
               type="button"
               onClick={onWithdraw}
-              className="font-semibold text-ink-2 underline underline-offset-2 hover:text-danger"
+              className="inline-flex min-h-6 items-center rounded-xs font-semibold text-ink-2 underline underline-offset-2 hover:text-danger focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
               aria-label={`Revoca l'avviso email di ${name}`}
             >
               Revoca
             </button>
-          )}
-        </span>
+          </span>
+        )}
       </span>
     </li>
   );
@@ -557,9 +596,11 @@ function RenewalRow({
 /** The links exist only now: the dialog says so and puts each one a click away. */
 function ResultDialog({
   result: { response, names },
+  returnTo,
   onClose,
 }: {
   result: { response: CreateRenewalsResponse; names: Map<string, string | null> };
+  returnTo: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const withLink = response.items.filter((item) => item.citizenLink);
@@ -569,6 +610,7 @@ function ResultDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      returnFocusTo={returnTo}
       title={withLink.length === 1 ? "Rinnovo preparato" : `${withLink.length} rinnovi preparati`}
       className="sm:max-w-2xl"
     >

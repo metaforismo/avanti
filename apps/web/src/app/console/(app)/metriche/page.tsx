@@ -95,6 +95,7 @@ function MetricsView() {
   return (
     <PageContainer width="wide">
       <PageHeader
+        className="items-start"
         title="Metriche"
         lead={
           <>
@@ -226,7 +227,7 @@ function TimePanel({ metrics, admin }: { metrics: Metrics; admin: boolean }) {
     { label: "Revisione dell'operatore", value: review, bar: "bg-stamp", strong: true },
     { label: "Prima di Avanti (dichiarato)", value: baseline, bar: "bg-ink-3", strong: false },
     {
-      label: "Compilazione del cittadino",
+      label: "Dalla creazione al primo invio",
       value: metrics.avgCitizenMinutes === null ? null : Math.round(metrics.avgCitizenMinutes),
       bar: "bg-line-strong",
       strong: false,
@@ -323,7 +324,7 @@ function CasesPanel({ metrics, report }: { metrics: Metrics; report: ReactNode }
       value: percent(metrics.completeAtFirstSubmission),
     },
     {
-      label: "Richieste di integrazione",
+      label: "Con richiesta di integrazione",
       note: "Rimandate al cittadino almeno una volta",
       value: percent(metrics.needsCitizenRate),
     },
@@ -352,8 +353,8 @@ function CasesPanel({ metrics, report }: { metrics: Metrics; report: ReactNode }
       </dl>
       {/* The same counts differ on purpose in the report: say so where the counts are. */}
       <p className="mt-2 border-t border-line pt-4 text-[0.8125rem] leading-snug text-ink-3">
-        Il {report}, da condividere, nasconde i gruppi sotto 5 pratiche: lì gli stessi dati possono
-        comparire come «—».
+        Il {report}, da condividere, nasconde i gruppi sotto 5 pratiche e conta gli invii fra le
+        pratiche avviate nel periodo: lì gli stessi dati possono comparire come «—» o più bassi.
       </p>
     </section>
   );

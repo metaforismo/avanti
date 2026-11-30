@@ -13,7 +13,7 @@ const ADMIN = { email: "admin@demo.avanti.local", password: DEMO.password };
 // QA-04: il form dei parametri invia tutti i campi, anche quelli non toccati. Due schede (o due
 // amministratori) si sovrascrivono; peggio, un modulo aperto prima della sospensione
 // automatica di «quasi pronta» la riattiva al salvataggio di un campo qualsiasi.
-test.fixme("salvare un parametro non annulla quello salvato da un'altra scheda", async ({
+test("salvare un parametro non annulla quello salvato da un'altra scheda", async ({
   page,
   context,
 }) => {
@@ -50,6 +50,56 @@ test.fixme("salvare un parametro non annulla quello salvato da un'altra scheda",
     await page.request.patch("/api/settings", {
       headers: origin(),
       data: { linkDays: before.linkDays, retentionDays: before.retentionDays },
+    });
+  }
+});
+
+// QA-04, seconda metà: se l'altra scheda cambia lo stesso campo, niente sovrascrittura in
+// silenzio. Nulla viene salvato, l'avviso dice il valore attuale, un secondo «Salva» è una scelta.
+test("lo stesso parametro cambiato in un'altra scheda dà un avviso, non una sovrascrittura", async ({
+  page,
+  context,
+}) => {
+  await logIn(page, ADMIN);
+  await page.goto("/console/impostazioni");
+  const other = await context.newPage();
+  await other.goto("/console/impostazioni");
+  const links = (p: typeof page) =>
+    p.getByRole("textbox", { name: "Validità dei link per i cittadini" });
+  await expect(links(other)).toBeVisible();
+  const before = (await (await page.request.get("/api/settings")).json()) as { linkDays: number };
+  const theirs = before.linkDays === 30 ? 31 : 30;
+  try {
+    await links(page).fill(String(theirs));
+    const first = page.waitForResponse(
+      (r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH",
+    );
+    await page.getByRole("button", { name: /^Salva/ }).click();
+    await first;
+    await links(other).fill("45");
+    const refused = other.waitForResponse(
+      (r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH",
+    );
+    await other.getByRole("button", { name: /^Salva/ }).click();
+    expect((await refused).status()).toBe(409);
+    const notice = other.getByRole("alert").filter({ hasText: "Nessuna modifica salvata" });
+    await expect(notice).toContainText(`ora ${theirs} giorni`);
+    await expect(other.locator(":focus")).toContainText("Nessuna modifica salvata");
+    let stored = (await (await page.request.get("/api/settings")).json()) as { linkDays: number };
+    expect(stored.linkDays).toBe(theirs);
+    // The edit is still on screen; saving again is now a deliberate choice.
+    await expect(links(other)).toHaveValue("45");
+    const second = other.waitForResponse(
+      (r) => r.url().endsWith("/api/settings") && r.request().method() === "PATCH",
+    );
+    await other.getByRole("button", { name: /^Salva/ }).click();
+    expect((await second).status()).toBe(200);
+    stored = (await (await page.request.get("/api/settings")).json()) as { linkDays: number };
+    expect(stored.linkDays).toBe(45);
+  } finally {
+    await page.request.patch("/api/settings", {
+      headers: origin(),
+      data: { linkDays: before.linkDays },
     });
   }
 });

@@ -34,6 +34,7 @@ import { useResource } from "@/lib/console/use-resource";
 import { cn } from "@/lib/cn";
 import { NearReadyPilot } from "@/components/console/near-ready-pilot";
 import { PANEL, PanelTitle } from "@/components/console/admin/panel";
+import { hiddenBecause } from "./hidden-reason";
 
 // Calendar days in Italian time, as the report counts them.
 const romeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
@@ -239,6 +240,7 @@ function ReportView() {
   return (
     <PageContainer width="wide">
       <PageHeader
+        className="items-start"
         title="Rapporto del pilota"
         lead="Numeri aggregati da condividere con chi decide, senza dati dei cittadini."
         actions={actions}
@@ -260,7 +262,7 @@ function ReportView() {
             apply({ dal: choice.from, al: choice.to });
           }}
         />
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <DateField
             label="Dal"
             value={shown.from}
@@ -356,7 +358,12 @@ function ReportView() {
             </Notice>
           )}
           <Thresholds group={data.total} report={data} />
-          <Totals group={data.total} report={data} metricsHref={metricsHref} />
+          <Totals
+            group={data.total}
+            report={data}
+            metricsHref={metricsHref}
+            onOffice={(id) => apply({ sportello: id })}
+          />
           {data.offices.length > 1 && !officeId && <Offices offices={data.offices} />}
           <Who group={data.total} />
           <details className={cn(PANEL, "group")}>
@@ -506,17 +513,22 @@ function Totals({
   group,
   report,
   metricsHref,
+  onOffice,
 }: {
   group: PilotReportGroup;
   report: PilotReport;
   metricsHref: Route;
+  onOffice: (officeId: string) => void;
 }) {
   const [toSubmission, review] = group.times;
   const baseline = report.baseline.manualMinutesPerCase;
   // The API hides a total when another figure of the period is under 5: showing it would let
   // the reader subtract the hidden one (see «Come contiamo»). It is not a missing measurement.
   const hidden = group.starts === null || group.deliveries === null;
-  const why = "Nascosto: un dato del periodo ha meno di 5 pratiche";
+  const { reasons, alone } = hiddenBecause(report);
+  const why = reasons[0]
+    ? `Nascosto perché ${reasons[0].short}${reasons.length > 1 ? " (e non solo: vedi sotto)" : ""}`
+    : "Nascosto: un dato del periodo ha meno di 5 pratiche";
   return (
     <section aria-labelledby="totals-title" className="grid gap-4">
       <SectionHeader
@@ -536,18 +548,18 @@ function Totals({
             note={group.starts === null ? why : "Create nel periodo"}
           />
           <Tile
-            label="Inviate allo sportello"
+            label="Inviate, fra le avviate"
             value={count(group.deliveries)}
             note={
               group.deliveries === null
                 ? why
                 : group.deliveryRate.value === null
                   ? "Percentuale non calcolabile: troppo poche pratiche"
-                  : `${percent(group.deliveryRate.value)} delle avviate`
+                  : `${percent(group.deliveryRate.value)} delle avviate nel periodo`
             }
           />
           <Tile
-            label="Complete all'invio"
+            label="Complete al primo invio"
             value={percent(group.completeness.value)}
             note={
               group.completeness.value === null
@@ -578,7 +590,7 @@ function Totals({
             }
           />
           <Tile
-            label="Revisione allo sportello"
+            label="Revisione dell'operatore"
             value={formatMinutes(review?.value ?? null)}
             note={
               review?.value == null
@@ -610,8 +622,10 @@ function Totals({
       <p className="-mt-1 max-w-3xl text-[0.8125rem] leading-snug text-ink-3">
         {hidden && (
           <>
-            I totali restano nascosti perché insieme al dettaglio permetterebbero di ricavare il
-            gruppo piccolo; il conteggio esatto, per uso interno, è in{" "}
+            I totali restano nascosti perché insieme al dettaglio permetterebbero di ricavare i
+            gruppi piccoli
+            {reasons.length ? `: ${reasons.map((reason) => reason.long).join("; ")}` : ""}. Il
+            conteggio esatto, per uso interno, è in{" "}
             <Link
               href={metricsHref}
               className="font-semibold text-stamp underline underline-offset-2"
@@ -621,9 +635,24 @@ function Totals({
             .{" "}
           </>
         )}
-        «&lt;5» vuol dire meno di 5 pratiche. I tempi sono di calendario: non si confrontano con i
-        minuti di lavoro, il risparmio netto si misura con il cronometro durante il pilota.
+        «Inviate» conta i primi invii fra le pratiche avviate nel periodo. «&lt;5» vuol dire meno di
+        5 pratiche. I tempi sono di calendario: non si confrontano con i minuti di lavoro, il
+        risparmio netto si misura con il cronometro durante il pilota.
       </p>
+      {hidden && alone.length > 0 && (
+        <p className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
+          {alone.map((office) => (
+            <button
+              key={office.id}
+              type="button"
+              onClick={() => onOffice(office.id)}
+              className="inline-flex min-h-8 items-center rounded-sm font-semibold text-stamp hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
+            >
+              Mostra solo {office.name}
+            </button>
+          ))}
+        </p>
+      )}
     </section>
   );
 }
@@ -660,7 +689,7 @@ function Offices({ offices }: { offices: PilotReportGroup[] }) {
                 Inviate
               </th>
               <th scope="col" className={cn(th, "text-end")}>
-                Complete all&apos;invio
+                Complete al primo invio
               </th>
               <th scope="col" className={cn(th, "text-end")}>
                 Integrazioni

@@ -55,7 +55,11 @@ export default function AccountPage() {
                 Password aggiornata.
               </Notice>
             )}
-            <PasswordForm submitLabel="Aggiorna password" onChanged={() => setChanged(true)} />
+            <PasswordForm
+              submitLabel="Aggiorna password"
+              quietUntilFilled
+              onChanged={() => setChanged(true)}
+            />
           </div>
         </SplitSection>
       </section>

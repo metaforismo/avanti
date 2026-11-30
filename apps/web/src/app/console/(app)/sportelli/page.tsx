@@ -2,7 +2,7 @@
 
 import { Printer } from "lucide-react";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { FullscreenQr } from "@/components/ui/fullscreen-qr";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -13,9 +13,21 @@ import { markFirstStep } from "@/lib/console/first-steps";
 import { officePlace } from "@/lib/office-place";
 import { useOperator } from "@/lib/console/operator-context";
 import { PANEL } from "@/components/console/admin/panel";
+import { PosterSheet } from "@/components/console/office-poster";
 import { cn } from "@/lib/cn";
 
 const subscribe = () => () => {};
+
+// A printed poster is paper in any theme: the light palette's roles, for the thumbnail only.
+const PAPER = {
+  "--surface": "#ffffff",
+  "--ink": "#141b2d",
+  "--ink-2": "#485067",
+  "--ink-3": "#5d6477",
+  "--line": "#dde1e3",
+  "--stamp": "#2440b3",
+  "--marker": "#ffe45c",
+} as CSSProperties;
 
 export default function OfficesPage() {
   const operator = useOperator();
@@ -28,6 +40,7 @@ export default function OfficesPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
+        className="items-start"
         title="Sportelli e QR"
         lead={
           <>
@@ -44,18 +57,36 @@ export default function OfficesPage() {
           return (
             <li
               key={office.id}
-              className="grid gap-5 p-5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:items-start lg:grid-cols-[7rem_minmax(0,1fr)_16rem]"
+              className="grid gap-5 p-5 sm:grid-cols-[15.5rem_minmax(0,1fr)] sm:items-start lg:grid-cols-[15.5rem_minmax(0,1fr)_16rem]"
             >
-              <div className="size-28 shrink-0 rounded-sm border border-line bg-white p-2">
-                {link ? (
-                  <QrCode
-                    value={link}
-                    label={`QR dello sportello ${office.name}`}
-                    className="[&_svg]:size-full"
-                  />
-                ) : (
-                  <Skeleton className="aspect-square rounded-xs" />
-                )}
+              <div className="flex items-start gap-4">
+                <div className="size-28 shrink-0 rounded-sm border border-line bg-white p-2">
+                  {link ? (
+                    <QrCode
+                      value={link}
+                      label={`QR dello sportello ${office.name}`}
+                      className="[&_svg]:size-full"
+                    />
+                  ) : (
+                    <Skeleton className="aspect-square rounded-xs" />
+                  )}
+                </div>
+                {/* The A4 poster as it will hang: 210 mm drawn at 120 px (scale 120 / 793.7). */}
+                <div
+                  aria-hidden
+                  inert
+                  className="relative h-[170px] w-[120px] shrink-0 overflow-hidden rounded-xs border border-line bg-white"
+                  style={PAPER}
+                >
+                  {link && (
+                    <PosterSheet
+                      officeName={office.name}
+                      organizationName={operator.organization.name}
+                      link={link}
+                      className="absolute start-0 top-0 w-[210mm] origin-top-left scale-[0.1512] rtl:origin-top-right"
+                    />
+                  )}
+                </div>
               </div>
               <div className="grid min-w-0 gap-3">
                 <div className="min-w-0">
@@ -64,14 +95,21 @@ export default function OfficesPage() {
                   </h2>
                   <p className="mt-0.5 text-[0.8125rem] text-ink-3">{officePlace(office)}</p>
                 </div>
-                <input
-                  readOnly
-                  dir="ltr"
-                  value={link}
-                  aria-label={`Link pubblico di ${office.name}`}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="h-8 w-full max-w-xl min-w-0 truncate rounded-xs border border-line bg-sunk/60 px-3 font-mono text-[0.8125rem] text-ink-2 outline-none focus:ring-2 focus:ring-stamp"
-                />
+                {link ? (
+                  <a
+                    href={link}
+                    target="_blank"
+                    rel="noreferrer"
+                    dir="ltr"
+                    translate="no"
+                    aria-label={`Link pubblico di ${office.name}: ${link}`}
+                    className="w-fit max-w-full text-[0.8125rem] break-all text-stamp hover:underline"
+                  >
+                    {link}
+                  </a>
+                ) : (
+                  <Skeleton className="h-5 w-72 max-w-full" />
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button asChild size="sm" variant="secondary">
                     <Link

@@ -13,6 +13,15 @@ import type { OrganizationSettings } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { LIMITS, message, wholeNumber, type NumberKey as Key } from "./settings-limits";
+import {
+  describeSetting,
+  isDirty,
+  rawFromSettings,
+  SETTING_LABELS,
+  settingsPatch,
+  type RawSettings,
+  type SettingsErrors,
+} from "./settings-diff";
 import { NumberInput, SettingGroup, SplitSection, ToggleRow, ValueRow } from "./setting-row";
 import { Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -24,16 +33,24 @@ import { useHashTarget } from "@/lib/console/use-hash-target";
 import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
 import { focusFirstError } from "@/lib/validation";
 
-type Errors = Partial<Record<Key, string>>;
-
 const HEADING = {
   titleId: "settings-title",
   title: "Parametri",
   lead: "Valgono per tutto il CAF e per le pratiche create da adesso.",
 };
 
-const snapshotOf = (form: HTMLFormElement | null) =>
-  form ? JSON.stringify([...new FormData(form).entries()]) : null;
+/** The form as it reads now. Switches by their state: a disabled one is not in FormData. */
+function readForm(form: HTMLFormElement | null, saved: OrganizationSettings): RawSettings {
+  const raw = rawFromSettings(saved);
+  if (!form) return raw;
+  for (const key of Object.keys(raw) as (keyof RawSettings)[]) {
+    const field = form.elements.namedItem(key);
+    if (field instanceof HTMLInputElement)
+      raw[key] = field.type === "checkbox" ? (field.checked ? "on" : "") : field.value.trim();
+    else if (field instanceof HTMLSelectElement) raw[key] = field.value;
+  }
+  return raw;
+}
 
 export function SettingsSection({
   saveBar,
@@ -67,33 +84,34 @@ export function SettingsSection({
   );
 }
 
+type Conflict = { fields: { label: string; now: string | null }[] };
+
 function SettingsForm({
   initial,
   onSaved,
   saveBar,
   onBarChange,
 }: {
+  /** The last values read from or saved to the server: «Annulla» goes back to these. */
   initial: OrganizationSettings;
   onSaved: (settings: OrganizationSettings) => void;
   saveBar: HTMLElement | null;
   onBarChange: (open: boolean) => void;
 }) {
-  const [errors, setErrors] = useState<Errors>({});
+  const [errors, setErrors] = useState<SettingsErrors>({});
   const [state, setState] = useState<"idle" | "dirty" | "saving" | "saved">("idle");
+  const [conflict, setConflict] = useState<Conflict | null>(null);
   const form = useRef<HTMLFormElement>(null);
+  const conflictRef = useRef<HTMLDivElement>(null);
   // Links from the first steps, the report and the metrics land on the field to fill in.
   useHashTarget(["#baseline", "#quasi-pronta"], form, () =>
     window.location.hash === "#baseline"
       ? (form.current?.elements.namedItem("baselineMinutesPerCase") as HTMLInputElement | null)
       : (form.current?.elements.namedItem("nearReadyMode") as HTMLSelectElement | null),
   );
-  // What the server has, as the form would submit it: «non ancora salvate» compares with this,
-  // so typing a value back to what it was clears the warning.
-  const saved = useRef<string | null>(null);
-  const snapshot = () => snapshotOf(form.current);
-  useEffect(() => {
-    saved.current = snapshotOf(form.current);
-  }, []);
+  // «Non ancora salvate» compares with what the server has: typing a value back to what it was
+  // clears the warning, and so does another tab saving the same value.
+  const dirtyNow = () => isDirty(initial, readForm(form.current, initial));
   // The save button is at the end of a long form: closing the tab must not drop changes silently.
   const dirty = state === "dirty";
   useWarnBeforeUnload(dirty);
@@ -126,6 +144,17 @@ function SettingsForm({
       for (const option of select.options) option.defaultSelected = option.value === value;
     }
   }, [selectDefaults]);
+  // New saved values (a save, or the values read after a conflict): untouched fields now show
+  // them, and the bar says whether what is left on screen still differs.
+  useEffect(() => {
+    setState((current) =>
+      current === "saving" || current === "saved"
+        ? current
+        : isDirty(initial, readForm(form.current, initial))
+          ? "dirty"
+          : "idle",
+    );
+  }, [initial]);
   // The bar's buttons go away after «Annulla» and «Salvati»: focus must not fall to the body.
   // A save sent with Enter from a field leaves the focus in that field.
   const refocus = () => {
@@ -137,52 +166,43 @@ function SettingsForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (state === "saving") return;
-    const data = new FormData(event.currentTarget);
-    const read = (key: Key) => String(data.get(key) ?? "").trim();
-    const next: Errors = {};
-    const values: Partial<OrganizationSettings> = {};
-    for (const key of Object.keys(LIMITS) as Key[]) {
-      const raw = read(key);
-      // Empty means "not set": no baseline yet.
-      if (key === "baselineMinutesPerCase" && raw === "") {
-        values[key] = null;
-        continue;
-      }
-      const n = wholeNumber(key, raw);
-      if (n === null) next[key] = message(key);
-      else if (key === "nearReadyCriticalThreshold" || key === "nearReadyOtherThreshold")
-        values[key] = n / 100;
-      else values[key] = n;
+    const submitted = readForm(event.currentTarget, initial);
+    const { changes, expected, errors: next } = settingsPatch(initial, submitted);
+    if (!canRequireMfa) {
+      delete changes.mfaRequired;
+      delete expected.mfaRequired;
     }
-    values.notifyCitizenReady = data.get("notifyCitizenReady") === "on";
-    values.notifyCitizenSubmission = data.get("notifyCitizenSubmission") === "on";
-    values.notifyOperatorDigest = data.get("notifyOperatorDigest") === "on";
-    values.notifyCitizenReminders = data.get("notifyCitizenReminders") === "on";
-    values.notifyCitizenRenewals = data.get("notifyCitizenRenewals") === "on";
-    values.aiCopilot = data.get("aiCopilot") === "on";
-    values.aiCitizenAssistant = data.get("aiCitizenAssistant") === "on";
-    values.nearReadyMode = data.get("nearReadyMode") as OrganizationSettings["nearReadyMode"];
-    const first = Number(data.get("reminderFirst"));
-    const second = Number(data.get("reminderSecond"));
-    values.citizenReminderDays = second ? [first, second] : [first];
-    // A disabled checkbox is not submitted: leave the policy untouched rather than turning it off.
-    if (canRequireMfa) values.mfaRequired = data.get("mfaRequired") === "on";
     setErrors(next);
     if (focusFirstError(event.currentTarget, next)) return;
-    const submitted = snapshot();
     setState("saving");
     setFormError(null);
+    setConflict(null);
     try {
-      onSaved(
-        await apiFetch<OrganizationSettings>("/api/settings", { method: "PATCH", body: values }),
-      );
-      saved.current = submitted;
+      const fresh = await apiFetch<OrganizationSettings>("/api/settings", {
+        method: "PATCH",
+        body: { ...changes, expected },
+      });
+      onSaved(fresh);
       // Typed while saving: those edits are not on the server yet.
-      const stillSame = snapshot() === submitted;
+      const stillSame = !isDirty(fresh, readForm(form.current, fresh));
       setState(stillSame ? "saved" : "dirty");
       if (stillSame) refocus();
     } catch (error) {
-      setState(snapshot() === saved.current ? "idle" : "dirty");
+      setState(dirtyNow() ? "dirty" : "idle");
+      if (error instanceof ApiRequestError && error.code === "conflict" && error.fields) {
+        // Nothing was saved. Read what is stored now: untouched fields take it, the edits stay
+        // on screen, and a second «Salva» is a choice made knowing the other value.
+        const current = await apiFetch<OrganizationSettings>("/api/settings").catch(() => null);
+        if (current) onSaved(current);
+        setConflict({
+          fields: Object.keys(error.fields).map((key) => ({
+            label: SETTING_LABELS[key] ?? key,
+            now: current ? describeSetting(key, current) : null,
+          })),
+        });
+        window.requestAnimationFrame(() => conflictRef.current?.focus());
+        return;
+      }
       setFormError(
         error instanceof ApiRequestError ? error.message : "Salvataggio non riuscito. Riprova.",
       );
@@ -225,13 +245,36 @@ function SettingsForm({
       tabIndex={-1}
       aria-labelledby="settings-title"
       onChange={() => {
-        if (state !== "saving") setState(snapshot() === saved.current ? "idle" : "dirty");
+        if (state !== "saving") setState(dirtyNow() ? "dirty" : "idle");
       }}
       className="outline-none"
     >
       {/* The form spans both columns: the save bar in the strip above sits within it. */}
       <SplitSection {...HEADING}>
         <div className="grid gap-7">
+          {conflict && (
+            <div
+              ref={conflictRef}
+              tabIndex={-1}
+              className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-stamp"
+            >
+              <Notice tone="warn" role="alert" title="Nessuna modifica salvata">
+                <p>Nel frattempo un altro amministratore, o un&apos;altra scheda, ha cambiato:</p>
+                <ul className="mt-1 grid gap-0.5">
+                  {conflict.fields.map((field) => (
+                    <li key={field.label}>
+                      <span className="font-semibold">{field.label}</span>
+                      {field.now && <>: ora {field.now}</>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-ink-2">
+                  Le tue modifiche sono ancora qui sotto. «Salva» le applica sopra i valori attuali,
+                  «Annulla» le scarta.
+                </p>
+              </Notice>
+            </div>
+          )}
           <SettingGroup title="Pratiche e conservazione">
             <ValueRow
               label="Minuti per pratica prima di Avanti"
@@ -432,6 +475,7 @@ function SettingsForm({
                         form.current?.reset();
                         setErrors({});
                         setFormError(null);
+                        setConflict(null);
                         setState("idle");
                         refocus();
                       }}

@@ -10,6 +10,7 @@ import { Notice } from "@/components/ui/notice";
 import { QrCode } from "@/components/ui/qr-code";
 import { Spinner } from "@/components/ui/spinner";
 import { apiFetch } from "@/lib/api";
+import { cn } from "@/lib/cn";
 
 const HEADLINES = [
   { lang: "en", text: "Prepare your application on your phone" },
@@ -78,69 +79,99 @@ export function OfficePoster({ officeSlug }: { officeSlug: string }) {
           Stampa
         </Button>
       </div>
-      <article className="mx-auto flex aspect-[210/297] w-full max-w-[210mm] flex-col overflow-hidden bg-surface text-ink shadow-float print:max-w-none print:shadow-none">
-        {/* The stamp-blue edge: the only solid colour, so a black-and-white copy stays clean. */}
-        <div aria-hidden className="h-[5mm] shrink-0 bg-stamp" />
-        <div className="flex flex-1 flex-col px-[15mm] pt-[11mm] pb-[12mm]">
-          <header className="flex items-start justify-between gap-6">
-            <div>
-              <p className="text-[11pt] font-semibold text-ink-3">{data.office.name}</p>
-              <p className="mt-0.5 font-display text-[17pt] leading-tight font-bold">
-                {data.organization.name}
-              </p>
-            </div>
-            <Logo />
-          </header>
+      <PosterSheet
+        officeName={data.office.name}
+        organizationName={data.organization.name}
+        link={link}
+        className="mx-auto w-full max-w-[210mm] shadow-float print:max-w-none print:shadow-none"
+      />
+    </>
+  );
+}
 
-          <h1 className="mt-[12mm] font-display text-[44pt] leading-[0.96] font-bold tracking-[-0.03em] [font-stretch:90%]">
-            Prepara la tua pratica dal <span className="marker">telefono</span>
-          </h1>
-          <ul className="mt-[6mm] grid grid-cols-2 gap-x-8 text-[11pt] text-ink-2">
-            {HEADLINES.map((h) => (
-              <li
-                key={h.lang}
-                lang={h.lang}
-                dir={"dir" in h ? h.dir : "ltr"}
-                className="border-t border-line py-[1.6mm]"
-              >
-                {h.text}
+/**
+ * The A4 sheet itself, in millimetres: printed by the poster page and shown, scaled down, next
+ * to the QR in Sportelli, so the manager sees the object that goes on the wall.
+ */
+export function PosterSheet({
+  officeName,
+  organizationName,
+  link,
+  className,
+}: {
+  officeName: string;
+  organizationName: string;
+  link: string;
+  className?: string;
+}) {
+  return (
+    <article
+      className={cn(
+        "flex aspect-[210/297] flex-col overflow-hidden bg-surface text-ink",
+        className,
+      )}
+    >
+      {/* The stamp-blue edge: the only solid colour, so a black-and-white copy stays clean. */}
+      <div aria-hidden className="h-[5mm] shrink-0 bg-stamp" />
+      <div className="flex flex-1 flex-col px-[15mm] pt-[11mm] pb-[12mm]">
+        <header className="flex items-start justify-between gap-6">
+          <div>
+            <p className="text-[11pt] font-semibold text-ink-3">{officeName}</p>
+            <p className="mt-0.5 font-display text-[17pt] leading-tight font-bold">
+              {organizationName}
+            </p>
+          </div>
+          <Logo />
+        </header>
+
+        <h1 className="mt-[12mm] font-display text-[44pt] leading-[0.96] font-bold tracking-[-0.03em] [font-stretch:90%]">
+          Prepara la tua pratica dal <span className="marker">telefono</span>
+        </h1>
+        <ul className="mt-[6mm] grid grid-cols-2 gap-x-8 text-[11pt] text-ink-2">
+          {HEADLINES.map((h) => (
+            <li
+              key={h.lang}
+              lang={h.lang}
+              dir={"dir" in h ? h.dir : "ltr"}
+              className="border-t border-line py-[1.6mm]"
+            >
+              {h.text}
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-[9mm] flex flex-1 items-center gap-[11mm]">
+          <div className="relative shrink-0 rounded-[3mm] p-[4mm] ring-[0.6mm] ring-ink">
+            <QrCode
+              value={link}
+              label="QR per iniziare la pratica"
+              className="w-[80mm] [&_svg]:size-full"
+            />
+          </div>
+          <ol className="grid gap-[7mm]">
+            {[
+              "Inquadra il QR con la fotocamera",
+              "Scegli la tua lingua",
+              "Rispondi e fotografa i documenti",
+            ].map((step, i) => (
+              <li key={step} className="flex items-start gap-[4mm]">
+                <span className="font-display text-[26pt] leading-none font-bold text-stamp tabular-nums">
+                  {i + 1}
+                </span>
+                <span className="pt-[1mm] text-[14pt] leading-snug font-semibold">{step}</span>
               </li>
             ))}
-          </ul>
-
-          <div className="mt-[9mm] flex flex-1 items-center gap-[11mm]">
-            <div className="relative shrink-0 rounded-[3mm] p-[4mm] ring-[0.6mm] ring-ink">
-              <QrCode
-                value={link}
-                label="QR per iniziare la pratica"
-                className="w-[80mm] [&_svg]:size-full"
-              />
-            </div>
-            <ol className="grid gap-[7mm]">
-              {[
-                "Inquadra il QR con la fotocamera",
-                "Scegli la tua lingua",
-                "Rispondi e fotografa i documenti",
-              ].map((step, i) => (
-                <li key={step} className="flex items-start gap-[4mm]">
-                  <span className="font-display text-[26pt] leading-none font-bold text-stamp tabular-nums">
-                    {i + 1}
-                  </span>
-                  <span className="pt-[1mm] text-[14pt] leading-snug font-semibold">{step}</span>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <footer className="mt-[8mm] border-t border-line pt-[4mm] text-[10pt] text-ink-2">
-            <p className="max-w-[150mm]">
-              Non serve registrarsi. Ti guida un assistente automatico basato su intelligenza
-              artificiale; un operatore del CAF controlla tutto prima di fare la pratica.
-            </p>
-            <p className="mt-1.5 font-mono text-[9pt] text-ink-3">{link}</p>
-          </footer>
+          </ol>
         </div>
-      </article>
-    </>
+
+        <footer className="mt-[8mm] border-t border-line pt-[4mm] text-[10pt] text-ink-2">
+          <p className="max-w-[150mm]">
+            Non serve registrarsi. Ti guida un assistente automatico basato su intelligenza
+            artificiale; un operatore del CAF controlla tutto prima di fare la pratica.
+          </p>
+          <p className="mt-1.5 font-mono text-[9pt] text-ink-3">{link}</p>
+        </footer>
+      </div>
+    </article>
   );
 }

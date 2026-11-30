@@ -1,8 +1,8 @@
 "use client";
 
-import { AlertOctagon, AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronDown, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, type ReactNode } from "react";
 import type { Route } from "next";
 import type { SystemStatus, SystemStatusLevel } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
@@ -101,6 +101,7 @@ function StatusView() {
   return (
     <PageContainer width="wide">
       <PageHeader
+        className="items-start"
         title="Stato del sistema"
         lead="Si aggiorna ogni minuto. Non mostra dati dei cittadini."
         actions={
@@ -226,10 +227,9 @@ function StatusBody({ data }: { data: SystemStatus }) {
 
       <div className="flex flex-col gap-4">
         {data.usage && <UsageCard usage={data.usage} />}
-        {/* Stretched to the components' foot: the rows share the extra height, no blank band. */}
-        <section aria-labelledby="counters-title" className={cn(PANEL, "flex flex-1 flex-col p-5")}>
+        <section aria-labelledby="counters-title" className={cn(PANEL, "p-5")}>
           <PanelTitle id="counters-title">Da tenere d&apos;occhio</PanelTitle>
-          <dl className="mt-1 flex flex-1 flex-col divide-y divide-line">
+          <Counters>
             <Counter
               label="Documenti in analisi da più di 10 minuti"
               level={counters.documentsProcessingOver10Minutes.status}
@@ -266,7 +266,7 @@ function StatusBody({ data }: { data: SystemStatus }) {
               level={counters.notificationsQueued.status}
               count={counters.notificationsQueued.count}
             />
-          </dl>
+          </Counters>
         </section>
       </div>
 
@@ -275,6 +275,34 @@ function StatusBody({ data }: { data: SystemStatus }) {
         {data.version.tag ??
           (data.version.commit ? data.version.commit.slice(0, 7) : "di sviluppo")}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Seven rows of zeros say nothing seven times: when every count is a measured zero, one
+ * sentence, and the list stays one click away. Anything to look at keeps the list open.
+ */
+function Counters({ children }: { children: ReactNode }) {
+  const rows = Children.toArray(children).filter(isValidElement<{ count: number | null }>);
+  const quiet = rows.every((row) => row.props.count === 0);
+  if (!quiet) return <dl className="mt-1 flex flex-col divide-y divide-line">{children}</dl>;
+  return (
+    <div className="mt-2">
+      <p className="flex items-center gap-2 text-sm text-ink-2">
+        <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden />
+        Niente da segnalare: tutti i conteggi sono a zero.
+      </p>
+      <details className="group mt-2">
+        <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 rounded-sm text-[0.8125rem] font-semibold text-stamp hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+          Mostra i {rows.length} conteggi
+          <ChevronDown
+            className="size-3.5 transition-transform duration-150 group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <dl className="mt-1 flex flex-col divide-y divide-line">{children}</dl>
+      </details>
     </div>
   );
 }
@@ -336,7 +364,7 @@ function Counter({
   const flagged = count !== null && level !== "ok";
   const { icon: Icon, tone } = LEVEL[level];
   return (
-    <div className="flex min-h-11 flex-1 items-center justify-between gap-4 py-2">
+    <div className="flex min-h-11 items-center justify-between gap-4 py-2">
       <dt className="min-w-0 text-[0.8125rem] leading-snug text-ink-2">
         {label}
         {href && count !== null && count > 0 && (
@@ -481,7 +509,9 @@ const monthName = (month: string) =>
 
 /**
  * Dossiers delivered this month against the plan's quota. Nothing is ever blocked at 100%:
- * the citizen still sends, and Avanti talks with the CAF about the excess.
+ * the citizen still sends, and Avanti talks with the CAF about the excess. The count is the
+ * same as Metriche's «Inviate allo sportello» for the calendar month, except that a dossier
+ * erased later stays counted here: the note says so, so the two pages can be compared.
  */
 function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
   const percent = usage.percent === null ? null : Math.round(usage.percent);
@@ -490,24 +520,25 @@ function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
   return (
     <section aria-labelledby="usage-title" className={cn(PANEL, "p-5")}>
       <PanelTitle id="usage-title">Uso del piano, {monthName(usage.month)}</PanelTitle>
-      <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-        <span className="tabular text-2xl leading-none font-semibold">
+      <p className="mt-3 text-sm text-ink-2">
+        {usage.delivered === 1
+          ? "Fascicolo inviato allo sportello"
+          : "Fascicoli inviati allo sportello"}
+      </p>
+      <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+        <span className="tabular text-[1.875rem] leading-none font-semibold">
           {usage.delivered.toLocaleString("it-IT")}
         </span>
-        <span className="text-sm text-ink-2">
-          {usage.delivered === 1 ? "fascicolo consegnato" : "fascicoli consegnati"}
-          {usage.cap !== null && (
-            <>
-              {" "}
-              su <span className="tabular">{usage.cap.toLocaleString("it-IT")}</span> inclusi
-            </>
-          )}
-        </span>
+        {usage.cap !== null && (
+          <span className="tabular text-sm text-ink-3">
+            di {usage.cap.toLocaleString("it-IT")} inclusi
+          </span>
+        )}
       </p>
       {percent !== null && usage.cap !== null && (
         <>
           <div
-            className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunk"
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunk forced-colors:border forced-colors:border-[CanvasText]"
             role="meter"
             aria-label="Quota del mese usata"
             aria-valuemin={0}
@@ -516,7 +547,7 @@ function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
             aria-valuetext={`${percent}%`}
           >
             <div
-              className={cn("h-full origin-left rounded-full", tone)}
+              className={cn("h-full origin-left rounded-full forced-colors:bg-[Highlight]", tone)}
               style={{ transform: `scaleX(${Math.min(percent, 100) / 100})` }}
             />
           </div>
@@ -535,8 +566,13 @@ function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
         </>
       )}
       <p className="mt-2 text-[0.8125rem] leading-snug text-ink-3">
-        Un fascicolo conta una volta, al primo invio del cittadino: integrazioni e reinvii sono
-        inclusi.
+        Conta il primo invio di ogni fascicolo nel mese; integrazioni e reinvii sono inclusi. Un
+        fascicolo cancellato dopo l&apos;invio resta contato: per questo può superare «Inviate allo
+        sportello» di{" "}
+        <Link href="/console/metriche" className="font-semibold text-stamp hover:underline">
+          Metriche
+        </Link>
+        .
       </p>
     </section>
   );

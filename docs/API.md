@@ -450,7 +450,14 @@ collisione, e invariato dopo gli edit di nome o città.
 anche `notifyCitizenReady` e `notifyOperatorDigest`, booleani false per default:
 email al cittadino al passaggio a “pronta” e riepilogo giornaliero per gli operatori
 attivi. `PATCH /settings` conserva le preferenze omesse; input non booleani sono
-rifiutati. Nessun nuovo endpoint è necessario per l'invio: outbox e dispatch in
+rifiutati. Accetta anche `expected`, con lo stesso schema: per ogni campo cambiato, il valore
+che il client aveva letto. Se nel frattempo quel campo è cambiato sul server, la risposta è
+`409 conflict` con i campi in `error.fields` e non si salva nulla; un valore uguale a quello
+salvato non è un cambio e non va nel registro. Rimettere `nearReadyMode: "visible"` dopo la
+sospensione automatica riattiva il suggerimento (e registra `near_ready.resumed`) solo se
+`expected.nearReadyMode` dice la modalità sospesa: un modulo aperto prima della sospensione
+non la annulla. `expected` vive in `packages/api` (`settings-patch.ts`), non nel contratto.
+Nessun nuovo endpoint è necessario per l'invio: outbox e dispatch in
 background dopo il commit, cron per digest e recupero dei retry.
 I testi email sono in otto lingue; destinatario assente significa nessuna notifica
 cittadino. [Configurazione e retry](DEPLOY.md#notifiche-email-e-outbox).

@@ -15,6 +15,7 @@ import { focusFirstError, text } from "@/lib/validation";
 import { PANEL } from "./panel";
 import { SplitSection } from "./setting-row";
 import { cn } from "@/lib/cn";
+import { useReturnFocus } from "./use-return-focus";
 
 /** Offices come with the operator profile; after a change the page reloads it. */
 export function OfficesSection({ onChanged }: { onChanged: () => void }) {
@@ -27,15 +28,15 @@ export function OfficesSection({ onChanged }: { onChanged: () => void }) {
   // From «Completa lo sportello»: with a single office there is nothing to choose, open it.
   // Opened from a link there is no opener: on close, focus goes to the office's own button.
   const editButton = useRef<HTMLButtonElement>(null);
-  const [linked, setLinked] = useState(false);
+  const [returnTo, remember] = useReturnFocus(editButton);
   const edit = (target: Office | "new") => {
-    setLinked(false);
+    remember();
     setEditing(target);
   };
   useOpenOnHash("#sportelli", () => {
     const [only, ...others] = offices;
     if (!only || others.length) return false;
-    setLinked(true);
+    remember();
     setEditing(only);
     return true;
   });
@@ -78,7 +79,7 @@ export function OfficesSection({ onChanged }: { onChanged: () => void }) {
         <Dialog
           open={editing !== null}
           onOpenChange={(open) => !open && setEditing(null)}
-          returnFocusTo={linked ? editButton : undefined}
+          returnFocusTo={returnTo}
           title={editing === "new" ? "Nuovo sportello" : "Modifica sportello"}
           description="Nome, indirizzo e orari compaiono al cittadino all'inizio della pratica e sul cartello."
         >

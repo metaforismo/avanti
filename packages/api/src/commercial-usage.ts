@@ -1,4 +1,11 @@
-import { commercialUsage, operators, settings, usageQuotaAlerts, type Database } from "@avanti/db";
+import {
+  commercialUsage,
+  operators,
+  organizations,
+  settings,
+  usageQuotaAlerts,
+  type Database,
+} from "@avanti/db";
 import { and, eq } from "drizzle-orm";
 import { CommercialUsage } from "@avanti/contracts";
 import { usageMonth, usagePercent } from "@avanti/core";
@@ -24,6 +31,20 @@ export async function commercialStatus(db: Database, organizationId: string, now
   const delivered = counter?.delivered ?? 0;
   const cap = config?.monthlyDeliveryCap ?? null;
   return CommercialUsage.parse({ month, delivered, cap, percent: usagePercent(delivered, cap) });
+}
+
+/**
+ * The plan usage an administrator sees on Stato, or undefined when the organization is not
+ * metered (demo and test organizations, `metering_excluded`): its counter never moves, and a
+ * «0 fascicoli consegnati» next to Metriche's real submissions would read as a broken count.
+ */
+export async function planUsage(db: Database, organizationId: string, now: Date) {
+  const [org] = await db
+    .select({ excluded: organizations.meteringExcluded })
+    .from(organizations)
+    .where(eq(organizations.id, organizationId));
+  if (!org || org.excluded) return undefined;
+  return commercialStatus(db, organizationId, now);
 }
 
 /** Runs after the counter trigger, while the submission transaction still holds its total-row lock. */
