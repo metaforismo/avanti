@@ -15,13 +15,20 @@ export function PasswordForm({
   onChanged,
   submitLabel,
   temporary = false,
+  quietUntilFilled = false,
 }: {
   onChanged: (operator: Operator) => void;
   submitLabel: string;
   /** First access: the "current" password is the temporary one just used to sign in. */
   temporary?: boolean;
+  /**
+   * On a page with another primary action (Account: «Attiva» for two-step verification), the
+   * button keeps the outline until the three fields are filled: one full blue button per screen.
+   */
+  quietUntilFilled?: boolean;
 }) {
   const [errors, setErrors] = useState<Errors>({});
+  const [filled, setFilled] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -64,6 +71,7 @@ export function PasswordForm({
         body: { currentPassword, newPassword },
       });
       form.reset();
+      setFilled(false);
       onChanged(operator);
     } catch (error) {
       setFormError(
@@ -75,7 +83,20 @@ export function PasswordForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid max-w-md gap-4">
+    <form
+      onSubmit={onSubmit}
+      onInput={(event) => {
+        if (!quietUntilFilled) return;
+        const data = new FormData(event.currentTarget);
+        setFilled(
+          ["currentPassword", "newPassword", "repeat"].every((name) =>
+            String(data.get(name) ?? ""),
+          ),
+        );
+      }}
+      noValidate
+      className="grid max-w-md gap-4"
+    >
       <Field
         label={temporary ? "Password temporanea" : "Password attuale"}
         hint={temporary ? "Quella che hai appena usato per entrare." : undefined}
@@ -101,7 +122,12 @@ export function PasswordForm({
         {(p) => <PasswordInput {...p} name="repeat" autoComplete="new-password" />}
       </Field>
       {formError && <Notice tone="danger">{formError}</Notice>}
-      <Button type="submit" loading={pending} className="w-fit">
+      <Button
+        type="submit"
+        variant={quietUntilFilled && !filled ? "secondary" : "primary"}
+        loading={pending}
+        className="w-fit"
+      >
         {submitLabel}
       </Button>
     </form>
