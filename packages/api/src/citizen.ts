@@ -547,8 +547,12 @@ export function mountCitizenRoutes(app: App, s: Services) {
       if (fields.checklistItemId && !view.checklist.some((i) => i.id === fields.checklistItemId))
         throw new ApiFailure("bad_request", 400, "Voce della checklist non valida.");
       // A double tap in the gallery, or a retry under a new key: no second copy, no AI call.
-      if (await sameFileStored(s.db, initial, bytes, fields.checklistItemId ?? null))
-        throw new DuplicateUpload(await currentCitizenLink(s.db, initial, s.clock()));
+      if (await sameFileStored(s.db, initial, bytes, fields.checklistItemId ?? null)) {
+        const current = await currentCitizenLink(s.db, initial, s.clock());
+        // Stored meanwhile by an attempt with this same key: that is a retry, not a duplicate.
+        if (await replayOf(s.db, action, s.clock())) throw new ReplayedUpload(current);
+        throw new DuplicateUpload(current);
+      }
       const fileName = sanitizeName(file.name, mime);
       const requirements = [...new Set(view.checklist.map((i) => i.requirementId))];
       const analysis = s.background
