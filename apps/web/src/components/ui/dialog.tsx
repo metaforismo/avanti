@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import type { ReactNode, RefObject } from "react";
+import { useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { cn } from "@/lib/cn";
 import { useReturnFocus } from "./return-focus";
 
@@ -46,6 +46,12 @@ export function Dialog({
   destructive?: boolean;
 }) {
   const focus = useReturnFocus(returnFocusTo);
+  // Before the content mounts (Radix portals mount a render later): a field with autoFocus
+  // inside takes focus first, and Radix then skips the opening event altogether.
+  const { remember } = focus;
+  useLayoutEffect(() => {
+    if (open) remember();
+  }, [open, remember]);
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
@@ -57,7 +63,7 @@ export function Dialog({
         />
         <Primitive.Content
           onOpenAutoFocus={(event) => {
-            focus.onOpenAutoFocus();
+            focus.onOpenAutoFocus(event);
             if (!focusContent) return;
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();

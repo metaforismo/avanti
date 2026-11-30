@@ -304,7 +304,7 @@ function Queue() {
     </span>
   ) : (
     <span className="block max-sm:min-h-15">
-      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="flex flex-wrap items-center gap-x-2">
         {status === "submitted" ? (
           <span className={cn("inline-flex items-start gap-1.5", overdue > 0 && "text-warn")}>
             {overdue > 0 && <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />}

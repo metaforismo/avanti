@@ -67,9 +67,11 @@ export function CommandPalette({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const focus = useReturnFocus();
   // The first cases waiting, from what the queue last showed: no request just to open.
   const [toReview, setToReview] = useState<CaseListResponse["items"]>([]);
   const show = () => {
+    focus.remember();
     const cached =
       peekResource<CaseListResponse>(REVIEW_PATH) ?? peekResource<CaseListResponse>(NEXT_UP_PATH);
     setToReview((cached?.items ?? []).filter((c) => c.status === "submitted").slice(0, TO_REVIEW));
@@ -91,7 +93,6 @@ export function CommandPalette({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const focus = useReturnFocus();
   const recent = useRecentCases(operatorId);
   const [query, setQuery] = useState("");
   const [cases, setCases] = useState<CaseListResponse["items"] | null>(null);

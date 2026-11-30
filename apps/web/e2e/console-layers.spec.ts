@@ -132,7 +132,10 @@ test("what Avanti read is highlighted until an operator confirms it", async ({ p
       .first(),
   ).toBeAttached();
 
-  const row = page.locator("#checklist-section li").filter({ has: marked.first() }).first();
+  const row = page
+    .locator("#checklist-section li")
+    .filter({ has: page.locator(".console-reading") })
+    .first();
   await row.getByRole("button", { name: "Verifica" }).click();
   await expect(row.locator(".console-reading")).toHaveAttribute("data-confirmed", "true");
   await expect(line).toHaveText(/confermati 1/);
