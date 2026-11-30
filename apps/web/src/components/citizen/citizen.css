@@ -1,9 +1,22 @@
 /*
  * Citizen pages only (imported by citizen-app and office-start): the choreography of a step and
  * the confirmations. Everything moves with transform and opacity. Tokens and curves come from
- * globals.css; reduced motion is handled at the bottom of this file.
+ * globals.css; reduced motion is handled at the bottom of this file. The ticket (the one primary
+ * button, the citizen's pass) is the brand's: components/brand/ticket.css.
  */
+@import "../brand/ticket.css";
+
 @layer components {
+  /*
+   * The radii the citizen adds to the product's scale (globals.css: 6 dense controls, 10, 16
+   * cards): 12 for the 48–56 px keys a thumb presses, 24 for the sheets that come up from the
+   * bottom. Chips and the composer are pills.
+   */
+  :root {
+    --radius-touch: 12px;
+    --radius-sheet: 24px;
+  }
+
   /* A step arrives as a fade; its children rise one after another (--i, capped at 6 by the
      helper). --step-dir sets the side they come from: 1 forward, -1 after going back. */
   .cz-step {
@@ -131,15 +144,61 @@
     }
   }
 
-  /* The title and the lead of the QR page are what the phone paints first (LCP): they rise
-     without starting transparent and without waiting their turn. */
+  /* The first block of a page is what the phone paints first (LCP: the title and lead of the QR
+     page, the first step's paragraph): it rises without starting transparent and without
+     waiting its turn. The blocks after it fade in as usual. */
   .cz-lcp {
     animation: cz-rise-only 420ms var(--ease-out) backwards;
   }
   @keyframes cz-rise-only {
     from {
-      transform: translateY(10px);
+      transform: translateY(calc(10px * var(--step-dir, 1)));
     }
+  }
+
+  /* The stamp «Consegnata» pressed on the ticket: lands a little too big, then settles. */
+  .cz-stamp {
+    animation: cz-stamp 520ms var(--ease-out) both;
+  }
+  @keyframes cz-stamp {
+    0% {
+      opacity: 0;
+      transform: scale(1.5);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(0.96);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  /* The answer just tapped travels to its bubble (question-card.tsx); the spinner in the key
+     shows only if the server takes longer than 300 ms. */
+  .cz-late {
+    animation: cz-fade 150ms var(--ease-out) 300ms backwards;
+  }
+
+  /* The page drawn by the server, before it answers (citizen-app.tsx): a thin line under the
+     header runs until the scripts have arrived, after 400 ms so a fast load never shows it. */
+  .cz-arriving {
+    animation: cz-fade 200ms var(--ease-out) 400ms backwards;
+  }
+  .cz-arriving > span:first-child {
+    animation: cz-arriving 1.4s var(--ease-in-out) infinite;
+  }
+  @keyframes cz-arriving {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+  [dir="rtl"] .cz-arriving > span:first-child {
+    animation-direction: reverse;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -157,6 +216,14 @@
     }
     .cz-ring::after {
       display: none;
+    }
+    /* Already pressed: the stamp is on the ticket from the first frame. */
+    .cz-stamp {
+      animation: none !important;
+    }
+    /* A state, not decoration (like the spinner): it keeps running, slower. */
+    .cz-arriving > span:first-child {
+      animation-duration: 3s;
     }
     .cz-sheet-in[data-state="closed"] {
       animation: cz-fade-out 120ms linear forwards !important;

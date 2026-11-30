@@ -56,9 +56,17 @@ const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,image/heic,.heic
 export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
   const counts = documentCountsOf(data);
   const progressLabel = documentsProgress(data.language, counts, m);
+  const sections = useFrozenOrder(groupByMember(data, m));
+  const allReady = counts.required > 0 && counts.ready === counts.required;
+  // The photo tips sit right under the first document still to do: open until the first file
+  // arrives (unusable photos are the first cause of calls to the CAF), one line after. Under
+  // the first card, not above the list, so that card starts in the first screen at 320×568.
+  const firstTodo = sections
+    .flatMap((section) => section.items)
+    .find((item) => readinessOf(item, data) === "todo")?.id;
+  const tips = <PhotoTips m={m} defaultOpen={data.documents.length === 0} />;
   const unmatched = data.documents.filter((doc) => !doc.checklistItemId);
   const operatorMessage = data.status === "needs_citizen" ? lastOperatorMessage(data) : null;
-  const sections = useFrozenOrder(groupByMember(data, m));
   const request = operatorMessage ? splitRequest(operatorMessage.text, data.checklist) : null;
   // The bottom bar is portalled to <body>, which exists only in the browser: rendered once
   // hydrated, as the page arrives already drawn by the server.
@@ -100,21 +108,21 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
         >
           {m.docs.title}
         </h1>
-        {/* With documents still being read the label grows: on a narrow phone it drops under the
-            bar instead of squeezing it. */}
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <ProgressBar
-            value={counts.required ? (counts.ready / counts.required) * 100 : 100}
-            label={progressLabel}
-            tone={counts.ready === counts.required ? "ok" : "stamp"}
-            className="h-2.5 min-w-24 flex-1"
-          />
-          <span className="tabular text-sm font-semibold text-ink-2">{progressLabel}</span>
-        </div>
+        {/* The header's «Documenti» segment is the only bar (design audit C7): here the count in
+            words, green with the tick once every required document is ready. */}
+        <p
+          className={cn(
+            "tabular mt-2 flex items-center gap-1.5 text-[0.9375rem]",
+            allReady ? "font-semibold text-ok" : "text-ink-2",
+          )}
+        >
+          {allReady && <Check className="size-4 shrink-0" strokeWidth={3} aria-hidden />}
+          {progressLabel}
+        </p>
       </div>
 
       {operatorMessage && request && (
-        <section {...rise(1, "rounded-xl bg-warn-wash p-5 ring-1 ring-warn/20")}>
+        <section {...rise(1, "rounded-lg bg-warn-wash p-5 ring-1 ring-warn/20")}>
           <h2 className="flex items-center gap-2 font-display text-xl font-semibold text-warn">
             <MessageCircle className="size-5" aria-hidden />
             {m.request.title}
@@ -163,13 +171,13 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
 
       <ActionErrorNotice error={api.actionError} m={m} onDismiss={api.clearActionError} />
 
-      <div {...rise(2)}>
-        <PhotoTips m={m} defaultOpen={data.documents.length === 0} />
-      </div>
-
       {sections.map((section, index) => {
         const doneCount = section.items.filter((item) => readinessOf(item, data) !== "todo").length;
         const complete = doneCount === section.items.length;
+        const split = section.items.findIndex((item) => item.id === firstTodo) + 1;
+        const card = (item: ChecklistItem) => (
+          <ChecklistCard key={item.id} item={item} data={data} api={api} m={m} token={token} />
+        );
         return (
           <section
             key={section.key}
@@ -204,24 +212,27 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
                 {doneCount}/{section.items.length}
               </span>
             </div>
-            <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-              {section.items.map((item) => (
-                <ChecklistCard
-                  key={item.id}
-                  item={item}
-                  data={data}
-                  api={api}
-                  m={m}
-                  token={token}
-                />
-              ))}
-            </ul>
+            {split > 0 ? (
+              <>
+                <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+                  {section.items.slice(0, split).map(card)}
+                </ul>
+                {tips}
+                {split < section.items.length && (
+                  <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+                    {section.items.slice(split).map(card)}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">{section.items.map(card)}</ul>
+            )}
           </section>
         );
       })}
 
       {unmatched.length > 0 && (
-        <section className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl bg-sunk p-4">
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg bg-sunk p-4">
           <div>
             <h2 className="font-display text-xl font-semibold">{m.docs.unmatched}</h2>
             <p className="mt-1 text-ink-2">{m.docs.unmatchedHint}</p>
@@ -242,7 +253,10 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
         </section>
       )}
 
-      <section className="rounded-xl border-[1.5px] border-dashed border-line-strong p-5">
+      {/* Every document done: the tips stay reachable, folded, before the last upload. */}
+      {firstTodo === undefined && tips}
+
+      <section className="rounded-lg border-[1.5px] border-dashed border-line-strong p-5">
         <h2 className="font-semibold">{m.docs.uploadAny}</h2>
         <p className="mt-1 text-body-sm text-ink-3">{m.docs.uploadAnyHint}</p>
         <PendingUploads
@@ -295,7 +309,11 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
               <Button
                 size="lg"
                 variant={counts.todo > 0 ? "secondary" : "primary"}
-                className="min-h-14 w-full rounded-xl text-[1.0625rem]"
+                className={cn(
+                  "min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]",
+                  // The way on is the primary ticket only once nothing is left to upload.
+                  counts.todo === 0 && "ticket-btn",
+                )}
                 onClick={() => goTo("review")}
                 disabled={api.uploads.some((u) => !u.error)}
               >
@@ -415,9 +433,9 @@ function StatusMark({
       key={shown}
       aria-hidden
       className={cn(
-        "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full [--cz-ring-color:var(--ok)]",
+        "grid size-8 shrink-0 place-items-center rounded-full [--cz-ring-color:var(--ok)]",
         readiness === "ready"
-          ? "bg-ok text-white shadow-[0_6px_14px_-8px_var(--ok)]"
+          ? "bg-ok text-white"
           : warn
             ? "bg-warn-wash text-warn"
             : readiness === "checking"
@@ -476,13 +494,13 @@ function ChecklistCard({
       id={itemId(item.id)}
       aria-labelledby={`${itemId(item.id)}-title`}
       className={cn(
-        "rounded-xl bg-surface p-4 ring-1 transition-[box-shadow,background-color] duration-200 outline-none data-jumped:ring-2 data-jumped:ring-stamp",
-        // What still needs the citizen lifts off the page; what is done lies flat.
-        warn ? "bg-warn-wash/40 ring-warn/40" : done ? "ring-line" : "shadow-raised ring-line",
+        "rounded-lg bg-surface p-4 ring-1 transition-[box-shadow,background-color] duration-200 outline-none data-jumped:ring-2 data-jumped:ring-stamp",
+        // Flat on the paper: what still waits for the citizen has the heavier edge.
+        warn ? "bg-warn-wash/40 ring-warn/40" : done ? "ring-line" : "ring-line-strong",
         compact && "py-3.5",
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-center gap-3">
         <StatusMark readiness={readiness} warn={warn} shown={shown} changed={changed} />
         <div className="min-w-0 flex-1">
           <h3
@@ -509,34 +527,39 @@ function ChecklistCard({
             phase === "fading" && "opacity-0",
           )}
         >
-          <p className="mt-3 text-body-sm text-ink-2">{item.description}</p>
-          {item.howToGet && (
-            <div className="mt-3">
-              <button
-                type="button"
-                aria-expanded={howOpen}
-                aria-controls={howId}
-                onClick={() => setHowOpen((v) => !v)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-sm text-sm font-semibold text-stamp"
-              >
-                {m.docs.howToGet}
-                <ChevronDown
-                  className={cn(
-                    "size-4 transition-transform duration-200",
-                    howOpen && "rotate-180",
-                  )}
-                  aria-hidden
-                />
-              </button>
-              {howOpen && (
-                <p
-                  id={howId}
-                  className="mt-2 animate-fade-in rounded-sm bg-sunk px-3 py-2.5 whitespace-pre-line text-ink-2"
+          {/* Always whole: it says which paper counts. «Dove lo trovo» follows on the same line. */}
+          <p className="mt-2 text-body-sm text-ink-2">
+            {item.description}
+            {item.howToGet && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  aria-expanded={howOpen}
+                  aria-controls={howId}
+                  onClick={() => setHowOpen((v) => !v)}
+                  // 24 px tall in the text, 44 px to the finger.
+                  className="relative inline-flex items-center gap-0.5 rounded-sm font-semibold whitespace-nowrap text-stamp after:absolute after:-inset-x-1 after:-inset-y-2.5"
                 >
-                  {item.howToGet}
-                </p>
-              )}
-            </div>
+                  {m.docs.howToGet}
+                  <ChevronDown
+                    className={cn(
+                      "size-4 transition-transform duration-200",
+                      howOpen && "rotate-180",
+                    )}
+                    aria-hidden
+                  />
+                </button>
+              </>
+            )}
+          </p>
+          {item.howToGet && howOpen && (
+            <p
+              id={howId}
+              className="mt-2 animate-fade-in rounded-sm bg-sunk px-3 py-2.5 whitespace-pre-line text-ink-2"
+            >
+              {item.howToGet}
+            </p>
           )}
         </div>
       )}
@@ -576,7 +599,7 @@ function ChecklistCard({
             m={m}
             checklistItemId={item.id}
             hasDocuments={documents.length > 0}
-            className="mt-4"
+            className="mt-3"
           />
         ))}
     </li>
@@ -619,9 +642,9 @@ function UploadButtons({
   };
 
   return (
-    // The same pair on every item still to do. On phones narrower than 400 px they stack: side
-    // by side «Scatta una foto» broke in two inside a 48 px key.
-    <div className={cn("grid grid-cols-1 gap-2 min-[400px]:grid-cols-2", className)}>
+    // The same pair on every item still to do, on one row while it fits: they share it and wrap
+    // whole when a language needs more room (a label never breaks inside a 48 px key).
+    <div className={cn("flex flex-wrap gap-2", className)}>
       <input
         ref={cameraRef}
         type="file"
@@ -653,7 +676,7 @@ function UploadButtons({
         size="touch"
         type="button"
         variant="tinted"
-        className="hidden min-h-12 rounded-xl whitespace-nowrap pointer-coarse:inline-flex"
+        className="hidden min-h-12 flex-auto rounded-(--radius-touch) px-3.5 whitespace-nowrap pointer-coarse:inline-flex"
         onClick={() => cameraRef.current?.click()}
       >
         <Camera className="size-[1.125rem]" aria-hidden />
@@ -664,7 +687,7 @@ function UploadButtons({
         type="button"
         variant="tinted"
         // On phones the camera is the main way in; choosing a file steps back to a plain button.
-        className="w-fit rounded-xl whitespace-nowrap pointer-coarse:min-h-12 pointer-coarse:w-auto pointer-coarse:bg-surface pointer-coarse:text-ink pointer-coarse:ring-1 pointer-coarse:ring-line-strong pointer-coarse:ring-inset"
+        className="w-fit rounded-(--radius-touch) px-3.5 whitespace-nowrap pointer-coarse:min-h-12 pointer-coarse:w-auto pointer-coarse:flex-auto pointer-coarse:bg-surface pointer-coarse:text-ink pointer-coarse:ring-1 pointer-coarse:ring-line-strong pointer-coarse:ring-inset"
         onClick={() => fileRef.current?.click()}
       >
         <FileUp className="size-4" aria-hidden />
@@ -778,7 +801,7 @@ function PendingUploads({
           <li
             key={upload.id}
             className={cn(
-              "flex animate-pop items-center gap-3 rounded-xl p-2.5 ring-1 ring-inset",
+              "flex animate-pop items-center gap-3 rounded-md p-2.5 ring-1 ring-inset",
               upload.error ? "bg-danger-wash ring-danger/20" : "bg-sunk ring-line",
             )}
           >
@@ -815,7 +838,7 @@ function PendingUploads({
         );
       })}
       {duplicate && (
-        <li className="flex animate-pop items-center gap-3 rounded-xl bg-sunk p-2.5 ps-3.5 ring-1 ring-line ring-inset">
+        <li className="flex animate-pop items-center gap-3 rounded-md bg-sunk p-2.5 ps-3.5 ring-1 ring-line ring-inset">
           <p className="min-w-0 flex-1 text-sm text-ink-2">{m.docs.duplicate}</p>
           <button
             type="button"
@@ -905,7 +928,7 @@ function DocumentRow({
     "grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-sunk ring-1 ring-line transition-transform duration-150 ease-(--ease-out) active:scale-[0.95]";
 
   return (
-    <li className="rounded-xl bg-paper p-2.5 ring-1 ring-line">
+    <li className="rounded-md bg-paper p-2.5 ring-1 ring-line">
       <div className="flex items-center gap-3">
         {/* Files are served as downloads: photos open here, other files are saved. */}
         {isImage ? (

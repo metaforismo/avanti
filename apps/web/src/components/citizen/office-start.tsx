@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Language, Office, OrganizationPublic, StartIntakeResponse } from "@avanti/contracts";
 import { LANGUAGES, RTL_LANGUAGES } from "@avanti/contracts/constants";
-import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
@@ -26,6 +25,7 @@ import { errorMessage, format, it, LANGUAGE_NAMES } from "@/lib/citizen/messages
 import { cn } from "@/lib/cn";
 import { browserLanguage, directionOf, useDocumentLanguage } from "@/lib/citizen/document-language";
 import { ErrorScreen } from "./error-screen";
+import { PoweredBy } from "./privacy-link";
 import { rise } from "./motion";
 import "./citizen.css";
 
@@ -50,19 +50,6 @@ function checkedLanguage(root: ParentNode) {
 function saveData() {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   return connection?.saveData === true;
-}
-
-/** Words every office name starts with: their initial would be «C» or «P» for nearly all. */
-const GENERIC_WORDS = new Set(["caf", "patronato", "centro", "di", "del", "della", "dei", "delle"]);
-
-/** «CAF Demo Milano» → «D»: the first word that tells this office apart. */
-export function organizationInitial(name: string) {
-  const words = name
-    .trim()
-    .split(/[\s'’.-]+/u)
-    .filter(Boolean);
-  const telling = words.find((word) => !GENERIC_WORDS.has(word.toLocaleLowerCase("it")));
-  return Array.from(telling ?? words[0] ?? "")[0]?.toLocaleUpperCase("it") ?? "";
 }
 
 export type OfficeInfo = { office: Office; organization: OrganizationPublic };
@@ -218,19 +205,14 @@ export function OfficeStart({
 
   return (
     <div lang={shown} dir={dir} className="min-h-dvh">
-      <header className="bg-surface shadow-[0_1px_0_var(--line)]">
-        <div className="mx-auto flex max-w-xl items-center gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4">
+      {/* The same header as every step after «Inizia»: the office is the CAF's, Avanti signs at the
+          bottom of the page. */}
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-xl items-center gap-2.5 px-5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5">
           {info ? (
             <>
-              <span
-                aria-hidden
-                translate="no"
-                className="grid size-11 shrink-0 place-items-center rounded-[0.95rem] bg-contrast font-display text-xl font-bold text-on-contrast"
-              >
-                {organizationInitial(info.organization.name)}
-              </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-display text-lg leading-tight font-semibold">
+                <p className="line-clamp-2 font-display text-base leading-tight font-semibold break-words">
                   {info.organization.name}
                 </p>
                 <p className="truncate text-sm text-ink-3">{info.office.name}</p>
@@ -238,17 +220,12 @@ export function OfficeStart({
             </>
           ) : (
             <>
-              <Skeleton className="size-11 shrink-0 rounded-[0.95rem]" />
               <div className="flex-1 space-y-2" aria-hidden>
                 <Skeleton className="h-4 w-40" />
                 <Skeleton className="h-3 w-28" />
               </div>
             </>
           )}
-          <span translate="no" className="flex items-center gap-1.5 text-xs text-ink-3" dir="ltr">
-            <LogoMark className="size-5" />
-            Avanti
-          </span>
         </div>
       </header>
 
@@ -308,13 +285,13 @@ export function OfficeStart({
                 <label
                   key={code}
                   className={cn(
-                    "flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-xl bg-surface px-4 text-[1.0625rem] ring-1 ring-line transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) select-none ring-inset active:scale-[0.97]",
+                    "flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-(--radius-touch) bg-surface px-4 text-[1.0625rem] ring-1 ring-line transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) select-none ring-inset active:scale-[0.97]",
                     "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-stamp",
                     // Windows high contrast drops shadows, rings included: a transparent outline is
                     // drawn in the system colour instead.
                     "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-transparent",
                     // From the radio, not from state: a choice made before hydration shows too.
-                    "group has-checked:bg-stamp-wash has-checked:font-semibold has-checked:text-stamp has-checked:shadow-raised has-checked:ring-2 has-checked:ring-stamp",
+                    "group has-checked:bg-stamp-wash has-checked:font-semibold has-checked:text-stamp has-checked:ring-2 has-checked:ring-stamp",
                   )}
                 >
                   <input
@@ -352,24 +329,21 @@ export function OfficeStart({
             </div>
           </fieldset>
 
-          {/* What the citizen must know before starting, in one card instead of two paragraphs. */}
+          {/* What the citizen must know before starting, in one card instead of two paragraphs.
+              Flat on the paper; a 20 px icon in ink-3 instead of a tile. */}
           <div
             {...rise(
               3,
-              "divide-y divide-line overflow-hidden rounded-xl bg-surface shadow-raised ring-1 ring-line",
+              "divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line",
             )}
           >
-            <p className="flex gap-3.5 p-4 text-body-sm text-ink-2">
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-stamp-wash text-stamp">
-                <Sparkles className="size-[1.125rem]" aria-hidden />
-              </span>
-              <span className="pt-0.5">{m.start.aiNotice}</span>
+            <p className="flex gap-3 p-4 text-body-sm text-ink-2">
+              <Sparkles className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
+              <span>{m.start.aiNotice}</span>
             </p>
-            <p className="flex gap-3.5 p-4 text-body-sm text-ink-2">
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-ok-wash text-ok">
-                <ShieldCheck className="size-[1.125rem]" aria-hidden />
-              </span>
-              <span className="pt-0.5">
+            <p className="flex gap-3 p-4 text-body-sm text-ink-2">
+              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
+              <span>
                 {format(m.start.privacy, { org: orgName })}{" "}
                 {/* Before hydration the full Italian notice; after, the short one in the chosen
                   language, which links to the full one. */}
@@ -382,7 +356,7 @@ export function OfficeStart({
                     setNoticeMounted(true);
                     setNoticeOpen(true);
                   }}
-                  className="inline-flex min-h-8 items-center font-semibold text-stamp underline underline-offset-2"
+                  className="inline-flex min-h-11 items-center font-semibold text-stamp underline underline-offset-2"
                 >
                   {m.start.privacyLink}
                 </a>
@@ -416,7 +390,7 @@ export function OfficeStart({
                   <span
                     aria-hidden
                     className={cn(
-                      "grid size-[1.375rem] shrink-0 place-items-center rounded-md bg-surface ring-2 ring-line-field transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) ring-inset group-active:scale-90",
+                      "grid size-[1.375rem] shrink-0 place-items-center rounded-sm bg-surface ring-2 ring-line-field transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) ring-inset group-active:scale-90",
                       "peer-checked:bg-stamp peer-checked:ring-stamp peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-stamp",
                       "[&>svg]:scale-0 [&>svg]:transition-transform [&>svg]:duration-200 [&>svg]:ease-(--ease-out) peer-checked:[&>svg]:scale-100",
                       consentError && "ring-danger",
@@ -444,7 +418,7 @@ export function OfficeStart({
                 size="lg"
                 loading={starting}
                 disabled={!info}
-                className="mt-1.5 min-h-14 w-full rounded-xl text-[1.0625rem]"
+                className="ticket-btn mt-1.5 min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
               >
                 {m.start.cta}
               </Button>
@@ -462,7 +436,7 @@ export function OfficeStart({
         )}
 
         {info && (info.office.address || info.office.phone) && (
-          <address {...rise(5, "mt-8 grid gap-1 rounded-xl bg-sunk/70 p-2 text-ink-2 not-italic")}>
+          <address {...rise(5, "mt-8 grid gap-1 rounded-lg bg-sunk/70 p-2 text-ink-2 not-italic")}>
             <span className="flex items-center gap-3 px-2 py-2">
               <MapPin className="size-5 shrink-0 text-ink-3" aria-hidden />
               <span dir="ltr">{officePlace(info.office)}</span>
@@ -478,6 +452,7 @@ export function OfficeStart({
             )}
           </address>
         )}
+        <PoweredBy className="mt-10" />
       </main>
     </div>
   );

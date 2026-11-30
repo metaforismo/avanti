@@ -198,7 +198,12 @@ export function MembersEditor({
           {m.members.add}
         </Button>
       )}
-      <Button type="submit" size="lg" loading={busy} className="mt-1 w-full">
+      <Button
+        type="submit"
+        size="lg"
+        loading={busy}
+        className="ticket-btn mt-1 min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
+      >
         {m.members.confirm}
       </Button>
     </form>

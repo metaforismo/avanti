@@ -74,7 +74,7 @@ export function QuestionCard({
     <section
       key={question.id}
       aria-labelledby={titleId}
-      className="animate-rise rounded-xl bg-surface p-5 shadow-raised ring-1 ring-line sm:p-6"
+      className="animate-rise rounded-lg bg-surface p-5 ring-1 ring-line-strong sm:p-6"
     >
       {!askedAbove && (
         <p className="text-sm font-medium text-stamp">
@@ -241,7 +241,7 @@ function ChoiceList({
           aria-pressed={selected === option.value}
           onClick={() => onChoose(option.value)}
           className={cn(
-            "group flex w-full items-center gap-3.5 rounded-xl bg-surface px-4 text-start ring-1 ring-line-strong transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) ring-inset",
+            "group flex w-full items-center gap-3.5 rounded-(--radius-touch) bg-surface px-4 text-start ring-1 ring-line-strong transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) ring-inset",
             "hover:bg-sunk active:scale-[0.97] active:bg-stamp-wash disabled:cursor-wait",
             "aria-pressed:bg-stamp-wash aria-pressed:ring-2 aria-pressed:ring-stamp",
             pair ? "min-h-16 justify-center text-center text-xl" : "min-h-14 py-3 text-lg",
@@ -323,7 +323,7 @@ function MultiChoice({
             <label
               key={option.value}
               className={cn(
-                "group flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl bg-surface px-4 py-3 text-lg ring-1 ring-line-strong transition-[background-color,transform] duration-150 ease-(--ease-out) ring-inset active:scale-[0.98] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-stamp",
+                "group flex min-h-14 cursor-pointer items-center gap-3.5 rounded-(--radius-touch) bg-surface px-4 py-3 text-lg ring-1 ring-line-strong transition-[background-color,transform] duration-150 ease-(--ease-out) ring-inset active:scale-[0.98] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-stamp",
                 checked && "bg-stamp-wash ring-2 ring-stamp",
               )}
             >
@@ -359,7 +359,12 @@ function MultiChoice({
           );
         })}
       </div>
-      <Button type="submit" size="lg" loading={busy} className="mt-2 min-h-14 w-full rounded-xl">
+      <Button
+        type="submit"
+        size="lg"
+        loading={busy}
+        className="ticket-btn mt-2 min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
+      >
         {m.common.continue}
       </Button>
     </form>
@@ -475,7 +480,12 @@ function ValueInput({
           maxLength={2000}
         />
       )}
-      <Button type="submit" size="lg" loading={busy} className="min-h-14 w-full rounded-xl">
+      <Button
+        type="submit"
+        size="lg"
+        loading={busy}
+        className="ticket-btn min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
+      >
         {m.common.continue}
       </Button>
     </form>

@@ -148,10 +148,14 @@ export function ConversationStep(props: StepProps) {
           )}
 
           {state?.complete ? (
-            <section className="animate-rise rounded-xl bg-ok-wash p-5">
+            <section className="animate-rise rounded-lg bg-ok-wash p-5">
               <h2 className="font-semibold text-ok">{m.conversation.completeTitle}</h2>
               <p className="mt-1 text-ink-2">{m.conversation.completeBody}</p>
-              <Button size="touch" className="mt-4" onClick={() => goTo("documents")}>
+              <Button
+                size="lg"
+                className="ticket-btn mt-4 min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
+                onClick={() => goTo("documents")}
+              >
                 {m.conversation.toDocuments}
                 <ArrowRight className="rtl-flip size-4" aria-hidden />
               </Button>

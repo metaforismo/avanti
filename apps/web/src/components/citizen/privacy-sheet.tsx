@@ -168,7 +168,7 @@ export function PrivacySheet({
               <Button
                 variant="secondary"
                 size="lg"
-                className="min-h-12 rounded-xl"
+                className="min-h-12 rounded-(--radius-touch)"
                 loading={pending === "copy"}
                 disabled={pending !== null}
                 onClick={() => void downloadCopy()}
@@ -180,7 +180,7 @@ export function PrivacySheet({
                 <Button
                   variant="secondary"
                   size="lg"
-                  className="min-h-12 rounded-xl text-danger"
+                  className="min-h-12 rounded-(--radius-touch) text-danger"
                   disabled={pending !== null}
                   onClick={() => setConfirm("delete")}
                 >
@@ -191,7 +191,7 @@ export function PrivacySheet({
                 <Button
                   variant="secondary"
                   size="lg"
-                  className="min-h-12 rounded-xl"
+                  className="min-h-12 rounded-(--radius-touch)"
                   disabled={pending !== null}
                   onClick={() => setConfirm("request")}
                 >
@@ -328,9 +328,8 @@ function FactRow({
 }) {
   return (
     <li className="flex items-center gap-3.5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-[0.75rem] bg-ok-wash text-ok">
-        <Icon className="size-5" aria-hidden />
-      </span>
+      {/* The icon stays, at 20 px and without a tile (design audit C2). */}
+      <Icon className="size-5 shrink-0 text-ok" aria-hidden />
       <span className="min-w-0">
         <span className="block text-sm text-ink-3">{label}</span>
         <span className={plain ? "block text-ink-2" : "block font-semibold text-ink"}>

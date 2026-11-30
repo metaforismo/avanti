@@ -29,7 +29,7 @@ import { resolveView, STEP_TITLE_ID, type View } from "@/lib/citizen/view";
 import { CitizenHeader } from "./citizen-header";
 import { ErrorScreen } from "./error-screen";
 import { PrivacyLink } from "./privacy-link";
-import { StalledNotice } from "./stalled-notice";
+import { ArrivingLine, StalledNotice } from "./stalled-notice";
 import "./citizen.css";
 
 export type { View };
@@ -78,10 +78,14 @@ const DoneStep = dynamic(() => STEP_MODULES.submitted().then((module) => module.
 // Opened on demand: mounted at the first open, their code fetched while the page is idle.
 const loadAssistant = () => import("./assistant-sheet");
 const loadPrivacy = () => import("./privacy-sheet");
+const loadTicket = () => import("./ticket-sheet");
 const AssistantSheet = dynamic(() => loadAssistant().then((module) => module.AssistantSheet), {
   ssr: false,
 });
 const PrivacySheet = dynamic(() => loadPrivacy().then((module) => module.PrivacySheet), {
+  ssr: false,
+});
+const TicketSheet = dynamic(() => loadTicket().then((module) => module.TicketSheet), {
   ssr: false,
 });
 
@@ -112,6 +116,7 @@ function usePrefetchAround(view: View | null) {
         if (Math.abs(STEP_ORDER[other] - at) === 1) STEP_MODULES[other]().catch(() => {});
       loadAssistant().catch(() => {});
       loadPrivacy().catch(() => {});
+      loadTicket().catch(() => {});
     };
     let timer = 0;
     const schedule = () => {
@@ -183,6 +188,8 @@ export function CitizenApp({
   const firstStep = useRef(true);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [privacyMounted, setPrivacyMounted] = useState(false);
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [ticketMounted, setTicketMounted] = useState(false);
   // The citizen erased the practice from this page: the link is gone on purpose.
   const [erased, setErased] = useState(false);
 
@@ -204,6 +211,9 @@ export function CitizenApp({
   // Every step change starts from the top, including server-driven ones (e.g. after submit).
   const stepKey =
     state.kind === "ready" ? `${state.data.status}:${state.data.step}:${view}` : state.kind;
+  // The step that came drawn in the server's HTML is on screen from the first frame (it holds
+  // the LCP): it does not fade in again. Every step after it does.
+  const [paintedStep] = useState(() => (initial?.kind === "ready" ? stepKey : null));
   useEffect(() => {
     window.scrollTo({ top: 0 });
     if (firstStep.current) {
@@ -284,11 +294,25 @@ export function CitizenApp({
         >
           {m.common.skipToContent}
         </a>
-        <CitizenHeader data={data} m={m} view={current} api={api} onNavigate={goTo} />
+        <CitizenHeader
+          data={data}
+          m={m}
+          view={current}
+          api={api}
+          onNavigate={goTo}
+          onOpenTicket={() => {
+            setTicketMounted(true);
+            setTicketOpen(true);
+          }}
+        />
         <main id="contenuto" className="mx-auto w-full max-w-xl flex-1 px-5 pt-6 pb-32">
           {/* One element per step, so each step enters on its own: it fades in and its blocks
               rise one after another (motion.ts); transform and opacity only, no layout. */}
-          <div key={current} className="cz-step" style={{ "--step-dir": stepDir } as CSSProperties}>
+          <div
+            key={current}
+            className={stepKey === paintedStep ? undefined : "cz-step"}
+            style={{ "--step-dir": stepDir } as CSSProperties}
+          >
             {current === "need" && <NeedStep {...props} />}
             {current === "interview" && <ConversationStep {...props} />}
             {current === "documents" && <DocumentsStep {...props} />}
@@ -322,6 +346,9 @@ export function CitizenApp({
             }}
           />
         )}
+        {ticketMounted && (
+          <TicketSheet open={ticketOpen} onOpenChange={setTicketOpen} data={data} m={m} />
+        )}
         {assistantMounted && (
           <AssistantSheet
             open={assistant.open}
@@ -335,7 +362,9 @@ export function CitizenApp({
           />
         )}
       </div>
-      {/* Outside the inert page: its reload link must work without any script. */}
+      {/* Outside the inert page: its reload link must work without any script, and the line that
+          says the page is still arriving must be heard. */}
+      <ArrivingLine label={m.common.loading} />
       <StalledNotice m={m} lang={language} dir={dir} />
     </AssistantContext.Provider>
   );
@@ -362,7 +391,7 @@ function LoadingShell({ label, m }: { label: string; m?: Widen<CitizenMessages> 
         <Skeleton className="h-9 w-3/4 rounded-sm" />
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="mt-8 h-36 rounded-xl" />
+        <Skeleton className="mt-8 h-36 rounded-lg" />
       </div>
       {m && <StalledNotice m={m} />}
     </div>

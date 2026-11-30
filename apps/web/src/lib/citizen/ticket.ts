@@ -37,8 +37,9 @@ const STEP_KEYS: TicketStepKey[] = ["need", "interview", "documents", "review"];
 export function ticketSteps(
   data: Pick<CitizenCase, "step" | "checklist" | "documents">,
 ): TicketStep[] {
-  const sent = data.step === "submitted";
-  const at = sent ? STEP_KEYS.length : STEP_KEYS.indexOf(data.step);
+  const step = data.step;
+  const sent = step === "submitted";
+  const at = step === "submitted" ? STEP_KEYS.length : STEP_KEYS.indexOf(step);
   const counts = documentCountsOf(data);
   return STEP_KEYS.map((key, index) => {
     if (sent) return { key, state: "done" };

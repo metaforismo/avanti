@@ -34,6 +34,7 @@ export function Composer({
   onSend,
   voiceEnabled = true,
   size = "chat",
+  floating = false,
   inputId,
   describedBy,
   invalid = false,
@@ -58,6 +59,8 @@ export function Composer({
   voiceEnabled?: boolean;
   /** "hero" is the first question of the practice: a roomier box. */
   size?: "hero" | "chat";
+  /** Pinned over the page (the conversation's dock): the one place it casts a shadow. */
+  floating?: boolean;
   inputId?: string;
   describedBy?: string;
   invalid?: boolean;
@@ -184,7 +187,8 @@ export function Composer({
           if (event.target === event.currentTarget) field.current?.focus();
         }}
         className={cn(
-          "grid rounded-[1.375rem] bg-surface shadow-raised ring-1 ring-line-strong transition-shadow",
+          "grid rounded-lg bg-surface ring-1 ring-line-strong transition-shadow",
+          floating && "shadow-float",
           "focus-within:ring-2 focus-within:ring-stamp/60",
           invalid && "ring-2 ring-danger/70",
           recording && "ring-2 ring-danger",

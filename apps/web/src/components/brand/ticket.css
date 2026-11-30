@@ -110,7 +110,7 @@
       transform 150ms var(--ease-out);
   }
   @media (hover: hover) {
-    .ticket-btn:hover {
+    .ticket-btn:not(:disabled):hover {
       background-color: var(--ticket-fill-hover, var(--stamp-hover)) !important;
     }
   }
