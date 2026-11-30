@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { CitizenCase, CitizenContact } from "@avanti/contracts";
+import type { CitizenCase, CitizenContact, Language } from "@avanti/contracts";
 import {
   directionOf,
   useBrowserLanguage,
@@ -9,19 +10,19 @@ import {
 } from "@/lib/citizen/document-language";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AssistantContext, type AssistantFocus } from "@/lib/citizen/assistant";
+import { provideCatalog, useCatalog, type Catalog } from "@/lib/citizen/catalog-loader";
 import { forgetCaseToken } from "@/lib/citizen/local-cases";
-import { messagesFor, type CitizenMessages, type Widen } from "@/lib/citizen/messages";
-import { useCitizenCase, type CitizenCaseApi } from "@/lib/citizen/use-citizen-case";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
+import {
+  useCitizenCase,
+  type CitizenCaseApi,
+  type InitialCase,
+} from "@/lib/citizen/use-citizen-case";
 import { resolveView, STEP_TITLE_ID, type View } from "@/lib/citizen/view";
-import { AssistantSheet } from "./assistant-sheet";
 import { CitizenHeader } from "./citizen-header";
-import { DocumentsStep } from "./documents-step";
-import { DoneStep } from "./done-step";
 import { ErrorScreen } from "./error-screen";
-import { ConversationStep } from "./conversation-step";
-import { NeedStep } from "./need-step";
-import { PrivacyLink, PrivacySheet } from "./privacy-sheet";
-import { ReviewStep } from "./review-step";
+import { PrivacyLink } from "./privacy-link";
+import { StalledNotice } from "./stalled-notice";
 import "./citizen.css";
 
 export type { View };
@@ -38,7 +39,44 @@ export type StepProps = {
   setDraft: (draft: ContactDraft) => void;
 };
 
-export type ContactDraft = Partial<CitizenContact> & { note?: string };
+export type ContactDraft = Partial<CitizenContact> & {
+  note?: string;
+  /** The ISEE renewal reminder box, as the citizen left it. */
+  renewalConsent?: boolean;
+};
+
+/*
+ * Each step is its own chunk: the first paint needs only the step on screen. The page renders it
+ * on the server, and next/dynamic preloads its chunk with the HTML; the steps around it are
+ * fetched while the citizen reads (usePrefetchAround), so moving on never waits for code.
+ */
+const STEP_MODULES = {
+  need: () => import("./need-step"),
+  interview: () => import("./conversation-step"),
+  documents: () => import("./documents-step"),
+  review: () => import("./review-step"),
+  submitted: () => import("./done-step"),
+} satisfies Record<View, () => Promise<unknown>>;
+
+const NeedStep = dynamic(() => STEP_MODULES.need().then((module) => module.NeedStep));
+const ConversationStep = dynamic(() =>
+  STEP_MODULES.interview().then((module) => module.ConversationStep),
+);
+const DocumentsStep = dynamic(() =>
+  STEP_MODULES.documents().then((module) => module.DocumentsStep),
+);
+const ReviewStep = dynamic(() => STEP_MODULES.review().then((module) => module.ReviewStep));
+const DoneStep = dynamic(() => STEP_MODULES.submitted().then((module) => module.DoneStep));
+
+// Opened on demand: mounted at the first open, their code fetched while the page is idle.
+const loadAssistant = () => import("./assistant-sheet");
+const loadPrivacy = () => import("./privacy-sheet");
+const AssistantSheet = dynamic(() => loadAssistant().then((module) => module.AssistantSheet), {
+  ssr: false,
+});
+const PrivacySheet = dynamic(() => loadPrivacy().then((module) => module.PrivacySheet), {
+  ssr: false,
+});
 
 const SUBMITTED_STATUSES = new Set(["submitted", "in_review", "ready", "closed"]);
 
@@ -49,6 +87,37 @@ const STEP_ORDER: Record<View, number> = {
   review: 3,
   submitted: 4,
 };
+const VIEWS = Object.keys(STEP_ORDER) as View[];
+
+/** Data Saver (Chromium only): nothing beyond what the page needs. */
+function saveData() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return connection?.saveData === true;
+}
+
+/** The code of the steps next to this one, and of the sheets, once the page has settled. */
+function usePrefetchAround(view: View | null) {
+  useEffect(() => {
+    if (!view || saveData()) return;
+    const at = STEP_ORDER[view];
+    const run = () => {
+      for (const other of VIEWS)
+        if (Math.abs(STEP_ORDER[other] - at) === 1) STEP_MODULES[other]().catch(() => {});
+      loadAssistant().catch(() => {});
+      loadPrivacy().catch(() => {});
+    };
+    let timer = 0;
+    const schedule = () => {
+      timer = window.setTimeout(run, 300);
+    };
+    if (document.readyState === "complete") schedule();
+    else window.addEventListener("load", schedule, { once: true });
+    return () => {
+      window.removeEventListener("load", schedule);
+      window.clearTimeout(timer);
+    };
+  }, [view]);
+}
 
 /**
  * Which way the citizen just moved, for the entrance of the new step: 1 forward, -1 back to
@@ -66,20 +135,45 @@ function useStepDirection(view: View | null) {
   return seen.dir;
 }
 
-export function CitizenApp({ token }: { token: string }) {
-  const api = useCitizenCase(token);
+/** The tab's title in the language on screen: the bookmark and the screen reader read it. */
+function usePageTitle(title: string | undefined) {
+  useEffect(() => {
+    if (title) document.title = `${title} · Avanti`;
+  }, [title]);
+}
+
+export function CitizenApp({
+  token,
+  initial = null,
+  catalog,
+}: {
+  token: string;
+  /** The case read with the page; null when the browser has to read it. */
+  initial?: InitialCase;
+  /** The interface strings of the case language, when it is not Italian. */
+  catalog?: { language: Language; messages: Catalog };
+}) {
+  if (catalog) provideCatalog(catalog.language, catalog.messages);
+  const api = useCitizenCase(token, initial);
   // Local navigation on top of the server step: going back to edit, or forward to review.
   const [view, setView] = useState<View | null>(null);
   const [draft, setDraft] = useState<ContactDraft>({});
   const [assistant, setAssistant] = useState<{ open: boolean; focus?: AssistantFocus }>({
     open: false,
   });
+  const [assistantMounted, setAssistantMounted] = useState(false);
   const assistantApi = useMemo(
-    () => ({ open: (focus?: AssistantFocus) => setAssistant({ open: true, focus }) }),
+    () => ({
+      open: (focus?: AssistantFocus) => {
+        setAssistantMounted(true);
+        setAssistant({ open: true, focus });
+      },
+    }),
     [],
   );
   const firstStep = useRef(true);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [privacyMounted, setPrivacyMounted] = useState(false);
   // The citizen erased the practice from this page: the link is gone on purpose.
   const [erased, setErased] = useState(false);
 
@@ -109,34 +203,40 @@ export function CitizenApp({ token }: { token: string }) {
         : resolveView(view, state.data)
       : null;
   const stepDir = useStepDirection(shownView);
+  usePrefetchAround(shownView);
 
   const deviceLanguage = useBrowserLanguage();
-  const language = state.kind === "ready" ? state.data.language : deviceLanguage;
+  const wanted = state.kind === "ready" ? state.data.language : deviceLanguage;
+  // The strings follow once downloaded; until then the page stays in the language it shows.
+  const strings = useCatalog(wanted);
+  const language = strings?.language ?? "it";
   useDocumentLanguage(language);
+  usePageTitle(strings?.m.common.pageTitle);
 
   const goTo = (next: View | null) => {
     setView(next);
     window.scrollTo({ top: 0 });
   };
 
+  if (!strings) return <LoadingShell label="" />;
+  const m = strings.m;
+  const dir = directionOf(language);
+
   if (erased) {
-    const m = messagesFor(language);
     return (
       <ErrorScreen
         title={m.privacy.deletedTitle}
         body={m.privacy.deletedBody}
         tone="done"
         lang={language}
-        dir={directionOf(language)}
+        dir={dir}
       />
     );
   }
 
-  if (state.kind === "loading")
-    return <LoadingShell label={messagesFor(language).common.loading} />;
+  if (state.kind === "loading") return <LoadingShell label={m.common.loading} m={m} />;
 
   if (state.kind === "error") {
-    const m = messagesFor(language);
     const expired = state.code === "link_expired";
     const missing = state.code === "not_found";
     return (
@@ -148,24 +248,19 @@ export function CitizenApp({ token }: { token: string }) {
         onRetry={expired || missing ? undefined : () => void api.retryLoad()}
         retryLabel={m.common.retry}
         lang={language}
-        dir={directionOf(language)}
+        dir={dir}
       />
     );
   }
 
   const data = state.data;
-  const m = messagesFor(data.language);
   const submitted = SUBMITTED_STATUSES.has(data.status);
   const current: View = submitted ? "submitted" : resolveView(view, data);
   const props: StepProps = { api, data, m, goTo, token, draft, setDraft };
 
   return (
     <AssistantContext.Provider value={assistantApi}>
-      <div
-        lang={data.language}
-        dir={directionOf(data.language)}
-        className="flex min-h-dvh flex-col"
-      >
+      <div lang={language} dir={dir} className="flex min-h-dvh flex-col">
         <a
           href="#contenuto"
           className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-contrast focus:px-4 focus:py-2 focus:text-on-contrast"
@@ -183,41 +278,52 @@ export function CitizenApp({ token }: { token: string }) {
             {current === "review" && <ReviewStep {...props} />}
             {current === "submitted" && <DoneStep {...props} />}
           </div>
-          <PrivacyLink label={m.privacy.open} onOpen={() => setPrivacyOpen(true)} />
+          <PrivacyLink
+            label={m.privacy.open}
+            onOpen={() => {
+              setPrivacyMounted(true);
+              setPrivacyOpen(true);
+            }}
+          />
         </main>
-        <PrivacySheet
-          open={privacyOpen}
-          onOpenChange={setPrivacyOpen}
-          m={m}
-          language={data.language}
-          orgName={data.organization.name}
-          practice={{
-            data,
-            token,
-            onChanged: () => void api.reload(),
-            onErased: () => {
-              forgetCaseToken(token);
-              setPrivacyOpen(false);
-              setErased(true);
-            },
-          }}
-        />
-        <AssistantSheet
-          open={assistant.open}
-          onOpenChange={(open) => setAssistant((a) => ({ ...a, open }))}
-          focus={assistant.focus}
-          view={current}
-          data={data}
-          m={m}
-          token={token}
-          onNavigate={goTo}
-        />
+        <StalledNotice m={m} />
+        {privacyMounted && (
+          <PrivacySheet
+            open={privacyOpen}
+            onOpenChange={setPrivacyOpen}
+            m={m}
+            language={language}
+            orgName={data.organization.name}
+            practice={{
+              data,
+              token,
+              onChanged: () => void api.reload(),
+              onErased: () => {
+                forgetCaseToken(token);
+                setPrivacyOpen(false);
+                setErased(true);
+              },
+            }}
+          />
+        )}
+        {assistantMounted && (
+          <AssistantSheet
+            open={assistant.open}
+            onOpenChange={(open) => setAssistant((a) => ({ ...a, open }))}
+            focus={assistant.focus}
+            view={current}
+            data={data}
+            m={m}
+            token={token}
+            onNavigate={goTo}
+          />
+        )}
       </div>
     </AssistantContext.Provider>
   );
 }
 
-function LoadingShell({ label }: { label: string }) {
+function LoadingShell({ label, m }: { label: string; m?: Widen<CitizenMessages> }) {
   return (
     <div className="min-h-dvh" aria-busy="true">
       <p role="status" className="sr-only">
@@ -240,6 +346,7 @@ function LoadingShell({ label }: { label: string }) {
         <Skeleton className="h-4 w-2/3" />
         <Skeleton className="mt-8 h-36 rounded-xl" />
       </div>
+      {m && <StalledNotice m={m} />}
     </div>
   );
 }

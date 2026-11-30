@@ -4,7 +4,7 @@ import { Share2 } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 
 const noSubscribe = () => () => {};
 

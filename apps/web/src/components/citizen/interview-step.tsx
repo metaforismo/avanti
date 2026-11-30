@@ -3,6 +3,7 @@
 import { ChevronDown, MessageSquareText, Pencil, SendHorizontal } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import type { MemberRole } from "@avanti/contracts";
+import { TURN_TEXT_MAX } from "@/lib/citizen/limits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
@@ -130,7 +131,7 @@ function FreeText({ api, m }: Pick<StepProps, "api" | "m">) {
             setTooShort(false);
           }}
           placeholder={m.interview.writePlaceholder}
-          maxLength={2000}
+          maxLength={TURN_TEXT_MAX}
           className="h-12 flex-1 text-base"
         />
         <Button

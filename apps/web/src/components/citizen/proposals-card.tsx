@@ -4,7 +4,7 @@ import { Check, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 import type { Proposal } from "@/lib/citizen/conversation";
 import { Bidi } from "./bidi";
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { CitizenCase, Language } from "@avanti/contracts";
-import { type CitizenMessages, type Widen } from "@/lib/citizen/messages";
+import { type CitizenMessages, type Widen } from "@/lib/citizen/messages-core";
 import { interviewEstimate, remainingText } from "@/lib/citizen/view";
 
 /** The "questions left" line, for the step header. */

@@ -13,7 +13,8 @@ import {
 } from "react";
 import type { Language } from "@avanti/contracts";
 import { Spinner } from "@/components/ui/spinner";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import { nearLimit } from "@/lib/citizen/limits";
+import { format, type CitizenMessages, type Widen } from "@/lib/citizen/messages-core";
 import { MAX_RECORDING_SECONDS, useVoice, voiceSupported } from "@/lib/citizen/use-voice";
 import { cn } from "@/lib/cn";
 
@@ -149,6 +150,9 @@ export function Composer({
       ? m.conversation.transcribing
       : voiceNotice;
   const empty = !text.trim();
+  // The limit is the server's: the box says how much room is left before it stops taking text.
+  const counted = nearLimit(text.length, maxLength);
+  const counterId = `${id}-count`;
 
   return (
     <form
@@ -186,7 +190,9 @@ export function Composer({
           maxLength={maxLength}
           placeholder={recording ? "" : placeholder}
           aria-invalid={invalid || undefined}
-          aria-describedby={describedBy}
+          aria-describedby={
+            [describedBy, counted ? counterId : null].filter(Boolean).join(" ") || undefined
+          }
           onChange={(e) => {
             setText(e.target.value);
             onTextChange?.();
@@ -221,6 +227,22 @@ export function Composer({
             </span>
           )}
           <span className="ms-auto" />
+          {counted && !recording && (
+            <span
+              id={counterId}
+              className={cn(
+                "tabular shrink-0 px-1 text-sm",
+                text.length >= maxLength ? "font-semibold text-danger" : "text-ink-3",
+              )}
+            >
+              <span aria-hidden dir="ltr">
+                {text.length}/{maxLength}
+              </span>
+              <span className="sr-only">
+                {format(m.conversation.charCount, { n: text.length, max: maxLength })}
+              </span>
+            </span>
+          )}
           {canSpeak && voiceEnabled && (
             <button
               type="button"

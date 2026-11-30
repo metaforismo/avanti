@@ -5,7 +5,6 @@ import {
   CalendarClock,
   ChevronDown,
   Download,
-  ShieldCheck,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -22,7 +21,7 @@ import {
   plural,
   type CitizenMessages,
   type Widen,
-} from "@/lib/citizen/messages";
+} from "@/lib/citizen/messages-core";
 
 /** A date the citizen reads, in their language and in the CAF's time zone. */
 export function citizenDate(language: Language, iso: string) {
@@ -65,6 +64,17 @@ export function PrivacySheet({
   const [confirm, setConfirm] = useState<Confirm>(null);
   const deleteResponseLost = useRef(false);
   const org = { org: orgName };
+
+  // An error belongs to the attempt that failed: closing the sheet or cancelling forgets it, so
+  // reopening never shows a failure before anything was tried again (QA-09).
+  const closeSheet = (next: boolean) => {
+    if (!next) setError(null);
+    onOpenChange(next);
+  };
+  const cancelConfirm = () => {
+    setConfirm(null);
+    setError(null);
+  };
 
   const fail = (err: unknown) =>
     setError(errorMessage(m, err instanceof ApiRequestError ? err.code : "network"));
@@ -131,7 +141,7 @@ export function PrivacySheet({
     <>
       <Sheet
         open={open && confirm === null}
-        onOpenChange={onOpenChange}
+        onOpenChange={closeSheet}
         title={p.title}
         description={p.lead}
         closeLabel={m.common.close}
@@ -251,7 +261,7 @@ export function PrivacySheet({
 
       <Sheet
         open={open && confirm !== null}
-        onOpenChange={(next) => !next && setConfirm(null)}
+        onOpenChange={(next) => !next && cancelConfirm()}
         title={confirm === "delete" ? p.deleteConfirmTitle : p.requestConfirmTitle}
         closeLabel={m.common.close}
       >
@@ -271,7 +281,7 @@ export function PrivacySheet({
           >
             {confirm === "delete" ? p.deleteConfirmAction : p.requestConfirmAction}
           </Button>
-          <Button variant="ghost" size="lg" onClick={() => setConfirm(null)}>
+          <Button variant="ghost" size="lg" onClick={cancelConfirm}>
             {m.common.cancel}
           </Button>
         </div>
@@ -328,21 +338,5 @@ function FactRow({
         </span>
       </span>
     </li>
-  );
-}
-
-/** The way into the sheet, at the foot of every step. */
-export function PrivacyLink({ label, onOpen }: { label: string; onOpen: () => void }) {
-  return (
-    <div className="mt-12 border-t border-line pt-4">
-      <button
-        type="button"
-        onClick={onOpen}
-        className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-semibold text-ink-2 hover:text-ink"
-      >
-        <ShieldCheck className="size-4" aria-hidden />
-        {label}
-      </button>
-    </div>
   );
 }

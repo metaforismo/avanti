@@ -3,7 +3,8 @@
 import { Mic, PenLine } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Language } from "@avanti/contracts";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
+import { CONVERSATION_TEXT_MAX } from "@/lib/citizen/limits";
 import { voiceSupported } from "@/lib/citizen/use-voice";
 import { Composer } from "./composer";
 
@@ -87,7 +88,7 @@ export function ComposerDock({
             m={m}
             label={m.conversation.placeholder}
             placeholder={m.conversation.placeholder}
-            maxLength={1000}
+            maxLength={CONVERSATION_TEXT_MAX}
             busy={busy}
             voiceEnabled={voiceEnabled}
             autoFocus={open === "text"}

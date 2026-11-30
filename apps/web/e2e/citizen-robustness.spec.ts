@@ -160,28 +160,6 @@ test("a slow assistant says to wait instead of sending again", async ({ page }) 
   await expect(page.getByText(/non serve inviare di nuovo/)).toHaveCount(0);
 });
 
-test("trying again after a failed first load shows that it is loading", async ({ page }) => {
-  const token = await startCase(page);
-  // Offline until the error screen shows: the first load is tried twice before it does.
-  let offline = true;
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(new RegExp(`/api/c/${token}$`), async (route) => {
-    if (offline) return route.abort("internetdisconnected");
-    await held;
-    await route.fallback();
-  });
-  await page.goto(`/pratica/${token}`);
-  const retry = page.getByRole("button", { name: "Riprova" });
-  await expect(retry).toBeVisible();
-  offline = false;
-  await retry.click();
-  await expect(retry).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Caricamento…" })).toBeAttached();
-  release();
-  await expect(page.getByLabel("Cosa devi fare?")).toBeVisible();
-});
-
 test("choices made before the page is interactive are kept, and «Inizia» still starts", async ({
   page,
 }) => {

@@ -40,6 +40,10 @@ export function ChatBubble({
               {context}
             </p>
           )}
+          {/* The hidden label sits outside the paragraph: `dir="auto"` takes the direction of
+              the first strong letter, and an Arabic «أنت» first turned an Italian sentence
+              around, its full stop at the start (design audit C1). */}
+          {label && <span className="sr-only">{label}: </span>}
           <p
             dir="auto"
             className={cn(
@@ -47,8 +51,7 @@ export function ChatBubble({
               context && "mt-0.5 text-[1.0625rem] leading-snug font-semibold",
             )}
           >
-            {label && <span className="sr-only">{label}: </span>}
-            <span>{text}</span>
+            {text}
           </p>
           {children}
         </div>

@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MemberRole } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { errorMessage } from "@/lib/citizen/messages";
+import { errorMessage } from "@/lib/citizen/messages-core";
 import { useConversation, type ConversationTurn } from "@/lib/citizen/conversation";
 import { askedBefore, initialAnswer, justAsked, STEP_TITLE_ID } from "@/lib/citizen/view";
 import { RenewalNotice } from "./renewal-notice";

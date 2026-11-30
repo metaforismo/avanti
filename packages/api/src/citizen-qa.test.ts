@@ -257,3 +257,14 @@ it("QA-10: a broken PDF is still «unreadable», without a field", async () => {
   );
   expect(error.fields).toBeUndefined();
 });
+
+it("QA-01: a long story with facts in it keeps a valid reply (the quote is cut to its limit)", async () => {
+  const intake = await start("it", false);
+  const story = "Devo fare l'ISEE per mio figlio che studia e vivo con mia moglie. ".repeat(25);
+  const response = await request(`/c/${intake.token}/turn`, "POST", { type: "text", text: story });
+  expect(response.status).toBe(200);
+  const view = CitizenCase.parse(await response.json());
+  expect(view.conversation?.proposals.length).toBeGreaterThan(0);
+  for (const proposal of view.conversation?.proposals ?? [])
+    expect(story.startsWith(proposal.evidence)).toBe(true);
+});
