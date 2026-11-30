@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Route } from "next";
 import type { LoginResponse, Operator } from "@avanti/contracts";
 import { Logo } from "@/components/brand/logo";
@@ -31,14 +31,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { apiFetch, onAuthFailure } from "@/lib/api";
 import { OperatorProvider } from "@/lib/console/operator-context";
 import { announceSignOut, onSignOutElsewhere } from "@/lib/console/session-broadcast";
-import { clearResourceCache, useResource } from "@/lib/console/use-resource";
+import { clearResourceCache, prefetchResource, useResource } from "@/lib/console/use-resource";
+import { NEXT_UP_PATH } from "@/lib/console/next-up";
+import { queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { cn } from "@/lib/cn";
 import { PasswordForm } from "./admin/password-form";
 import { MfaSetupFlow } from "./mfa/setup-flow";
 import { MfaVerifyForm } from "./mfa/verify-form";
 import { NewCaseDialog } from "./new-case-dialog";
 import { isTyping, ShortcutsDialog } from "./shortcuts-dialog";
-import { CommandPalette } from "./command-palette";
+import { CommandPalette, type PaletteHandle } from "./command-palette";
 import { initialsOf } from "@/lib/console/initials";
 import { useRecentCases } from "@/lib/console/recent-cases";
 import "./console-theme.css";
@@ -121,10 +123,25 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [searching, setSearching] = useState(false);
+  // The palette keeps its own open state: ⌘K re-renders the palette, not the whole console.
+  const palette = useRef<PaletteHandle>(null);
+  const openSearch = () => palette.current?.open();
   const [shortcuts, setShortcuts] = useState(false);
   const [expired, setExpired] = useState(false);
   const pathname = usePathname();
+
+  // The page's own data is asked for together with the session, not after it: the pages mount
+  // only once the session is known, which put a whole round trip in front of every first screen.
+  useEffect(() => {
+    const path = window.location.pathname;
+    if (path === "/console") {
+      prefetchResource(queueApiPath(readQueueParams(new URLSearchParams(window.location.search))));
+      prefetchResource(NEXT_UP_PATH);
+    }
+    const dossier = /^\/console\/pratiche\/([^/]+)$/.exec(path);
+    if (dossier)
+      prefetchResource(`/api/cases/${encodeURIComponent(decodeURIComponent(dossier[1]!))}`);
+  }, []);
 
   // A write can fail because the session ended (idle timeout, operator deactivated, password
   // reset by an admin) or because a permission changed (role, MFA now required). Ending: keep
@@ -158,18 +175,6 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       if (event.key !== "?" || event.metaKey || event.ctrlKey || isTyping(event.target)) return;
       event.preventDefault();
       setShortcuts(true);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // ⌘K / Ctrl+K opens the search from anywhere in the console. It only opens: closing goes
-  // through the palette (Esc), which also clears its query.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
-      event.preventDefault();
-      setSearching(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -282,7 +287,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             size="icon"
             className="ms-auto"
             aria-label="Cerca"
-            onClick={() => setSearching(true)}
+            onClick={openSearch}
           >
             <Search className="size-5" aria-hidden />
           </Button>
@@ -299,12 +304,16 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           </Button>
         </header>
 
-        <aside
+        {/* Layers (DESIGN.md, «Strati della console»): 20 the page's own sticky and fixed bars
+            (dossier bar, phone action bar, selection bar), 30 the shell's phone header and the
+            session bar, 40 the phone menu, 50 what floats (dialogs, menus, tooltips, palette).
+            The open menu also makes the page inert: a bar of the page can never take its taps. */}
+        <div
           id="console-menu"
           className={cn(
-            "z-20 flex-col overscroll-contain bg-paper lg:sticky lg:top-0 lg:flex lg:h-dvh",
+            "flex-col overscroll-contain bg-paper lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-dvh",
             menuOpen
-              ? "fixed inset-x-0 top-14 bottom-0 flex animate-fade-in overflow-y-auto"
+              ? "fixed inset-x-0 top-14 bottom-0 z-40 flex animate-fade-in overflow-y-auto"
               : "hidden",
           )}
         >
@@ -328,7 +337,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             {/* Drawn as a field: it is where the operator types to find a case. */}
             <button
               type="button"
-              onClick={() => setSearching(true)}
+              onClick={openSearch}
               aria-keyshortcuts="Meta+K Control+K"
               className="flex h-8 items-center gap-2.5 rounded-sm border border-line bg-surface px-2.5 text-sm text-ink-3 transition-colors duration-100 hover:border-line-strong hover:text-ink-2"
             >
@@ -354,13 +363,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             </div>
           </nav>
           <OperatorCard operator={operator} />
-        </aside>
+        </div>
 
         {/* overflow-clip, not hidden: the corners clip the page's sticky bars without making
             the sheet a scroll container, so the window keeps scrolling and sticky keeps working. */}
         <main
           id="contenuto"
           tabIndex={-1}
+          inert={menuOpen || undefined}
           className="min-h-[calc(100dvh-3.5rem)] min-w-0 bg-surface outline-none lg:my-2 lg:me-2 lg:min-h-[calc(100dvh-1rem)] lg:overflow-clip lg:rounded-lg lg:border lg:border-line"
         >
           {expired && <SessionExpired />}
@@ -370,8 +380,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       <NewCaseDialog open={creating} onOpenChange={setCreating} />
       <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
       <CommandPalette
-        open={searching}
-        onOpenChange={setSearching}
+        ref={palette}
         onNewCase={() => setCreating(true)}
         onShortcuts={() => setShortcuts(true)}
         operatorId={operator.id}
@@ -507,7 +516,7 @@ function OperatorCard({ operator }: { operator: Operator }) {
         <Link
           href="/console/account"
           title={operator.name}
-          className="block truncate text-sm font-semibold hover:underline"
+          className="block truncate py-0.5 text-sm font-semibold hover:underline"
         >
           {operator.name}
         </Link>

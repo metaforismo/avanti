@@ -45,7 +45,7 @@ export function RequestDialog({
         if (!next) edited.current = false;
         onOpenChange(next);
       }}
-      title={reply ? "Rispondi al cittadino" : "Chiedi un'integrazione"}
+      title={reply ? "Rispondi al cittadino" : "Chiedi integrazione"}
       description={
         dossier.language === "it"
           ? "Il cittadino la vede nel suo link e la pratica passa in attesa."

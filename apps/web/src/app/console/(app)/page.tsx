@@ -1,15 +1,12 @@
 "use client";
 
 import {
-  AlertOctagon,
-  AlertTriangle,
   CheckCheck,
   Clock,
   Inbox,
   MessageCircleQuestion,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,6 +23,7 @@ import type {
 import { ASSIGN_CASES_MAX, PRACTICE_IDS } from "@avanti/contracts/constants";
 import { FirstSteps } from "@/components/console/first-steps";
 import { NewCaseDialog } from "@/components/console/new-case-dialog";
+import { NextUpStrip } from "@/components/console/next-up";
 import { casesLabel, QueueAssign } from "@/components/console/queue-assign";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -34,7 +32,6 @@ import { Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { erasureDeadline, formatDeadline } from "@/lib/console/erasure-deadline";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch } from "@/lib/api";
@@ -47,6 +44,8 @@ import {
   type Tone,
 } from "@/lib/console/labels";
 import { queueIsIdle } from "@/lib/console/first-steps";
+import { useMediaQuery } from "@/lib/console/use-media-query";
+import { waitLong, waitShort } from "@/lib/console/next-up";
 import { useOperator } from "@/lib/console/operator-context";
 import { rememberQueue } from "@/lib/console/recent-cases";
 import {
@@ -216,6 +215,14 @@ function Queue() {
     <EmptyQueue
       status={status}
       filtered={filtered}
+      search={deferredSearch}
+      narrowed={Boolean(practice || assignee || priority)}
+      elsewhere={Object.values(counts ?? {}).some((n) => n > 0)}
+      onClearSearch={() => {
+        setSearch("");
+        setParam("q", "");
+        searchRef.current?.focus();
+      }}
       onClearFilters={() => {
         setSearch("");
         router.replace(
@@ -289,8 +296,14 @@ function Queue() {
   );
   // The finding goes under the title, where it is read first: in the submitted tab, the cases
   // nobody took for too long; elsewhere what the tab holds. Then when the list was fetched.
-  const lead =
-    erasure || !list.data ? null : (
+  // Its room is kept while the list loads (two lines on a phone, where it wraps): the tabs and
+  // the table never move when the data lands (CLS was 0.23 on a phone).
+  const lead = erasure ? null : !list.data ? (
+    <span className="block max-sm:min-h-15" aria-hidden>
+      <span className="inline-block h-3.5 w-[16.25rem] max-w-full animate-pulse rounded-xs bg-sunk align-middle" />
+    </span>
+  ) : (
+    <span className="block max-sm:min-h-15">
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         {status === "submitted" ? (
           <span className={cn("inline-flex items-start gap-1.5", overdue > 0 && "text-warn")}>
@@ -303,25 +316,28 @@ function Queue() {
           <span>{CASE_STATUS[status].hint}.</span>
         )}
         {fetchedAt && (
-          <span className="tabular">
+          <span className="tabular max-sm:w-full">
             Aggiornata alle{" "}
             <time dateTime={fetchedAt.toISOString()}>{clock.format(fetchedAt)}</time>
           </span>
         )}
       </span>
-    );
-  const sortControl = (className?: string) => (
-    <SegmentedControl
-      label="Ordina le pratiche inviate"
-      value={longestWaiting ? "attesa" : "recenti"}
-      options={[
-        { value: "recenti", label: "Più recenti" },
-        { value: "attesa", label: "In attesa da più tempo" },
-      ]}
-      onChange={(value) => setParam("ordina", value === "attesa" ? value : "")}
-      className={className}
-    />
+    </span>
   );
+  // The fourth control of the filter row, not a segment at the end of the tabs: at 1280 px the
+  // tabs and the segment did not fit on one line and «Chiuse» wrapped alone.
+  const sortControl = status === "submitted" && (
+    <Select
+      value={longestWaiting ? "attesa" : ""}
+      onChange={(e) => setParam("ordina", e.target.value)}
+      aria-label="Ordina le pratiche inviate"
+      compact
+    >
+      <option value="">Più recenti prima</option>
+      <option value="attesa">Attesa più lunga prima</option>
+    </Select>
+  );
+  const narrow = useMediaQuery("(max-width: 47.99rem)", false);
 
   return (
     <PageContainer width="wide" className={cn(selected.length > 0 && "pb-28")}>
@@ -402,11 +418,14 @@ function Queue() {
         )
       )}
 
-      {/* The status tabs on one rule, the active one underlined in ink; the sort for the
-          submitted tab at the far end. On a phone the tabs wrap as chips: a row that scrolls
-          sideways hides the last tabs behind the screen edge. */}
-      <div className="mt-5 flex items-end justify-between gap-x-6 gap-y-3 sm:border-b sm:border-line">
-        <div role="group" aria-label="Stato" className="flex flex-wrap gap-1.5 sm:gap-x-6">
+      {!erasure && (
+        <NextUpStrip submittedTotal={counts && !filtered ? (counts.submitted ?? 0) : null} />
+      )}
+
+      {/* The status tabs on one rule, the active one underlined in ink. On a phone the tabs wrap
+          as chips: a row that scrolls sideways hides the last tabs behind the screen edge. */}
+      <div className="mt-5 sm:border-b sm:border-line">
+        <div role="group" aria-label="Stato" className="flex flex-wrap gap-1.5 sm:gap-x-5">
           {STATUS_ORDER.map((key) => {
             const active = !erasure && key === status;
             const count = counts?.[key];
@@ -427,7 +446,9 @@ function Queue() {
                 )}
               >
                 {CASE_STATUS[key].label}
-                {count !== undefined && (
+                {count === undefined ? (
+                  <span aria-hidden className="h-3.5 w-5 animate-pulse rounded-xs bg-sunk" />
+                ) : (
                   <span
                     className={cn(
                       "tabular min-w-5 text-center text-[0.8125rem] font-medium",
@@ -444,11 +465,10 @@ function Queue() {
             );
           })}
         </div>
-        {status === "submitted" && !erasure && sortControl("mb-1.5 max-md:hidden")}
       </div>
 
       <div className={cn("mt-4 flex flex-wrap items-center gap-2", erasure && "hidden")}>
-        <div className="relative min-w-0 flex-[1_1_0%] md:min-w-64 md:flex-[1_1_18rem]">
+        <div className="relative min-w-0 flex-[1_1_0%] md:min-w-52 md:flex-[1_1_13rem]">
           <Search
             className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-3"
             aria-hidden
@@ -470,9 +490,10 @@ function Queue() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onBlur={() => setParam("q", search.trim())}
-            placeholder="Cerca per nome o codice pratica…"
+            placeholder={narrow ? "Nome o codice" : "Cerca per nome o codice pratica…"}
             aria-label="Cerca pratiche"
-            className="peer h-10 w-full rounded-sm bg-surface ps-9 pe-9 text-sm ring-1 ring-line-field ring-inset placeholder:text-ink-3 focus:ring-2 focus:ring-stamp focus:outline-none md:h-8"
+            // One way to clear: our button, not also the browser's own × of type="search".
+            className="peer h-10 w-full rounded-sm bg-surface ps-9 pe-9 text-sm ring-1 ring-line-field ring-inset placeholder:text-ink-3 focus:ring-2 focus:ring-stamp focus:outline-none md:h-8 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {!search && (
             <kbd
@@ -499,8 +520,14 @@ function Queue() {
         {/* The three filters wrap together under the search, never one alone on a line. On a
             phone they take the first screen: there they wait behind one button, in a sheet. */}
         {/* Chosen by CSS, not by script: the first paint on a phone is already the phone's. */}
-        <div className="grid flex-[0_1_36rem] gap-2 max-md:hidden sm:grid-cols-3 [&_select]:h-8 [&_select]:text-sm">
+        <div
+          className={cn(
+            "grid gap-2 max-md:hidden [&_select]:h-8 [&_select]:text-sm",
+            sortControl ? "flex-[0_1_46rem] sm:grid-cols-4" : "flex-[0_1_34.5rem] sm:grid-cols-3",
+          )}
+        >
           {filterFields}
+          {sortControl}
         </div>
         <Button
           variant="secondary"
@@ -522,7 +549,7 @@ function Queue() {
       <Dialog open={filtersOpen} onOpenChange={setFiltersOpen} title="Filtri">
         <div className="grid gap-3">
           {filterFields}
-          {status === "submitted" && sortControl("w-full [&>button]:flex-1")}
+          {sortControl}
         </div>
         <div className="mt-5 flex gap-2">
           {activeFilters > 0 && (
@@ -611,7 +638,7 @@ function Queue() {
                   <span>Cittadino</span>
                   <span>Pratica</span>
                   <span>Documenti</span>
-                  <span>Problemi</span>
+                  <span>Da guardare</span>
                   <span className="text-end">Aggiornata</span>
                 </div>
                 {admin && (
@@ -710,7 +737,7 @@ function SelectAll({
 
 /** The queue's columns, shared by the head band, the rows and the skeleton. */
 const COLUMNS =
-  "md:grid-cols-[minmax(13.75rem,1.6fr)_minmax(0,1fr)_8rem_8rem_6rem] xl:grid-cols-[minmax(13.75rem,1.25fr)_minmax(0,1fr)_11rem_9rem_7rem]";
+  "md:grid-cols-[minmax(13.75rem,2fr)_minmax(0,1fr)_8rem_8.5rem_5.5rem] xl:grid-cols-[minmax(17.5rem,2fr)_minmax(0,1fr)_10rem_10rem_6rem]";
 
 function QueueRow({
   item,
@@ -848,96 +875,83 @@ const practiceName = (item: CaseListItem) =>
   item.practice ? PRACTICE_SHORT[item.practice.id] : "Da capire";
 
 /**
- * How long the case has waited. A long wait nobody took is a warn clock and «9 g», not a pill
- * that pushes the row onto a third line.
+ * How long the case has waited, always short: the clock and «3 g». Past the threshold nobody
+ * took it in time, and the clock turns warn.
  */
 function Waiting({ waiting }: { waiting: NonNullable<CaseListItem["waiting"]> }) {
-  if (waiting.overdue)
-    return (
-      <span
-        className="inline-flex shrink-0 items-center gap-1 font-medium text-warn"
-        title={`In attesa da ${waiting.days} giorni: nessuno l’ha presa in carico da più di 2 giorni lavorativi`}
-      >
-        <Clock className="size-3.5" aria-hidden />
-        <span aria-hidden>{waiting.days} g</span>
-        <span className="sr-only">
-          in attesa da {waiting.days} giorni, oltre i 2 giorni lavorativi
-        </span>
-      </span>
-    );
-  return <span className="truncate whitespace-nowrap">{waitingSince(waiting.days)}</span>;
-}
-
-/**
- * What needs a look, as coloured numbers with an icon (no pills): blockers, warnings, then the
- * AI's own points and suggestions. Each one says in a tooltip where its count comes from.
- */
-function Problems({ item }: { item: CaseListItem }) {
-  const ai = item.aiPriority;
-  const aiPoints = ai === "attention" && item.aiAttention ? item.aiAttention : 0;
-  const nothing = item.blockers === 0 && item.warnings === 0 && !ai;
+  const said = waiting.overdue
+    ? `${waitLong(waiting.days)}, oltre i 2 giorni lavorativi`
+    : waitLong(waiting.days);
   return (
-    <span className="flex items-center gap-3 text-sm">
-      {item.blockers > 0 && (
-        <Indicator
-          icon={AlertOctagon}
-          className="text-danger"
-          count={item.blockers}
-          label={
-            item.blockers === 1 ? "1 problema bloccante" : `${item.blockers} problemi bloccanti`
-          }
-        />
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1",
+        waiting.overdue && "font-medium text-warn",
       )}
-      {item.warnings > 0 && (
-        <Indicator
-          icon={AlertTriangle}
-          className="text-warn"
-          count={item.warnings}
-          label={item.warnings === 1 ? "1 avviso" : `${item.warnings} avvisi`}
-        />
-      )}
-      {ai === "attention" && (
-        <Indicator
-          icon={Sparkles}
-          className="text-stamp"
-          count={aiPoints || null}
-          label={
-            aiPoints === 1
-              ? "1 punto da guardare secondo il controllo incrociato dell’AI tra dichiarazioni e documenti: può coincidere con un problema già contato"
-              : `${aiPoints || "Alcuni"} punti da guardare secondo il controllo incrociato dell’AI tra dichiarazioni e documenti: possono coincidere con problemi già contati`
-          }
-        />
-      )}
-      {ai && ai !== "attention" && (
-        <Indicator
-          icon={ai === "citizen_question" ? MessageCircleQuestion : CheckCheck}
-          className={ai === "citizen_question" ? "text-stamp" : "text-ok"}
-          count={null}
-          label={`Suggerimento dell’AI: ${PRIORITY[ai].badge.toLowerCase()}`}
-        />
-      )}
-      {nothing && <span className="text-ink-3">Nessuno</span>}
+      title={waiting.overdue ? `${said}: nessuno l’ha presa in carico` : said}
+    >
+      <Clock className="size-3.5" aria-hidden />
+      <span aria-hidden>{waitShort(waiting.days)}</span>
+      <span className="sr-only">{said}</span>
     </span>
   );
 }
 
-function Indicator({
-  icon: Icon,
-  className,
-  count,
-  label,
-}: {
-  icon: typeof AlertOctagon;
-  className: string;
-  count: number | null;
-  label: string;
-}) {
+/**
+ * What needs a look, as one datum per row and one red mark at most: the blockers (a 6 px dot in
+ * danger, the number in ink), then the warnings in grey. The AI's reading is a word only when it
+ * changes what to open (nearly ready, quick review) or someone is waiting for an answer; its
+ * count of points stays in the tooltip.
+ */
+function Problems({ item }: { item: CaseListItem }) {
+  const ai = item.aiPriority;
+  const aiPoints = ai === "attention" ? (item.aiAttention ?? 0) : 0;
+  const parts = [
+    item.blockers > 0 &&
+      `${item.blockers === 1 ? "1 problema bloccante" : `${item.blockers} problemi bloccanti`} (documenti obbligatori mancanti e altro che impedisce di segnarla pronta)`,
+    item.warnings > 0 && (item.warnings === 1 ? "1 avviso" : `${item.warnings} avvisi`),
+    ai === "attention" &&
+      `${aiPoints === 1 ? "1 punto" : `${aiPoints || "Alcuni"} punti`} da guardare secondo il controllo incrociato dell’AI tra dichiarazioni e documenti`,
+    ai && ai !== "attention" && `Suggerimento dell’AI: ${PRIORITY[ai].badge.toLowerCase()}`,
+  ].filter(Boolean) as string[];
+  const sign =
+    ai === "near_ready" || ai === "quick_review" ? (
+      <span className="inline-flex items-center gap-1 text-ink-2">
+        <CheckCheck className="size-3.5 text-ok" aria-hidden />
+        {PRIORITY[ai].badge}
+      </span>
+    ) : ai === "citizen_question" ? (
+      <span className="inline-flex items-center gap-1 text-ink-2">
+        <MessageCircleQuestion className="size-3.5 text-stamp" aria-hidden />
+        <span className="max-xl:sr-only">Ha scritto</span>
+      </span>
+    ) : null;
+  const content = (
+    <span className="tabular flex min-w-0 items-center gap-2 text-sm whitespace-nowrap">
+      {item.blockers > 0 && (
+        <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-danger" />
+          {item.blockers === 1 ? "1 bloccante" : `${item.blockers} bloccanti`}
+        </span>
+      )}
+      {item.warnings > 0 && (
+        <span className="text-ink-3">
+          {item.blockers > 0 ? "+" : ""}
+          {item.warnings === 1 ? "1 avviso" : `${item.warnings} avvisi`}
+        </span>
+      )}
+      {item.blockers === 0 && item.warnings === 0 && !sign && (
+        <span className="text-ink-3">{ai === "attention" ? "Punti dell’AI" : "Nessuno"}</span>
+      )}
+      {item.blockers === 0 && sign}
+    </span>
+  );
+  if (parts.length === 0) return content;
   return (
-    <Tooltip label={label}>
-      <span className={cn("tabular inline-flex items-center gap-1 font-medium", className)}>
-        <Icon className="size-3.5" aria-hidden />
-        {count}
-        <span className="sr-only">{label}</span>
+    <Tooltip label={parts.join(" · ")}>
+      <span className="inline-flex min-w-0">
+        {content}
+        <span className="sr-only">: {parts.join(", ")}</span>
       </span>
     </Tooltip>
   );
@@ -952,9 +966,6 @@ function arrivedAt(data: object) {
 }
 
 const clock = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
-
-const waitingSince = (days: number) =>
-  days === 0 ? "arrivata oggi" : days === 1 ? "arrivata ieri" : `in attesa da ${days} giorni`;
 
 type Priority = NonNullable<CaseListItem["aiPriority"]>;
 
@@ -995,12 +1006,39 @@ const EMPTY_TITLE: Record<CaseStatus, string> = {
 function EmptyQueue({
   status,
   filtered,
+  search,
+  narrowed,
+  elsewhere,
+  onClearSearch,
   onClearFilters,
 }: {
   status: CaseStatus;
   filtered: boolean;
+  search: string;
+  /** A practice, operator or priority filter is on (not only the search). */
+  narrowed: boolean;
+  /** Another tab has cases for the same search and filters. */
+  elsewhere: boolean;
+  onClearSearch: () => void;
   onClearFilters: () => void;
 }) {
+  // Searched for nothing that exists, in any tab: say what the search looks at, not «try the
+  // other tabs» when they are all at zero.
+  if (search && !narrowed && !elsewhere)
+    return (
+      <EmptyState
+        icon={Search}
+        title={`Nessuna pratica per «${search}»`}
+        action={
+          <Button variant="secondary" onClick={onClearSearch}>
+            <X className="size-4" aria-hidden />
+            Svuota la ricerca
+          </Button>
+        }
+      >
+        Cerca per cognome, nome o codice (AV-…).
+      </EmptyState>
+    );
   return (
     <EmptyState
       icon={Inbox}
@@ -1021,7 +1059,9 @@ function EmptyQueue({
       }
     >
       {filtered
-        ? "Nessun risultato in questa scheda: prova le altre o cerca un altro nome."
+        ? elsewhere
+          ? "Nessun risultato in questa scheda: guarda le altre o cerca un altro nome."
+          : "Nessun risultato in nessuna scheda: togli un filtro o cerca un altro nome."
         : status === "submitted"
           ? "Quando un cittadino invia il suo fascicolo, compare qui."
           : CASE_STATUS[status].hint + "."}

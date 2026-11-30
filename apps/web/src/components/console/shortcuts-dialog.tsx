@@ -19,7 +19,7 @@ const GROUPS = [
     title: "Fascicolo",
     keys: [
       [["V"], "Controlla i documenti uno per uno"],
-      [["I"], "Chiedi un'integrazione"],
+      [["I"], "Chiedi integrazione"],
       [["P"], "Segna come pronta"],
       [["N"], "Prossima pratica della coda, con gli stessi filtri"],
       [["⌘", "J"], "Chiedi al fascicolo (Ctrl+J su Windows)"],

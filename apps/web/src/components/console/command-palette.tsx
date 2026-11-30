@@ -3,7 +3,9 @@
 import {
   CornerDownLeft,
   FileText,
+  Filter,
   History,
+  Inbox,
   Keyboard,
   Plus,
   Search,
@@ -11,17 +13,27 @@ import {
 } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import type { Route } from "next";
-import type { CaseListResponse } from "@avanti/contracts";
+import type { CaseListResponse, PracticeId } from "@avanti/contracts";
 import { Spinner } from "@/components/ui/spinner";
 import { Kbd } from "@/components/ui/kbd";
+import { useReturnFocus } from "@/components/ui/return-focus";
 import { apiFetch } from "@/lib/api";
 import { CASE_STATUS, PRACTICE_SHORT, type Tone } from "@/lib/console/labels";
 import { Pill } from "@/components/ui/pill";
-import { QUEUE_SEARCH_MAX } from "@/lib/console/queue-params";
+import { NEXT_UP_PATH, waitLong } from "@/lib/console/next-up";
+import { QUEUE_SEARCH_MAX, queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { useRecentCases } from "@/lib/console/recent-cases";
+import { peekResource } from "@/lib/console/use-resource";
 import { cn } from "@/lib/cn";
+
+/** Opens the palette from a button: the open state lives here, not in the console shell. */
+export type PaletteHandle = { open: () => void };
+
+/** The submitted tab as the queue shows it by default: its cached copy feeds «Da revisionare». */
+const REVIEW_PATH = queueApiPath(readQueueParams(new URLSearchParams()));
+const TO_REVIEW = 5;
 
 export type PaletteLink = { href: Route; label: string; icon: LucideIcon };
 
@@ -41,21 +53,45 @@ type Item = {
  * the console. A combobox over a listbox, so screen readers follow the highlighted result.
  */
 export function CommandPalette({
-  open,
-  onOpenChange,
+  ref,
   pages,
   onNewCase,
   onShortcuts,
   operatorId,
 }: {
+  ref: Ref<PaletteHandle>;
   operatorId: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   pages: PaletteLink[];
   onNewCase: () => void;
   onShortcuts: () => void;
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
+  // The first cases waiting, from what the queue last showed: no request just to open.
+  const [toReview, setToReview] = useState<CaseListResponse["items"]>([]);
+  const show = () => {
+    const cached =
+      peekResource<CaseListResponse>(REVIEW_PATH) ?? peekResource<CaseListResponse>(NEXT_UP_PATH);
+    setToReview((cached?.items ?? []).filter((c) => c.status === "submitted").slice(0, TO_REVIEW));
+    setOpen(true);
+  };
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
+  useImperativeHandle(ref, () => ({ open: () => showRef.current() }), []);
+  // ⌘K / Ctrl+K opens the search from anywhere in the console. It only opens: closing goes
+  // through the palette (Esc), which also clears its query.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      showRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const focus = useReturnFocus();
   const recent = useRecentCases(operatorId);
   const [query, setQuery] = useState("");
   const [cases, setCases] = useState<CaseListResponse["items"] | null>(null);
@@ -97,7 +133,7 @@ export function CommandPalette({
   }, [term]);
 
   const close = () => {
-    onOpenChange(false);
+    setOpen(false);
     setQuery("");
     setCases(null);
     setFailed(false);
@@ -111,6 +147,18 @@ export function CommandPalette({
   const items = useMemo<Item[]>(() => {
     const lower = term.toLowerCase();
     const list: Item[] = [];
+    if (!term)
+      for (const c of toReview)
+        list.push({
+          id: `review:${c.id}`,
+          group: "Da revisionare",
+          label: c.citizenName ?? "Cittadino senza nome",
+          detail: [c.reference, c.waiting ? waitLong(c.waiting.days) : null]
+            .filter(Boolean)
+            .join(" · "),
+          icon: Inbox,
+          run: () => go(`/console/pratiche/${c.id}` as Route),
+        });
     if (term.length >= 2)
       for (const c of cases ?? [])
         list.push({
@@ -124,8 +172,20 @@ export function CommandPalette({
           icon: FileText,
           run: () => go(`/console/pratiche/${c.id}` as Route),
         });
+    // «isee» finds the practice too: the queue filtered on it, not only names that contain it.
+    if (term.length >= 2)
+      for (const [id, name] of Object.entries(PRACTICE_SHORT) as [PracticeId, string][])
+        if (name.toLowerCase().includes(lower))
+          list.push({
+            id: `practice:${id}`,
+            group: "Filtra la coda",
+            label: `Pratiche ${name}`,
+            detail: "Da revisionare",
+            icon: Filter,
+            run: () => go(`/console?pratica=${id}` as Route),
+          });
     if (!term)
-      for (const c of recent)
+      for (const c of recent.filter((r) => !toReview.some((t) => t.id === r.id)))
         list.push({
           id: `recent:${c.id}`,
           group: "Aperte di recente",
@@ -170,7 +230,7 @@ export function CommandPalette({
     return list;
     // `go` and `close` only close over stable setters and the router.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [term, cases, recent, pages]);
+  }, [term, cases, recent, pages, toReview]);
 
   const current = Math.min(active, Math.max(0, items.length - 1));
   useEffect(() => {
@@ -181,12 +241,20 @@ export function CommandPalette({
 
   let lastGroup = "";
   return (
-    <Primitive.Root open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
+    // Not modal for Radix: a modal dialog hides every other node from assistive technology and
+    // locks the page's scroll, which restyled and laid out the whole console on each ⌘K (P7,
+    // ~90 ms at CPU 4×). The veil below stops the pointer, Tab stays in the field (the results
+    // are reached with the arrows) and aria-modal tells screen readers the rest is out of play.
+    <Primitive.Root open={open} onOpenChange={(next) => (next ? show() : close())} modal={false}>
       <Primitive.Portal>
-        {/* No entrance: ⌘K is pressed dozens of times a day and must feel instant. */}
-        <Primitive.Overlay className="fixed inset-0 z-50 bg-scrim" />
+        {/* No entrance: ⌘K is pressed dozens of times a day and must feel instant. A light veil:
+            the console behind stays legible, the palette is not a new page. */}
+        {open && <div aria-hidden className="fixed inset-0 z-50 bg-scrim/60" />}
         <Primitive.Content
           aria-describedby={undefined}
+          aria-modal
+          onOpenAutoFocus={focus.onOpenAutoFocus}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
           className="fixed inset-x-3 top-[12dvh] z-50 mx-auto flex max-h-[76dvh] max-w-xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-float outline-none"
         >
           <Primitive.Title className="sr-only">Cerca nella console</Primitive.Title>
@@ -217,7 +285,9 @@ export function CommandPalette({
                 }
               }}
               onKeyDown={(e) => {
-                if (e.key === "ArrowDown") {
+                // The field is the palette's only stop: the results move with the arrows.
+                if (e.key === "Tab") e.preventDefault();
+                else if (e.key === "ArrowDown") {
                   e.preventDefault();
                   setActive((i) => Math.min(i + 1, items.length - 1));
                 } else if (e.key === "ArrowUp") {

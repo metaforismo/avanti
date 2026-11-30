@@ -24,6 +24,7 @@ import { SectionHeader } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
 import { CHECKLIST_STATUS, DECIDED, formatBytes } from "@/lib/console/labels";
 import { useChanged } from "@/components/ui/use-changed";
+import { documentReading, type Reading } from "@/lib/console/readings";
 import { cn } from "@/lib/cn";
 import type { DossierActions } from "./dossier-view";
 
@@ -121,7 +122,12 @@ export function ChecklistSection({
             <ul className="flex flex-wrap gap-2 rounded-md border border-line bg-surface p-3">
               {unmatched.map((doc) => (
                 <li key={doc.id} className="max-w-full min-w-0">
-                  <DocChip doc={doc} earlierRejection onClick={() => actions.openDocument(doc)} />
+                  <DocChip
+                    doc={doc}
+                    earlierRejection
+                    reading={documentReading(doc, undefined)}
+                    onClick={() => actions.openDocument(doc)}
+                  />
                 </li>
               ))}
             </ul>
@@ -230,15 +236,29 @@ function ChecklistRow({
     if (!result) refocus.current = false;
     return result;
   }
-  const pill = (
-    <Pill
-      key={item.status}
-      tone={status.tone}
-      className={cn("sm:justify-self-start", statusChanged && "animate-pop")}
-    >
-      {status.label}
-    </Pill>
-  );
+  // A required document still missing is red once, in «Da guardare», where the case is decided.
+  // Here, in the list, it is an empty dashed ring: something still to come, not an alarm.
+  const pill =
+    item.status === "missing" && item.required ? (
+      <span
+        key={item.status}
+        className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-3 sm:justify-self-start"
+      >
+        <span
+          aria-hidden
+          className="size-4 shrink-0 rounded-full border-[1.5px] border-dashed border-line-field"
+        />
+        Mancante
+      </span>
+    ) : (
+      <Pill
+        key={item.status}
+        tone={status.tone}
+        className={cn("sm:justify-self-start", statusChanged && "animate-pop")}
+      >
+        {status.label}
+      </Pill>
+    );
 
   async function reject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -297,6 +317,7 @@ function ChecklistRow({
                   doc={doc}
                   // On a rejected item every file is; the mark matters once a replacement came.
                   earlierRejection={item.status !== "rejected"}
+                  reading={documentReading(doc, item)}
                   onClick={() => actions.openDocument(doc)}
                 />
               ))}
@@ -439,10 +460,13 @@ function recognition(doc: DocumentSummary) {
 function DocChip({
   doc,
   earlierRejection = false,
+  reading,
   onClick,
 }: {
   doc: DocumentSummary;
   earlierRejection?: boolean;
+  /** Avanti read the type: highlighted until an operator verifies it, then a tick. */
+  reading: Reading | null;
   onClick: () => void;
 }) {
   const Icon = doc.mimeType.startsWith("image/") ? ImageIcon : FileText;
@@ -459,11 +483,20 @@ function DocChip({
       <Icon className="size-3.5 shrink-0" aria-hidden />
       <span
         dir="auto"
-        className="truncate"
+        className={cn("truncate", reading && "console-reading text-ink")}
+        data-confirmed={reading === "confirmed" || undefined}
         title={name === doc.fileName ? name : `${name} (${doc.fileName})`}
       >
         {name}
       </span>
+      {reading === "confirmed" && <Check className="size-3.5 shrink-0 text-stamp" aria-hidden />}
+      {reading && (
+        <span className="sr-only">
+          {reading === "confirmed"
+            ? ", letto da Avanti e confermato"
+            : ", letto da Avanti, da confermare"}
+        </span>
+      )}
       {guess && (
         <span className="shrink-0 text-[0.8125rem] text-warn" title={guess.detail}>
           <span aria-hidden>· </span>

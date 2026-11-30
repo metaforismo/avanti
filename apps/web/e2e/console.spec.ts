@@ -79,14 +79,14 @@ test("an admin adds an operator, who must choose a password at first login", asy
   await expect(page.getByRole("link", { name: "Impostazioni" })).toHaveCount(0);
 });
 
-test("marking a case ready with missing documents asks first", async ({ page }) => {
+test("marking a case ready with missing documents says what is left first", async ({ page }) => {
   await page.goto("/console/accedi");
   await logIn(page, DEMO);
   await page.getByRole("link", { name: /Persona Esempio 8/ }).click();
   await expect(page.getByText(/Mancano \d+ documenti obbligatori/).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Segna come pronta" }).click();
-  const confirm = page.getByRole("dialog", { name: /Segnare come pronta/ });
+  const confirm = page.getByRole("dialog", { name: /segnare come pronta/ });
   await expect(confirm).toContainText(/Mancano \d+ documenti obbligatori/);
   await page.keyboard.press("Escape");
   await expect(confirm).toBeHidden();
@@ -199,7 +199,7 @@ test("a ready case opens the DSU sheet, ready to copy into the CAF's software", 
   await openFirstReadyCase(page);
 
   const sheet = page.locator("details", { hasText: "Prospetto DSU" });
-  await expect(sheet.getByRole("region", { name: "Quadro A" }).first()).toBeVisible();
+  await expect(sheet.getByText(/· quadro A$/).first()).toBeVisible();
   await sheet.getByRole("button", { name: "Da copiare" }).click();
   await expect(sheet.getByRole("button", { name: /^Copia Nome$/ }).first()).toBeVisible();
   await expect(sheet.getByText("Manca", { exact: true })).toHaveCount(0);

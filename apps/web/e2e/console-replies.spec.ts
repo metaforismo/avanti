@@ -11,7 +11,7 @@ test("a quick reply goes into the request message where the cursor is", async ({
   // change the demo data other tests rely on.
   await openFirstCaseInReview(page);
   await page.getByRole("button", { name: "Chiedi integrazione" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Chiedi un'integrazione" });
+  const dialog = page.getByRole("dialog", { name: "Chiedi integrazione" });
   const message = dialog.getByLabel("Messaggio");
   await message.fill("Buongiorno, grazie.");
   // Cursor after "Buongiorno,": the reply lands between the greeting and the thanks.
