@@ -135,13 +135,32 @@ export function askedBefore(
 }
 
 /**
- * The last thing the assistant said is tagged with this question: the card under it shows the
- * official prompt in a compact line instead of a second title. It may have been the model's own
- * wording, so the card never drops the prompt.
+ * The last thing the assistant said is tagged with this question: the card under it holds the
+ * official prompt as its title, so the bubble must not say it again (design audit C5).
  */
 export function justAsked(turns: ConversationTurn[], questionId: string) {
   const last = turns.at(-1);
   return last?.role === "assistant" && last.questionId === questionId;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * What an assistant turn adds to the question the card below already asks: the turn without the
+ * prompt («Grazie. Chi vive con te?» → «Grazie.»), or "" when it was only the prompt. A turn in
+ * the model's own words keeps them all: they may ask something else, and the card still shows
+ * the official question.
+ */
+export function besidePrompt(text: string, prompt: string) {
+  const whole = squash(text);
+  const asked = squash(prompt);
+  // «Bene, chi vive…»: the same question with a lowercase first letter is still the same.
+  const at = asked ? whole.toLocaleLowerCase().indexOf(asked.toLocaleLowerCase()) : -1;
+  if (at === -1) return text;
+  return `${whole.slice(0, at)} ${whole.slice(at + asked.length)}`
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/^[\s.,;:!?–—-]+|[\s,;:–—-]+$/g, "")
+    .trim();
 }
 
 /**

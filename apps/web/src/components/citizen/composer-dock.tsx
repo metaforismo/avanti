@@ -64,10 +64,17 @@ export function ComposerDock({
           <button
             type="button"
             onClick={() => setOpen("text")}
+            aria-label={m.conversation.placeholder}
             className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-surface ps-4 pe-3 text-start text-ink-3 shadow-float ring-1 ring-line-strong transition-[transform,box-shadow] duration-150 ease-(--ease-out) active:scale-[0.98]"
           >
             <PenLine className="size-[1.125rem] shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1 truncate">{m.conversation.placeholder}</span>
+            {/* Under 360 px the long hint was cut: the short one says the same. */}
+            <span aria-hidden className="min-w-0 flex-1 truncate max-[359px]:hidden">
+              {m.conversation.placeholder}
+            </span>
+            <span aria-hidden className="min-w-0 flex-1 truncate min-[360px]:hidden">
+              {m.interview.writePlaceholder}
+            </span>
           </button>
           {canSpeak && voiceEnabled && (
             <button

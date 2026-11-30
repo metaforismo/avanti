@@ -11,6 +11,7 @@ import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 import type { CitizenCaseApi } from "@/lib/citizen/use-citizen-case";
 import { cn } from "@/lib/cn";
 import { Bidi } from "./bidi";
+import { handAnswer } from "./chat-bubble";
 import { MembersEditor } from "./members-editor";
 
 type Props = {
@@ -24,13 +25,6 @@ type Props = {
   expectedRoles?: MemberInput["role"][];
   /** Move focus to the question when it replaces a previous one (not on first page load). */
   autoFocus?: boolean;
-  /**
-   * The conversation just asked this question in the bubble above. Said twice in full, it pushed
-   * the answers under the composer on small phones: the card then shows the prompt in one small
-   * line. Never hidden: the bubble may be the model's own words (a paraphrase, another question),
-   * and the citizen must see the official question the answer is recorded for.
-   */
-  askedAbove?: boolean;
 };
 
 /**
@@ -45,7 +39,6 @@ export function QuestionCard({
   expectedMembers,
   expectedRoles,
   autoFocus,
-  askedAbove = false,
 }: Props) {
   const titleId = useId();
   const errorId = `${titleId}-error`;
@@ -76,32 +69,27 @@ export function QuestionCard({
       aria-labelledby={titleId}
       className="animate-rise rounded-lg bg-surface p-5 ring-1 ring-line-strong sm:p-6"
     >
-      {!askedAbove && (
-        <p className="text-sm font-medium text-stamp">
-          <Bidi text={question.section} />
-        </p>
-      )}
+      <p className="text-sm font-medium text-stamp">
+        <Bidi text={question.section} />
+      </p>
+      {/* The one place the question is read: the bubble above does not repeat it. */}
       <h2
         id={titleId}
         ref={titleRef}
         tabIndex={-1}
         className={cn(
-          "outline-none",
-          askedAbove
-            ? "text-sm font-medium text-ink-2"
-            : "mt-1 font-display font-semibold tracking-[-0.015em] text-balance",
+          "mt-1 font-display font-semibold tracking-[-0.015em] text-balance outline-none",
           // A long question («…al 31 dicembre 2025, anche all'estero?») ran to four lines and
           // pushed the keys under the fold: it steps down to 22 px.
-          !askedAbove &&
-            (Array.from(question.prompt).length > 70
-              ? "text-[1.375rem] leading-[1.25]"
-              : "text-[clamp(1.375rem,6vw,1.75rem)] leading-tight"),
+          Array.from(question.prompt).length > 70
+            ? "text-[1.375rem] leading-[1.25]"
+            : "text-[clamp(1.375rem,6vw,1.75rem)] leading-tight",
         )}
       >
         <Bidi text={question.prompt} />
       </h2>
 
-      <div className={askedAbove ? "mt-3" : "mt-5"}>
+      <div className="mt-5">
         {(question.kind === "single_choice" || question.kind === "yes_no") && (
           <ChoiceList
             options={
@@ -239,7 +227,12 @@ function ChoiceList({
           type="button"
           disabled={disabled}
           aria-pressed={selected === option.value}
-          onClick={() => onChoose(option.value)}
+          onClick={(event) => {
+            // The words travel to the bubble that records them (chat-bubble.tsx).
+            const words = event.currentTarget.querySelector("[data-answer]");
+            handAnswer(words ?? event.currentTarget, option.label);
+            onChoose(option.value);
+          }}
           className={cn(
             "group flex w-full items-center gap-3.5 rounded-(--radius-touch) bg-surface px-4 text-start ring-1 ring-line-strong transition-[background-color,box-shadow,transform] duration-150 ease-(--ease-out) ring-inset",
             "hover:bg-sunk active:scale-[0.97] active:bg-stamp-wash disabled:cursor-wait",
@@ -252,12 +245,18 @@ function ChoiceList({
             <span
               aria-hidden
               className={cn(
-                "grid size-6 shrink-0 place-items-center rounded-full bg-surface ring-2 ring-line-field transition-[background-color,box-shadow] duration-150 ring-inset group-aria-pressed:bg-stamp group-aria-pressed:ring-stamp",
+                "relative grid size-6 shrink-0 place-items-center rounded-full bg-surface ring-2 ring-line-field transition-[background-color,box-shadow] duration-150 ring-inset group-aria-pressed:bg-stamp group-aria-pressed:ring-stamp",
                 pendingValue === option.value && "bg-stamp ring-stamp",
               )}
             >
               {pendingValue === option.value ? (
-                <Spinner className="size-4 text-on-stamp" />
+                // The tick at once; the spinner only if the server is slow.
+                <>
+                  <Check className="size-3.5 text-on-stamp" strokeWidth={3.5} />
+                  <span className="cz-late absolute inset-0 grid place-items-center rounded-full bg-stamp">
+                    <Spinner className="size-4 text-on-stamp" />
+                  </span>
+                </>
               ) : (
                 <Check
                   className="size-3.5 scale-0 text-on-stamp transition-transform duration-200 ease-(--ease-out) group-aria-pressed:scale-100"
@@ -267,12 +266,21 @@ function ChoiceList({
             </span>
           )}
           <span className={cn("min-w-0", !pair && "flex-1")}>
-            <span className="block font-semibold">{option.label}</span>
+            <span data-answer className="block font-semibold">
+              {option.label}
+            </span>
             {option.hint && (
               <span className="mt-0.5 block text-base font-normal text-ink-3">{option.hint}</span>
             )}
           </span>
-          {pair && pendingValue === option.value && <Spinner className="size-5 text-stamp" />}
+          {pair && pendingValue === option.value && (
+            <span className="relative grid size-5 place-items-center text-stamp">
+              <Check className="absolute size-5 animate-check-in" strokeWidth={3} aria-hidden />
+              <span className="cz-late absolute inset-0 grid place-items-center bg-stamp-wash">
+                <Spinner className="size-5" />
+              </span>
+            </span>
+          )}
         </button>
       ))}
     </div>

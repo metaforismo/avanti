@@ -12,6 +12,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { CitizenCase, Language } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "./sheet";
+import { citizenDate } from "@/lib/citizen/dates";
 import { Notice } from "@/components/ui/notice";
 import { apiDownload, apiFetch, ApiRequestError } from "@/lib/api";
 import { zipComplete } from "@/lib/console/zip-complete";
@@ -24,11 +25,6 @@ import {
 } from "@/lib/citizen/messages-core";
 
 /** A date the citizen reads, in their language and in the CAF's time zone. */
-export function citizenDate(language: Language, iso: string) {
-  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "Europe/Rome" }).format(
-    new Date(iso),
-  );
-}
 
 type Confirm = "delete" | "request" | null;
 

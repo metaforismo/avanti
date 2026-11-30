@@ -7,7 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { errorMessage } from "@/lib/citizen/messages-core";
 import { useConversation, type ConversationTurn } from "@/lib/citizen/conversation";
-import { askedBefore, initialAnswer, justAsked, STEP_TITLE_ID } from "@/lib/citizen/view";
+import {
+  askedBefore,
+  besidePrompt,
+  initialAnswer,
+  justAsked,
+  STEP_TITLE_ID,
+} from "@/lib/citizen/view";
 import { RenewalNotice } from "./renewal-notice";
 import { Bidi } from "./bidi";
 import { ChatBubble, Thinking } from "./chat-bubble";
@@ -75,6 +81,14 @@ export function ConversationStep(props: StepProps) {
   const lastMine = turns.findLastIndex((turn) => turn.role === "citizen");
   const shown = lastMine > 0 ? turns.slice(lastMine) : turns;
   const offset = turns.length - shown.length;
+  // The card below asks the question with its official words: the bubble that asked it keeps
+  // only what it said besides (design audit C5), and goes when that was nothing.
+  const asking =
+    question && proposals.length === 0 && !state?.complete && justAsked(turns, question.id)
+      ? question
+      : null;
+  const textOf = (turn: ConversationTurn, index: number) =>
+    asking && offset + index === turns.length - 1 ? besidePrompt(turn.text, asking.prompt) : null;
 
   return (
     <div className="grid gap-5">
@@ -109,16 +123,20 @@ export function ConversationStep(props: StepProps) {
           aria-relevant="additions"
           className="grid grid-cols-[minmax(0,1fr)] gap-5 empty:hidden"
         >
-          {shown.map((turn, index) => (
-            <Turn
-              key={turn.id}
-              turn={turn}
-              asked={askedBefore(turns, offset + index, data.answered)}
-              you={m.conversation.you}
-              avanti={m.conversation.avanti}
-              summary={summarized.has(turn.id) ? m.conversation.checkBelow : null}
-            />
-          ))}
+          {shown.map((turn, index) => {
+            const text = textOf(turn, index);
+            if (text === "") return null;
+            return (
+              <Turn
+                key={turn.id}
+                turn={turn}
+                asked={askedBefore(turns, offset + index, data.answered)}
+                you={m.conversation.you}
+                avanti={m.conversation.avanti}
+                summary={summarized.has(turn.id) ? m.conversation.checkBelow : text}
+              />
+            );
+          })}
           {thinking && <Thinking label={m.conversation.avanti} text={m.conversation.reading} />}
         </ol>
         <WaitingStatus active={thinking} m={m} />
@@ -170,7 +188,6 @@ export function ConversationStep(props: StepProps) {
                 m={m}
                 initial={initialAnswer(data, question.id)}
                 autoFocus={false}
-                askedAbove={justAsked(turns, question.id)}
                 expectedRoles={
                   Array.isArray(data.answers.household_roles)
                     ? (data.answers.household_roles as MemberRole[])

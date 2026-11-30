@@ -6,6 +6,7 @@ import {
   justAsked,
   OPEN_FLOOR,
   remainingText,
+  besidePrompt,
   resolveView,
   splitRequest,
 } from "./view";
@@ -93,6 +94,23 @@ describe("justAsked", () => {
     ).toBe(false);
     expect(justAsked([turn("assistant", "message", null)], "q1")).toBe(false);
     expect(justAsked([], "q1")).toBe(false);
+  });
+});
+
+describe("besidePrompt", () => {
+  const prompt = "Chi vive nel nucleo familiare?";
+  it("says nothing when the turn was only the card's question", () => {
+    expect(besidePrompt("Chi vive nel nucleo familiare?", prompt)).toBe("");
+    expect(besidePrompt("  Chi vive nel\nnucleo familiare? ", prompt)).toBe("");
+  });
+  it("keeps what the assistant said around the question", () => {
+    expect(besidePrompt("Grazie. Chi vive nel nucleo familiare?", prompt)).toBe("Grazie.");
+    expect(besidePrompt("Bene, chi vive nel nucleo familiare?", prompt)).toBe("Bene");
+  });
+  it("keeps the model's own words whole, line breaks included", () => {
+    expect(besidePrompt("Parlami della casa.\nÈ in affitto?", prompt)).toBe(
+      "Parlami della casa.\nÈ in affitto?",
+    );
   });
 });
 

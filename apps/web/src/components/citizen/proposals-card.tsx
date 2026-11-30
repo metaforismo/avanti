@@ -55,11 +55,11 @@ export function ProposalsCard({
                   isDropped && "opacity-50",
                 )}
               >
-                <p className="text-sm text-ink-3">
+                <p className="text-[0.9375rem] text-ink-2">
                   <Bidi text={proposal.questionText} />
                 </p>
                 {/* bdi, not dir=auto on the line: a bare number would align it to the left in RTL. */}
-                <p className="font-semibold break-words">
+                <p className="text-[1.0625rem] font-semibold break-words">
                   <bdi>{isDropped ? <s>{proposal.display}</s> : proposal.display}</bdi>
                 </p>
                 {/* The citizen's words on their own line, in their own direction: inline in an
@@ -74,10 +74,10 @@ export function ProposalsCard({
                 )}
               </div>
               <div className="-me-2 -mt-1.5 flex shrink-0 gap-1">
-                <Button
+                {/* All alike at rest: a 32 px ghost circle in a 44 px target, the ring only for
+                    the keyboard (design audit C14: the first one looked pressed). */}
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon-lg"
                   aria-pressed={isDropped}
                   onClick={() =>
                     setDropped((current) =>
@@ -88,9 +88,12 @@ export function ProposalsCard({
                   }
                   disabled={busy}
                   aria-label={`${m.conversation.drop}: ${proposal.questionText}`}
+                  className="group grid size-11 place-items-center rounded-full outline-none disabled:opacity-45"
                 >
-                  <X className="size-4" aria-hidden />
-                </Button>
+                  <span className="grid size-8 place-items-center rounded-full text-ink-3 transition-[background-color,color,transform] duration-150 ease-(--ease-out) group-hover:bg-sunk group-hover:text-ink group-focus-visible:ring-2 group-focus-visible:ring-stamp group-active:scale-[0.92] group-aria-pressed:bg-sunk group-aria-pressed:text-ink">
+                    <X className="size-4" aria-hidden />
+                  </span>
+                </button>
               </div>
             </li>
           );

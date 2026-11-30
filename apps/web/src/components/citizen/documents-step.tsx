@@ -512,7 +512,12 @@ function ChecklistCard({
           <p
             className={cn(
               "mt-0.5 text-sm font-medium",
-              readiness === "ready" ? "text-ok" : warn ? "text-warn" : "text-ink-3",
+              // «Da caricare» is a step to take, not the citizen's mistake: warn, never danger.
+              readiness === "ready"
+                ? "text-ok"
+                : readiness === "checking"
+                  ? "text-ink-3"
+                  : "text-warn",
             )}
           >
             {readiness === "checking" ? m.docs.statusChecking : m.docs.status[status]}
