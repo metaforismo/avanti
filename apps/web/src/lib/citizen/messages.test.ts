@@ -24,11 +24,10 @@ const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1
  * every category its language uses for whole numbers.
  */
 const INVARIANT: Record<(typeof LANGUAGES)[number], readonly string[]> = {
-  // A range's upper bound is at least 2, always plural.
-  it: ["interview.remainingRange"],
-  en: ["interview.remainingRange", "docs.progress", "done.bringMore"],
-  fr: ["interview.remainingRange"],
-  es: ["interview.remainingRange"],
+  it: [],
+  en: ["docs.progress", "done.bringMore"],
+  fr: [],
+  es: [],
   ro: ["docs.progress"], // "gata" does not change
   // "хв" and "стор." are abbreviations; "Бракує ще {n}", "і ще {n}" and "Готово … з …" have no
   // noun (the exact "=1" form of docs.missing only changes the pronoun).
@@ -38,7 +37,6 @@ const INVARIANT: Record<(typeof LANGUAGES)[number], readonly string[]> = {
   bn: [
     "assistant.remaining",
     "need.minutes",
-    "interview.remainingRange",
     "interview.remainingAtLeast",
     "docs.progress",
     "docs.missing",
@@ -141,15 +139,6 @@ describe("citizen messages", () => {
     expect(plural("uk", 1, MESSAGES.uk.docs.missing)).toMatch(/його попросять/);
     expect(plural("uk", 21, MESSAGES.uk.docs.missing)).toMatch(/^Бракує ще 21\. .*їх попросять/);
     expect(plural("ar", 11, MESSAGES.ar.docs.missing)).toMatch(/^ما زال ينقص 11 مستندًا\./);
-  });
-
-  it("ranges agree with their upper bound", () => {
-    const range = (language: "uk" | "ro" | "ar", min: number, max: number) =>
-      plural(language, max, MESSAGES[language].interview.remainingRange, { min, max });
-    expect(range("uk", 3, 4)).toBe("Залишилось 3–4 запитання");
-    expect(range("uk", 4, 6)).toBe("Залишилось 4–6 запитань");
-    expect(range("ro", 18, 22)).toBe("Mai sunt 18–22 de întrebări");
-    expect(range("ar", 9, 12)).toBe("يبقى 9–12 سؤالًا");
   });
 });
 

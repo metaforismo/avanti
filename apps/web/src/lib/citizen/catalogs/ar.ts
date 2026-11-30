@@ -142,14 +142,6 @@ export const ar: M = {
     progressLabel: "الأسئلة: {n} من {total}",
     remainingOne: "السؤال الأخير",
     remainingMany: "الأسئلة المتبقية: {n} تقريبًا",
-    remainingRange: {
-      zero: "تبقى {min}–{max} أسئلة",
-      one: "تبقى {min}–{max} أسئلة",
-      two: "تبقى {min}–{max} أسئلة",
-      few: "تبقى {min}–{max} أسئلة",
-      many: "يبقى {min}–{max} سؤالًا",
-      other: "يبقى {min}–{max} سؤال",
-    },
     remainingOpen: "الآن: {section}",
     remainingSteps: "الأسئلة اللازمة فقط، خطوة بخطوة",
     remainingAtLeast: {
@@ -419,6 +411,16 @@ export const ar: M = {
     rights:
       "يمكنك أن تطلب من {org} الاطلاع على بياناتك أو تصحيحها، أو تقييد استخدامها أو الاعتراض عليه. إذا رأيت أنها تُعالج بشكل غير صحيح، يمكنك تقديم شكوى إلى Garante، الهيئة الإيطالية لحماية البيانات.",
     fullNotice: "الإشعار الكامل (بالإيطالية)",
+  },
+  ticket: {
+    open: "تذكرتك، رقم {number}",
+    title: "تذكرتك",
+    code: "رمزك",
+    steps: "أين وصلت",
+    done: "تم",
+    now: "الآن",
+    todo: "لاحقًا",
+    stamp: "تم التسليم",
   },
   steps: {
     need: "الحاجة",

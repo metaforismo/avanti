@@ -104,11 +104,19 @@ describe("remainingText", () => {
     expect(remainingText(high, "it", m)).toBe("Solo le domande che servono, passo dopo passo");
   });
 
-  it("counts again once the floor is small, the range tight or the count exact", () => {
+  it("never says a range: a wide one gives the topic, a small one its floor", () => {
+    // After three answers the server still said 18–29: the topic, not a long road.
+    expect(remainingText({ min: 18, max: 29 }, "it", m, "Casa")).toBe("Ora: Casa");
+    expect(remainingText({ min: 2, max: 12 }, "it", m, "Casa")).toBe("Ora: Casa");
+    expect(remainingText({ min: 3, max: 5 }, "it", m)).toBe("Ancora almeno 3 domande");
+    expect(remainingText({ min: 1, max: 2 }, "it", m)).toBe("Ancora almeno una domanda");
+  });
+
+  it("counts once the count is small and exact", () => {
     expect(
       remainingText({ min: OPEN_FLOOR, max: OPEN_FLOOR, atLeast: true }, "it", m, "Casa"),
     ).toBe(`Ancora almeno ${OPEN_FLOOR} domande`);
-    expect(remainingText({ min: 3, max: 5 }, "it", m)).toBe("Ancora 3–5 domande");
+    expect(remainingText({ min: 4, max: 4 }, "it", m, "Casa")).toBe("Ancora circa 4 domande");
     expect(remainingText({ min: 1, max: 1 }, "it", m)).toBe("Ultima domanda");
     expect(remainingText(null, "it", m)).toBeNull();
   });

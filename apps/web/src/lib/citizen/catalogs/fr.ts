@@ -140,7 +140,6 @@ export const fr: M = {
     progressLabel: "Questions : {n} sur {total}",
     remainingOne: "Dernière question",
     remainingMany: "Encore environ {n} questions",
-    remainingRange: { other: "Encore {min} à {max} questions" },
     remainingOpen: "En ce moment : {section}",
     remainingSteps: "Seulement les questions utiles, étape par étape",
     remainingAtLeast: {
@@ -374,6 +373,16 @@ export const fr: M = {
     rights:
       "Vous pouvez demander à {org} de voir ou de corriger vos données, d'en limiter l'usage ou de vous y opposer. Si vous pensez qu'elles sont mal traitées, vous pouvez porter plainte auprès du Garante, l'autorité italienne de protection des données.",
     fullNotice: "Notice complète (en italien)",
+  },
+  ticket: {
+    open: "Votre ticket, numéro {number}",
+    title: "Votre ticket",
+    code: "Votre code",
+    steps: "Où vous en êtes",
+    done: "Fait",
+    now: "En cours",
+    todo: "À faire",
+    stamp: "Remise",
   },
   steps: {
     need: "Besoin",
