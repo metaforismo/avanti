@@ -132,6 +132,12 @@
       background-color: var(--ticket-fill-hover, var(--stamp-hover)) !important;
     }
   }
+  /* High contrast drops the fill: an inner border keeps the ticket a visible button. */
+  @media (forced-colors: active) {
+    .ticket-btn {
+      border: 2px solid ButtonText;
+    }
+  }
   /* The bullet: the same slip at text size. */
   .ticket-dot {
     display: inline-block;
