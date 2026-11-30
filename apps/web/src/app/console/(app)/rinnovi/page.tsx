@@ -2,7 +2,7 @@
 
 import { ArrowRight, Inbox, Link2, Mail, RefreshCw, Users } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type RefObject } from "react";
 import type { Route } from "next";
 import type {
   CreateRenewalsResponse,
@@ -26,6 +26,7 @@ import { formatDateTime, type Tone } from "@/lib/console/labels";
 import { useResource } from "@/lib/console/use-resource";
 import { cn } from "@/lib/cn";
 import { PANEL } from "@/components/console/admin/panel";
+import { useReturnFocus } from "@/components/console/admin/use-return-focus";
 
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("it-IT", {
@@ -81,6 +82,9 @@ export default function RenewalsPage() {
   const suggested = useMemo(() => campaignYear(), []);
   const [chosenYear, setChosenYear] = useState<number | null>(null);
   const [status, setStatus] = useState<RenewalStatus>("not_invited");
+  // After «Prepara» the selection bar goes away: focus then lands on the current tab.
+  const activeTab = useRef<HTMLButtonElement>(null);
+  const [returnTo, remember] = useReturnFocus(activeTab);
   const [more, setMore] = useState<{ items: RenewalItem[]; next: string | null } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   // Bumped whenever the list starts over, so a late "Mostra altre famiglie" page is dropped.
@@ -244,6 +248,7 @@ export default function RenewalsPage() {
             <button
               key={key}
               type="button"
+              ref={active ? activeTab : undefined}
               aria-pressed={active}
               title={hint}
               onClick={() => {
@@ -358,7 +363,10 @@ export default function RenewalsPage() {
                     selectable={selectable}
                     checked={selected.has(item.sourceCaseId)}
                     onToggle={() => toggle(item.sourceCaseId)}
-                    onWithdraw={() => setWithdrawing(item)}
+                    onWithdraw={() => {
+                      remember();
+                      setWithdrawing(item);
+                    }}
                   />
                 ))}
               </ul>
@@ -394,12 +402,24 @@ export default function RenewalsPage() {
                 Annulla
               </Button>
               {status === "not_invited" ? (
-                <Button loading={pending} onClick={() => void prepare(false)}>
+                <Button
+                  loading={pending}
+                  onClick={() => {
+                    remember();
+                    void prepare(false);
+                  }}
+                >
                   <RefreshCw className="size-4" aria-hidden />
                   {selected.size === 1 ? "Prepara il rinnovo" : `Prepara ${selected.size} rinnovi`}
                 </Button>
               ) : (
-                <Button variant="secondary" onClick={() => setConfirmRegenerate(true)}>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    remember();
+                    setConfirmRegenerate(true);
+                  }}
+                >
                   <Link2 className="size-4" aria-hidden />
                   {selected.size === 1 ? "Nuovo link" : `Nuovi link per ${selected.size}`}
                 </Button>
@@ -412,6 +432,7 @@ export default function RenewalsPage() {
       <Dialog
         open={confirmRegenerate}
         onOpenChange={setConfirmRegenerate}
+        returnFocusTo={returnTo}
         title="Generare nuovi link?"
         description="I link inviati prima smettono di funzionare subito. Serve quando un cittadino ha perso il suo o non l'ha mai ricevuto."
       >
@@ -428,6 +449,7 @@ export default function RenewalsPage() {
       <Dialog
         open={withdrawing !== null}
         onOpenChange={(open) => !open && setWithdrawing(null)}
+        returnFocusTo={returnTo}
         title="Revocare l'avviso email?"
         description="Usalo quando il cittadino chiede di non ricevere più l'email per il rinnovo. Vale per tutta la famiglia in questo CAF; se resta solo il promemoria, viene cancellato subito."
       >
@@ -445,7 +467,9 @@ export default function RenewalsPage() {
         </div>
       </Dialog>
 
-      {result && <ResultDialog result={result} onClose={() => setResult(null)} />}
+      {result && (
+        <ResultDialog result={result} returnTo={returnTo} onClose={() => setResult(null)} />
+      )}
     </PageContainer>
   );
 }
@@ -572,9 +596,11 @@ function RenewalRow({
 /** The links exist only now: the dialog says so and puts each one a click away. */
 function ResultDialog({
   result: { response, names },
+  returnTo,
   onClose,
 }: {
   result: { response: CreateRenewalsResponse; names: Map<string, string | null> };
+  returnTo: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const withLink = response.items.filter((item) => item.citizenLink);
@@ -584,6 +610,7 @@ function ResultDialog({
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
+      returnFocusTo={returnTo}
       title={withLink.length === 1 ? "Rinnovo preparato" : `${withLink.length} rinnovi preparati`}
       className="sm:max-w-2xl"
     >

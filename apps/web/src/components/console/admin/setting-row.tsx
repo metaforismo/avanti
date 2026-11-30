@@ -115,6 +115,13 @@ export function ToggleRow({
           "after:transition-transform after:duration-150 after:ease-(--ease-out) checked:after:translate-x-4",
           "focus-visible:ring-2 focus-visible:ring-stamp focus-visible:ring-offset-2 focus-visible:ring-offset-surface focus-visible:outline-none",
           "disabled:cursor-not-allowed disabled:opacity-50",
+          // High contrast paints backgrounds away: draw track and knob in system colours, so
+          // on and off still read (WCAG 1.4.11).
+          "forced-colors:border-2 forced-colors:border-[ButtonText] forced-colors:bg-[Canvas] forced-colors:forced-color-adjust-none",
+          "forced-colors:after:size-4 forced-colors:after:bg-[ButtonText] forced-colors:after:shadow-none",
+          "forced-colors:checked:border-[Highlight] forced-colors:checked:bg-[Highlight] forced-colors:checked:after:bg-[HighlightText]",
+          "forced-colors:disabled:border-[GrayText] forced-colors:disabled:after:bg-[GrayText]",
+          "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[CanvasText] forced-colors:focus-visible:outline-solid",
         )}
       />
     </label>

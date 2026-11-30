@@ -262,7 +262,7 @@ function ReportView() {
             apply({ dal: choice.from, al: choice.to });
           }}
         />
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-2">
           <DateField
             label="Dal"
             value={shown.from}

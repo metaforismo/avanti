@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { useResource } from "@/lib/console/use-resource";
 import { PANEL } from "./panel";
+import { useReturnFocus } from "./use-return-focus";
 import { SplitSection } from "./setting-row";
 import { cn } from "@/lib/cn";
 
@@ -27,6 +28,7 @@ export function QuickRepliesSection() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
+  const [returnTo, remember] = useReturnFocus(addButton);
   const replies = list.data ?? [];
 
   async function act(key: string, run: () => Promise<unknown>, inDialog = false) {
@@ -92,6 +94,7 @@ export function QuickRepliesSection() {
             size="sm"
             ref={addButton}
             onClick={() => {
+              remember();
               setDialogError(null);
               setEditing("new");
             }}
@@ -157,6 +160,7 @@ export function QuickRepliesSection() {
                     size="icon-sm"
                     aria-label={`Modifica: ${reply.title}`}
                     onClick={() => {
+                      remember();
                       setDialogError(null);
                       setEditing(reply);
                     }}
@@ -168,6 +172,7 @@ export function QuickRepliesSection() {
                     size="icon-sm"
                     aria-label={`Elimina: ${reply.title}`}
                     onClick={() => {
+                      remember();
                       setDialogError(null);
                       setRemoving(reply);
                     }}
@@ -191,6 +196,7 @@ export function QuickRepliesSection() {
         <Dialog
           open={editing !== null}
           onOpenChange={(open) => !open && setEditing(null)}
+          returnFocusTo={returnTo}
           title={editing === "new" ? "Nuova risposta rapida" : "Modifica risposta rapida"}
           description="Scrivi in italiano: Avanti la traduce nella lingua del cittadino quando la invii."
         >
@@ -223,7 +229,7 @@ export function QuickRepliesSection() {
           onOpenChange={(open) => !open && setRemoving(null)}
           title="Eliminare la risposta rapida?"
           description="Sparisce per tutti gli operatori. I messaggi già inviati non cambiano."
-          returnFocusTo={addButton}
+          returnFocusTo={returnTo}
         >
           {removing && (
             <div className="flex flex-wrap gap-3">
