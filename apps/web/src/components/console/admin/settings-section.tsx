@@ -84,7 +84,7 @@ export function SettingsSection({
   );
 }
 
-type Conflict = { message: string; fields: { label: string; now: string | null }[] };
+type Conflict = { fields: { label: string; now: string | null }[] };
 
 function SettingsForm({
   initial,
@@ -195,7 +195,6 @@ function SettingsForm({
         const current = await apiFetch<OrganizationSettings>("/api/settings").catch(() => null);
         if (current) onSaved(current);
         setConflict({
-          message: error.message,
           fields: Object.keys(error.fields).map((key) => ({
             label: SETTING_LABELS[key] ?? key,
             now: current ? describeSetting(key, current) : null,
@@ -260,8 +259,8 @@ function SettingsForm({
               className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-stamp"
             >
               <Notice tone="warn" role="alert" title="Nessuna modifica salvata">
-                <p>{conflict.message}</p>
-                <ul className="mt-2 grid gap-1">
+                <p>Nel frattempo un altro amministratore, o un&apos;altra scheda, ha cambiato:</p>
+                <ul className="mt-1 grid gap-0.5">
                   {conflict.fields.map((field) => (
                     <li key={field.label}>
                       <span className="font-semibold">{field.label}</span>
