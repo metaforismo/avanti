@@ -490,13 +490,7 @@ function DocChip({
         {name}
       </span>
       {reading === "confirmed" && <Check className="size-3.5 shrink-0 text-stamp" aria-hidden />}
-      {reading && (
-        <span className="sr-only">
-          {reading === "confirmed"
-            ? ", letto da Avanti e confermato"
-            : ", letto da Avanti, da confermare"}
-        </span>
-      )}
+
       {guess && (
         <span className="shrink-0 text-[0.8125rem] text-warn" title={guess.detail}>
           <span aria-hidden>· </span>
@@ -524,6 +518,15 @@ function DocChip({
           <span aria-hidden>· </span>
           {REUSE[reuse.status].label}
           <span className="sr-only">: {reuse.reason}</span>
+        </span>
+      )}
+      {/* Last, after what qualifies the name: «Documento d’identità, dal nome file, letto da
+          Avanti, da confermare». */}
+      {reading && (
+        <span className="sr-only">
+          {reading === "confirmed"
+            ? ", letto da Avanti e confermato"
+            : ", letto da Avanti, da confermare"}
         </span>
       )}
     </button>
