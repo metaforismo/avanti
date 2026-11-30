@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, FileWarning, Mic, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { QueueTicket, Stamp } from "@/components/brand/desk-objects";
 import { CHEVRON_PATH } from "@/components/brand/mark";
 import { MISSING } from "@/components/ui/missing";
@@ -36,6 +36,23 @@ const STEP_MS = 560;
 const FACTS_END = FACTS.length;
 const LAST_PHASE = FACTS_END + CHECKLIST.length + 1;
 
+const noop = () => () => {};
+/** False on the server and while hydrating, true once React runs the page. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+
+/*
+ * Without scripts the page must still show the finished dossier. The server renders it finished
+ * under `data-demo="static"`; site.css draws that markup in its starting look (bars, no values)
+ * and lets it finish by itself after 8 s, in case the scripts never arrive, while <noscript>
+ * shows it finished at once. Once hydrated, React plays the sequence from the start.
+ */
+const NO_SCRIPT = "[data-demo=static] *{animation:none!important}";
+
 /**
  * The hero's live piece, laid on the blue stage: what a citizen writes, in their own words and
  * language, becoming the dossier the operator opens. Choosing a language replays it. Invented
@@ -47,6 +64,7 @@ export function IntakeDemo() {
   const [phase, setPhase] = useState(0);
   const [run, setRun] = useState(0);
   const reduced = usePrefersReducedMotion();
+  const hydrated = useHydrated();
   const rootRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
 
@@ -77,11 +95,15 @@ export function IntakeDemo() {
 
   const sample = SAMPLES[sampleIndex] ?? SAMPLES[0]!;
   // Reduced motion: the finished dossier straight away, no sequence.
-  const shown = reduced ? LAST_PHASE : phase;
+  const live = hydrated && !reduced;
+  const shown = live ? phase : LAST_PHASE;
   const done = shown >= LAST_PHASE;
 
   return (
-    <div ref={rootRef}>
+    <div ref={rootRef} data-demo={hydrated ? undefined : "static"} className="@container">
+      <noscript>
+        <style>{NO_SCRIPT}</style>
+      </noscript>
       {/* The languages and, at the far end of the same row, what the example is. */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div
@@ -116,7 +138,7 @@ export function IntakeDemo() {
         </div>
         <p className="flex min-h-11 items-center gap-3 text-sm text-on-stamp">
           <span>Esempio con dati inventati.</span>
-          {done && !reduced && (
+          {done && live && (
             <button
               type="button"
               onClick={replay}
@@ -129,14 +151,14 @@ export function IntakeDemo() {
         </p>
       </div>
 
-      <div className="grid items-start gap-0 md:grid-cols-[minmax(0,0.86fr)_auto_minmax(0,1.14fr)] md:items-center">
+      <div className="grid items-start gap-0 @min-[34rem]:grid-cols-[minmax(0,0.86fr)_auto_minmax(0,1.14fr)] @min-[34rem]:items-center">
         {/* The citizen's screen */}
         <figure data-ui className="min-w-0 overflow-hidden rounded-[14px] bg-paper text-ink">
           <figcaption className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-3 text-sm">
             <span className="font-semibold">CAF di prova · ISEE</span>
             <span className="text-ink-3">Dal telefono</span>
           </figcaption>
-          <div className="grid min-h-[15rem] content-between gap-6 px-4 pt-5 pb-4">
+          <div className="grid content-between gap-6 px-4 pt-5 pb-4 @min-[34rem]:min-h-[15rem]">
             <p
               key={`${sample.lang}-${run}`}
               lang={sample.lang}
@@ -153,7 +175,7 @@ export function IntakeDemo() {
                   <mark
                     key={i}
                     className={cn(
-                      "bg-transparent [box-decoration-break:clone] bg-no-repeat text-inherit [-webkit-box-decoration-break:clone]",
+                      "demo-mark bg-transparent [box-decoration-break:clone] bg-no-repeat text-inherit [-webkit-box-decoration-break:clone]",
                       // The one transition here that is not transform/opacity: the stroke
                       // follows the line breaks, which a scale on a box can't (DESIGN.md).
                       "bg-[linear-gradient(var(--marker),var(--marker))] [background-position:0_80%] transition-[background-size] duration-500 ease-(--ease-out)",
@@ -179,7 +201,7 @@ export function IntakeDemo() {
           </div>
         </figure>
 
-        <Handoff phase={shown} reduced={reduced} />
+        <Handoff phase={shown} moving={live} />
 
         {/* The operator's dossier */}
         <div data-ui className="relative min-w-0">
@@ -197,7 +219,7 @@ export function IntakeDemo() {
                 <div key={fact.key} className="contents">
                   <dt className="text-ink-3">{fact.key}</dt>
                   <dd className="relative min-w-0">
-                    {shown === i + 1 && !reduced && (
+                    {shown === i + 1 && live && (
                       <span
                         aria-hidden
                         className="land-flash absolute -inset-x-2 -inset-y-0.5 rounded-xs bg-marker/45"
@@ -206,13 +228,13 @@ export function IntakeDemo() {
                     <span
                       aria-hidden
                       className={cn(
-                        "absolute inset-y-1 start-0 w-28 rounded-xs bg-sunk transition-opacity duration-200",
+                        "demo-bar absolute inset-y-1 start-0 w-28 rounded-xs bg-sunk transition-opacity duration-200",
                         shown > i ? "opacity-0" : "opacity-100",
                       )}
                     />
                     <span
                       className={cn(
-                        "relative block font-semibold transition-[opacity,transform] duration-300 ease-(--ease-out)",
+                        "demo-show relative block font-semibold transition-[opacity,transform] duration-300 ease-(--ease-out)",
                         shown > i ? "translate-x-0 opacity-100" : "-translate-x-1.5 opacity-0",
                       )}
                     >
@@ -228,18 +250,29 @@ export function IntakeDemo() {
                 return (
                   <li key={item.label} className="flex items-start gap-2.5">
                     <span className="relative mt-0.5 grid size-4 shrink-0 place-items-center">
-                      {!ticked && (
-                        <span
-                          aria-hidden
-                          className="size-3.5 rounded-full ring-1 ring-line-strong"
-                        />
-                      )}
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "demo-bar col-start-1 row-start-1 size-3.5 rounded-full ring-1 ring-line-strong",
+                          ticked && "opacity-0",
+                        )}
+                      />
                       {ticked &&
                         (item.state === "ok" ? (
-                          <Check className="tick-in size-4 text-ok" aria-label="Presente" />
+                          <Check
+                            className={cn(
+                              "demo-show col-start-1 row-start-1 size-4 text-ok",
+                              live && "tick-in",
+                            )}
+                            aria-label="Presente"
+                          />
                         ) : (
                           <FileWarning
-                            className={cn("tick-in size-4", MISSING.operator.text)}
+                            className={cn(
+                              "demo-show col-start-1 row-start-1 size-4",
+                              live && "tick-in",
+                              MISSING.operator.text,
+                            )}
                             aria-label="Manca"
                           />
                         ))}
@@ -259,8 +292,8 @@ export function IntakeDemo() {
               })}
               {done && (
                 <Stamp
-                  pressed={!reduced}
-                  className="pointer-events-none absolute end-4 bottom-3 text-[0.6875rem] [--stamp-rotate:-9deg] sm:end-6 sm:top-3 sm:bottom-auto"
+                  pressed={live}
+                  className="demo-show pointer-events-none absolute end-4 bottom-3 text-[0.6875rem] [--stamp-rotate:-9deg] sm:end-6 sm:top-3 sm:bottom-auto"
                 >
                   <span>Consegnato</span>
                   <span className="mt-0.5">allo sportello</span>
@@ -269,7 +302,7 @@ export function IntakeDemo() {
             </ul>
             <div
               className={cn(
-                "flex items-center gap-2 px-5 py-3 text-sm transition-[opacity,transform] duration-500 ease-(--ease-out)",
+                "demo-show flex items-center gap-2 px-5 py-3 text-sm transition-[opacity,transform] duration-500 ease-(--ease-out)",
                 MISSING.operator.wash,
                 MISSING.operator.text,
                 done ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
@@ -297,10 +330,13 @@ export function IntakeDemo() {
  * read, each one sends a dot across (keyed by phase, so the animation restarts) and the chevron
  * gives a small push. Decorative; horizontal from md, vertical when stacked.
  */
-function Handoff({ phase, reduced }: { phase: number; reduced: boolean }) {
-  const moving = !reduced && phase > 0 && phase <= FACTS_END;
+function Handoff({ phase, moving: live }: { phase: number; moving: boolean }) {
+  const moving = live && phase > 0 && phase <= FACTS_END;
   return (
-    <div aria-hidden className="relative mx-auto grid h-16 w-10 place-items-center md:h-10 md:w-16">
+    <div
+      aria-hidden
+      className="relative mx-auto grid h-16 w-10 place-items-center @min-[34rem]:h-10 @min-[34rem]:w-16"
+    >
       {moving && <span key={phase} className="flow-dot absolute size-2.5 rounded-full bg-marker" />}
       <span
         key={moving ? `p${phase}` : "rest"}
@@ -309,7 +345,10 @@ function Handoff({ phase, reduced }: { phase: number; reduced: boolean }) {
           moving && "flow-pulse",
         )}
       >
-        <svg viewBox="11 9 9.5 14" className="h-4 w-3 rotate-90 md:rotate-0 rtl:md:-scale-x-100">
+        <svg
+          viewBox="11 9 9.5 14"
+          className="h-4 w-3 rotate-90 @min-[34rem]:rotate-0 rtl:@min-[34rem]:-scale-x-100"
+        >
           <path
             d={CHEVRON_PATH}
             fill="none"

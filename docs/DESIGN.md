@@ -173,6 +173,9 @@ sfondo chiaro e per quello scuro.
 
 - Nessuna libreria di validazione nel browser: le costanti condivise arrivano da
   `@avanti/contracts/constants` (senza zod); il server valida ogni richiesta con i contratti.
+  Unica eccezione, il modulo del pilota sul sito: scarica il contratto `PilotLeadRequest` in un
+  file a parte solo quando ci si scrive (primo focus), così browser e server rifiutano la stessa
+  cosa sullo stesso campo (`lib/site/pilot-lead.ts`).
 - Font di scrittura non latina scaricati solo se la pagina li usa (`unicode-range`).
 - Niente `backdrop-filter` sulle barre fisse del flusso cittadino: costa sui telefoni economici.
 - Le barre di avanzamento animano `transform`, non la larghezza.
@@ -191,7 +194,11 @@ per tutte le aree:
 - **Durate:** feedback 100–160 ms, menu e popover 150–250 ms, fogli 300–340 ms; sul sito i
   reveal 600–800 ms. Le uscite sono più rapide delle entrate.
 - **Header del sito:** una barra semplice e opaca, senza sfocatura né filetto: compare (opacità)
-  quando la pagina si muove e prende il colore del campo sotto. Sopra le sezioni
+  quando la pagina si muove e prende il colore del campo che comincia subito sotto di lei (il
+  primo pixel sotto il suo bordo, letto dalla sua altezza vera). Le ancore e i campi a fuoco si
+  fermano sotto la barra (`scroll-padding-top: var(--site-bar)` sulla pagina, nessun
+  `scroll-mt` per sezione): dopo un clic nel menu la barra ha il colore della sezione scelta
+  (`data-tone` sull'header, provato in `e2e/landing.spec.ts`). Sopra le sezioni
   `data-header="dark"` (operatori) diventa `contrast`, sopra `data-header="stamp"` (il picco, la
   chiusura) diventa `stamp`; le tinte si incrociano in 200 ms, con voci `on-contrast`, CTA
   `marker` e marchio invertito (biglietto bianco, freccia `stamp`). Solo per campi a tutta
@@ -251,59 +258,77 @@ Console e cittadino:
 
 Sito pubblico (`app/(site)/site.css`, caricato solo lì):
 
-**Coreografia dell'hero**, ritardi di partenza: parole del titolo da 80 ms, 60 ms l'una
-dall'altra (700 ms ciascuna) · frase 280 · CTA 360 · fatti 420 · palco 520. Il palco blu sale di
-64 px e il suo contenuto si assesta da una scala di 1,06 (1,1–1,3 s, `--ease-out-expo`): è la
-mossa firma, fatta solo di `transform` e `opacity` (una tendina con `clip-path` ridipingerebbe
-tutto il palco a ogni frame). L'evidenziatore sotto «pronto.» parte a 640 ms e dura 500. Con
-movimento ridotto è una dissolvenza di 150 ms senza ritardi.
+**Coreografia dell'hero**, ritardi di partenza: titolo e frase sono già lì al primo disegno
+(sono l'LCP: un'entrata da opacità 0 lo ritardava di mezzo secondo sul telefono) ·
+evidenziatore sotto «pronto.» 200 (500 ms) · CTA 160 · fatti 220 · palco 280. Il palco blu sale
+di 64 px e il suo contenuto si assesta da una scala di 1,06 (1,1–1,3 s, `--ease-out-expo`), ma
+l'opacità ha un orologio suo da 240 ms (`--ease-out`): il blu è pieno mentre sale, mai slavato
+sulla carta. È la mossa firma, fatta solo di `transform` e `opacity` (una tendina con
+`clip-path` ridipingerebbe tutto il palco a ogni frame). Con movimento ridotto è una
+dissolvenza di 150 ms senza ritardi.
 
-| Classe / attributo                     | Cosa fa                                                                      |
-| -------------------------------------- | ---------------------------------------------------------------------------- |
-| `hero-in` + `--d`                      | Entrata al caricamento, da CSS (non aspetta l'idratazione), 700 ms           |
-| `hero-word`                            | Titolo dell'hero parola per parola, ognuna sale dalla sua riga               |
-| `stage-open` / `stage-settle`          | Il palco dell'hero sale; il suo contenuto si assesta dalla scala 1,06        |
-| `marker-draw`                          | Evidenziatore tracciato sotto una parola di un titolo (`scaleX`)             |
-| `data-reveal`                          | Sale di 22 px e compare quando entra in vista, una volta (`--reveal-delay`)  |
-| `data-reveal="stagger"`                | Lo stesso per i figli, 80 ms l'uno dall'altro (massimo 300 ms)               |
-| `ticket` / `ticket-btn` / `ticket-dot` | Il biglietto ritagliato: campo, pulsante, punto elenco (vedi Landing)        |
-| `coupon-stub` / `coupon-body`          | Le due metà del tagliando del pilota, ognuna con mezza tacca                 |
-| `stage-cut`                            | La tacca del biglietto ritagliata nel bordo sinistro del palco dell'hero     |
-| `flow-dot` / `flow-pulse`              | Passaggio cittadino → fascicolo: un punto per fatto, freccia Avanti          |
-| `land-flash`                           | La riga del fascicolo che riceve un fatto lampeggia di giallo                |
-| `stamp-press` / `tick-in`              | Timbro premuto con piccolo rimbalzo; spunta che compare in scala             |
-| `field-card`                           | Nei quattro campi la scheda sale di 6 px sotto il puntatore (150 ms)         |
-| `swap` + `data-off`                    | Le parti della console si scambiano: dissolvenza di 300 ms e 10 px di salita |
-| `call-band`                            | La chiusura: campo e parola si scambiano i colori a hover e focus            |
-| `menu-sheet` / `menu-item`             | Menu mobile: dissolvenza 150 ms, voci che salgono di 8 px (40 ms l'una)      |
+**Sotto la piega, un movimento per sezione.** Salgono (`data-reveal`) solo i titoli di sezione e
+i frammenti del prodotto; paragrafi, calendario, modulo e righe delle pagine secondarie compaiono
+solo in opacità (`data-reveal="fade"`, 300 ms); FAQ e footer sono già lì. Un solo momento
+orchestrato per sezione: i quattro campi uno dopo l'altro (80 ms), le parti della console, la
+cifra del picco. In stampa tutto è visibile e fermo, l'header non è fisso.
+
+| Classe / attributo                     | Cosa fa                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------- |
+| `hero-in` + `--d`                      | Entrata al caricamento, da CSS (non aspetta l'idratazione), 700 ms            |
+| `t-hero`                               | Titolo dell'hero accanto al palco da 900 px, misurato sulla sua colonna       |
+| `stage-open` / `stage-settle`          | Il palco dell'hero sale; il suo contenuto si assesta dalla scala 1,06         |
+| `marker-draw`                          | Evidenziatore tracciato sotto una parola di un titolo (`scaleX`)              |
+| `data-reveal`                          | Sale di 22 px e compare quando entra in vista, una volta (`--reveal-delay`)   |
+| `data-reveal="stagger"`                | Lo stesso per i figli, 80 ms l'uno dall'altro (massimo 300 ms)                |
+| `data-reveal="fade"`                   | Compare solo in opacità (300 ms): il testo che segue un titolo                |
+| `data-demo="static"`                   | La demo prima di React: finita nell'HTML, disegnata vuota, finita da sé a 8 s |
+| `peak-range`                           | Il cursore del picco: binario 6 px, pomello `marker` 24 px, 44 px di tocco    |
+| `call-word`                            | «Avanti» della chiusura, misurato sulla cornice: la riempie da bordo a bordo  |
+| `ticket` / `ticket-btn` / `ticket-dot` | Il biglietto ritagliato: campo, pulsante, punto elenco (vedi Landing)         |
+| `coupon-stub` / `coupon-body`          | Le due metà del tagliando del pilota, ognuna con mezza tacca                  |
+| `stage-cut`                            | La tacca del biglietto ritagliata nel bordo sinistro del palco dell'hero      |
+| `flow-dot` / `flow-pulse`              | Passaggio cittadino → fascicolo: un punto per fatto, freccia Avanti           |
+| `land-flash`                           | La riga del fascicolo che riceve un fatto lampeggia di giallo                 |
+| `stamp-press` / `tick-in`              | Timbro premuto con piccolo rimbalzo; spunta che compare in scala              |
+| `field-card`                           | Nei quattro campi la scheda sale di 6 px sotto il puntatore (150 ms)          |
+| `swap` + `data-off`                    | Le parti della console si scambiano: dissolvenza di 300 ms e 10 px di salita  |
+| `call-band`                            | La chiusura: campo e parola si scambiano i colori a hover e focus             |
+| `menu-sheet` / `menu-item`             | Menu mobile: dissolvenza 150 ms, voci che salgono di 8 px (40 ms l'una)       |
 
 I reveal partono dopo l'idratazione (`lib/site/reveal.ts`): un attributo aggiunto prima
 all'HTML del server è un errore di idratazione. Quello che è già a schermo viene segnato come
-visto subito e non lampeggia; solo ciò che sta sotto la piega parte nascosto, e qualunque
-intersezione lo rivela (soglia 0: un elenco lungo non resta mai vuoto).
+visto subito e non lampeggia; solo ciò che sta sotto la piega parte nascosto (solo a schermo,
+mai in stampa), e qualunque intersezione lo rivela (soglia 0: un elenco lungo non resta mai
+vuoto).
+
+La demo dell'hero arriva finita nell'HTML: senza JavaScript (`<noscript>`) si vede finita
+subito; con gli script parte dall'inizio appena React c'è, e se gli script non arrivano si
+completa da sola dopo 8 s. Il suo schema si dispone con una container query (`@container`, due
+colonne da 34 rem di larghezza propria), non con la larghezza della finestra.
 
 ## Pattern di componenti
 
 Riutilizzabili dalla console e dalle pagine del cittadino con gli stessi token; i componenti
 del sito stanno in `components/landing`, gli oggetti di brand in `components/brand`.
 
-| Pattern               | Dove                                                          | Regola                                                                                                                                                                                                                                                                                                |
-| --------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Titolo + frase        | sezioni del sito, `PageHero`                                  | Niente etichetta sopra il titolo: il titolo dice cosa c'è (`t-head`), la frase sta all'altro capo della stessa riga (colonne 9–12, `t-lead`); un solo `h1` per pagina                                                                                                                                 |
-| Fascia di chiusura    | `PageCta`, chiusura della landing                             | Campo `stamp` a tutta larghezza con le due tacche del biglietto ai lati; nella landing tutta la fascia è un link e «Avanti» in `marker` la riempie                                                                                                                                                    |
-| Righe con titolo      | `RuleList`: sicurezza e accessibilità                         | Titolo nella metà sinistra, testo intero a destra sulla stessa riga; righe separate dallo spazio, niente numeri né filetti                                                                                                                                                                            |
-| Quattro campi         | «Prima dello sportello»                                       | Quattro campi di colore affiancati (marker, stamp, folder, contrast) con la stessa pratica un passo più avanti in ognuno; la frase in basso comincia con la parola d'ordine (Prima, Poi, Infine)                                                                                                      |
-| Immagine del prodotto | `IntakeDemo`, `OperatorShowcase`, `HowItWorks`, `ActivityLog` | Frammento della schermata vera con radice `data-ui`: bordi di 1 px e raggio 10–14 px della console, nessuna ombra; «Dati inventati» detto in pagina; controlli disegnati `aria-hidden`                                                                                                                |
-| Parti della console   | «Cosa vede l'operatore»                                       | I nomi delle parti in `t-sub` (attivo in `on-contrast`, gli altri al 55%: 5,6:1); scegliendo un nome la parte si posa sul biglietto, che cambia colore                                                                                                                                                |
-| Timbro                | `Stamp`                                                       | Maiuscolo, bordo 2,5 px, ruotato −7°/−9°, `mix-blend-multiply`; solo per uno stato vero (consegnato, ricevuta) o una regola («decide l'operatore»)                                                                                                                                                    |
-| Biglietto della coda  | `QueueTicket`                                                 | Forma del logo con le tacche ritagliate (maschera, raggio 8 px): buca davvero qualunque fondo; l'ombra è un `drop-shadow` del contenitore; decorativo                                                                                                                                                 |
-| Casella da spuntare   | «Prima di trattare dati reali»                                | Vuota quando la cosa va ancora fatta: non disegnare spunte per impegni futuri                                                                                                                                                                                                                         |
-| CTA ripetuta          | hero, chiusura, header, menu, invio del modulo                | Sempre verso `#pilota`, un solo verbo e la freccia («Parliamo del pilota», mai «ISEE», «Parliamone», «Candida»). Il «non impegna» sta nella nota sotto il tasto. Ha la forma del biglietto (`ticket-btn`)                                                                                             |
-| Header                | `SiteHeader`                                                  | Barra opaca che compare scorrendo (opacità) e prende il colore del campo sotto; voci nell'ordine della pagina; sezione attiva con `aria-current="location"`; sul telefono il marchio, la CTA e il menu (sotto 400 px il marchio senza scritta). Nessuna barra fissa in basso: coprirebbe il contenuto |
-| Frecce                | ovunque                                                       | → (`ArrowRight`, avanza di 2 px all'hover) per andare dentro Avanti, anche «Nel dettaglio» (ruota di 90° da aperto); ↗ solo per i link esterni. Niente ›, ↳                                                                                                                                           |
-| FAQ                   | `details` nativo con `name="faq"`                             | Piastrelle `sunk` (raggio 14 px), una aperta alla volta; aperta diventa `stamp` con testo `on-stamp`; il + è fatto di due barre di 3 px e una ruota di 90°; titolo `sticky` a sinistra                                                                                                                |
-| Numeri con fonte      | «Quante DSU fate in un anno?»                                 | La cifra è del visitatore: DSU dell'anno × 71% (INPS), ricalcolata a ogni movimento del cursore; il server scrive quella per 1200; fonti linkate accanto, «non è una previsione» detto in pagina                                                                                                      |
-| Focus                 | globale                                                       | Contorno `stamp` di 2 px a 2 px di distanza; su fondo scuro `outline-marker`                                                                                                                                                                                                                          |
+| Pattern               | Dove                                                          | Regola                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Titolo + frase        | sezioni del sito, `PageHero`                                  | Niente etichetta sopra il titolo: il titolo dice cosa c'è (`t-head`), la frase sta all'altro capo della stessa riga (colonne 9–12, `t-lead`); un solo `h1` per pagina                                                                                                                                                                                                                                                        |
+| Fascia di chiusura    | `PageCta`, chiusura della landing                             | Campo `stamp` a tutta larghezza con le due tacche del biglietto ai lati; nella landing tutta la fascia è un link verso `#pilota` (freccia →, non ↗) e «Avanti» in `marker` la riempie da bordo a bordo della cornice (`call-word`)                                                                                                                                                                                           |
+| Righe con titolo      | `RuleList`: sicurezza e accessibilità                         | Titolo nella metà sinistra, testo intero a destra sulla stessa riga; righe separate dallo spazio, niente numeri né filetti                                                                                                                                                                                                                                                                                                   |
+| Quattro campi         | «Prima dello sportello»                                       | Quattro campi di colore affiancati (marker, stamp, folder, contrast) con la stessa pratica un passo più avanti in ognuno; la frase in basso comincia con la parola d'ordine (Prima, Poi, Infine)                                                                                                                                                                                                                             |
+| Immagine del prodotto | `IntakeDemo`, `OperatorShowcase`, `HowItWorks`, `ActivityLog` | Frammento della schermata vera con radice `data-ui`: bordi di 1 px e raggio 10–14 px della console, nessuna ombra; «Dati inventati» detto in pagina; controlli disegnati `aria-hidden`                                                                                                                                                                                                                                       |
+| Parti della console   | «Cosa vede l'operatore»                                       | I nomi delle parti in `t-sub` (attivo in `on-contrast`, gli altri al 55%: 5,6:1); scegliendo un nome la parte si posa sul biglietto, che cambia colore                                                                                                                                                                                                                                                                       |
+| Timbro                | `Stamp`                                                       | Maiuscolo, bordo 2,5 px, ruotato −7°/−9°, `mix-blend-multiply`; solo per uno stato vero (consegnato, ricevuta) o una regola («decide l'operatore»)                                                                                                                                                                                                                                                                           |
+| Biglietto della coda  | `QueueTicket`                                                 | Forma del logo con le tacche ritagliate (maschera, raggio 8 px): buca davvero qualunque fondo; l'ombra è un `drop-shadow` del contenitore; decorativo                                                                                                                                                                                                                                                                        |
+| Casella da spuntare   | «Prima di trattare dati reali»                                | Vuota quando la cosa va ancora fatta: non disegnare spunte per impegni futuri                                                                                                                                                                                                                                                                                                                                                |
+| CTA ripetuta          | hero, chiusura, header, menu, invio del modulo                | Sempre verso `#pilota`, un solo verbo e la freccia («Parliamo del pilota», mai «ISEE», «Parliamone», «Candida»). Il «non impegna» sta nella nota sotto il tasto. Ha la forma del biglietto (`ticket-btn`)                                                                                                                                                                                                                    |
+| Header                | `SiteHeader`                                                  | Barra opaca che compare scorrendo (opacità) e prende il colore del campo sotto; voci nell'ordine della pagina, centrate sulla pagina da xl (tra lg e xl in fila con marchio e azioni, che non vanno mai a capo); sezione attiva con `aria-current="location"`; sul telefono il marchio, la CTA e il menu (sotto 400 px il marchio senza scritta). Nessuna barra fissa in basso: coprirebbe il contenuto                      |
+| Frecce                | ovunque                                                       | → (`ArrowRight`, avanza di 2 px all'hover) per andare dentro Avanti, anche «Nel dettaglio» (ruota di 90° da aperto); ↗ solo per i link esterni. Niente ›, ↳                                                                                                                                                                                                                                                                  |
+| FAQ                   | `details` nativo con `name="faq"`                             | Piastrelle `sunk` (raggio 14 px), una aperta alla volta; aperta diventa `stamp` con testo `on-stamp`; il + è fatto di due barre di 3 px e una ruota di 90°; titolo `sticky` a sinistra                                                                                                                                                                                                                                       |
+| Numeri con fonte      | «Quante DSU fate in un anno?»                                 | La cifra è del visitatore: DSU dell'anno × 71% (INPS), ricalcolata a ogni movimento del cursore; il server scrive quella per 1200; fonti linkate accanto, «non è una previsione» detto in pagina. La didascalia sta sempre sotto la cifra (`min-width: 4ch`); il valore del cursore a 20 px nella faccia di testo, gli estremi a 13 px; un solo annuncio per passo (`aria-valuetext` con le due cifre, nessuna regione viva) |
+| Focus                 | globale                                                       | Contorno `stamp` di 2 px a 2 px di distanza; su fondo scuro `outline-marker`                                                                                                                                                                                                                                                                                                                                                 |
 
 ### Cittadino
 
@@ -441,9 +466,11 @@ dello sportello al numero successivo; il biglietto della coda (il marchio) diven
 
 Le tacche sono sempre ritagliate con una maschera (il fondo si vede attraverso), mai dipinte.
 
-Sequenza: hero (titolo sulla carta, demo dal vivo sul palco) → «Prima dello sportello» (quattro
-campi con la stessa pratica) → «Cosa vede l'operatore» (contrast, nomi grandi e parti della
-console) → «L'AI propone. L'operatore decide.» (i due interruttori veri delle impostazioni, con
+Sequenza: hero (titolo sulla carta, demo dal vivo sul palco; da 900 px titolo nelle colonne 1–5 e
+palco nelle 6–12, con il bordo all'altezza delle maiuscole del titolo, così il prodotto è sopra la
+piega a 1440×900 e a 390×844, dove i tre fatti scendono sotto il palco) → «Prima dello sportello»
+(titolo sulla carta, poi quattro campi con la stessa pratica) → «Cosa vede l'operatore»
+(contrast, titolo su una riga sua, poi nomi grandi e parti della console) → «L'AI propone. L'operatore decide.» (i due interruttori veri delle impostazioni, con
 cosa resta da spenti) → «Quante DSU fate in un anno?» (campo `stamp`, cifra del visitatore) →
 «I dati restano del CAF.» (tabella spinta a destra, il registro attività della console) → pilota (calendario in
 scala, tagliando) → FAQ → chiusura «Avanti» → footer.

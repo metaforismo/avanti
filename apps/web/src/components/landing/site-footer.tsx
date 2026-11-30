@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-// The order of the page (as in the header), then the pages that stand on their own.
+// The order of the page (as in the header), then the pages that stand on their own, then the
+// way into the console: four short columns beside the mark.
 const COLUMNS = [
   [
     { href: "/#come-funziona", label: "Come funziona" },
@@ -13,6 +14,7 @@ const COLUMNS = [
     { href: "/privacy", label: "Privacy" },
   ],
   [{ href: "/accessibilita", label: "Accessibilità" }],
+  [{ href: "/console/accedi", label: "Accedi" }],
 ] as const;
 
 /**
@@ -21,12 +23,7 @@ const COLUMNS = [
  */
 function MarkLarge() {
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 260 220"
-      className="h-[clamp(10rem,30svh,17rem)] w-auto"
-      role="presentation"
-    >
+    <svg aria-hidden viewBox="0 0 260 220" className="h-24 w-auto lg:h-40" role="presentation">
       <defs>
         <mask id="footer-mark-cut">
           <rect width="260" height="220" rx="26" fill="#fff" />
@@ -50,13 +47,13 @@ function MarkLarge() {
 export function SiteFooter() {
   return (
     <footer id="footer" className="bg-paper pt-24 pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <div className="frame grid gap-x-6 gap-y-14 lg:grid-cols-12">
-        <div className="flex flex-wrap items-end gap-x-10 gap-y-8 lg:col-span-12">
+      <div className="frame grid gap-x-6 gap-y-12 lg:grid-cols-12">
+        <div className="grid content-start gap-6 lg:col-span-6">
           <MarkLarge />
-          <p className="t-sub max-w-[22ch] pb-1">Prepara il lavoro, non sostituisce chi lo fa.</p>
+          <p className="t-sub max-w-[22ch]">Prepara il lavoro, non sostituisce chi lo fa.</p>
         </div>
 
-        <nav aria-label="Sito" className="lg:col-span-12">
+        <nav aria-label="Sito" className="lg:col-span-6 lg:col-start-7">
           <div className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
             {COLUMNS.map((links, i) => (
               <ul key={i} className="grid content-start">
@@ -72,25 +69,13 @@ export function SiteFooter() {
                 ))}
               </ul>
             ))}
-            <div className="sm:justify-self-end">
-              <Link
-                href="/console/accedi"
-                className="ticket-btn inline-flex h-11 items-center rounded-sm px-5 text-[0.9375rem] font-semibold text-paper [--ticket-fill-hover:var(--ink-2)] [--ticket-fill:var(--ink)] active:scale-[0.98]"
-              >
-                Accedi
-              </Link>
-            </div>
           </div>
         </nav>
 
-        <div className="grid gap-6 lg:col-span-12 lg:grid-cols-12 lg:items-end">
-          <div className="grid gap-2 text-[0.9375rem] text-ink-2 lg:col-span-12">
-            <p>
-              Avanti non è un servizio della Pubblica Amministrazione e non è un CAF. Gli esempi sul
-              sito usano dati inventati.
-            </p>
-          </div>
-        </div>
+        <p className="text-[0.9375rem] text-ink-2 lg:col-span-12">
+          Avanti non è un servizio della Pubblica Amministrazione e non è un CAF. Gli esempi sul
+          sito usano dati inventati.
+        </p>
       </div>
     </footer>
   );

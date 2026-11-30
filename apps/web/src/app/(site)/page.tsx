@@ -1,6 +1,5 @@
-import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment, type CSSProperties } from "react";
+import type { CSSProperties } from "react";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { ActivityLog } from "@/components/landing/activity-log";
 import { AiSwitches } from "@/components/landing/ai-switches";
@@ -10,23 +9,20 @@ import { OperatorShowcase } from "@/components/landing/operator-showcase";
 import { PeakFigure } from "@/components/landing/peak-figure";
 import { PilotForm } from "@/components/landing/pilot-form";
 import { cn } from "@/lib/cn";
+import { sitePage } from "@/lib/site/metadata";
 
 const DESCRIPTION =
   "Avanti prepara le pratiche ISEE prima dell’appuntamento: il cittadino risponde dal telefono, anche nella sua lingua, e l’operatore del CAF trova un fascicolo ordinato con quello che manca già segnalato. La pratica resta all’operatore.";
 
-export const metadata: Metadata = {
+export const metadata = sitePage({
   title: { absolute: "Avanti — il fascicolo ISEE arriva pronto allo sportello del CAF" },
+  shareTitle: "Avanti — il fascicolo arriva pronto",
   description: DESCRIPTION,
-  alternates: { canonical: "/" },
-  openGraph: { title: "Avanti — il fascicolo arriva pronto", description: DESCRIPTION, url: "/" },
-  twitter: { card: "summary_large_image" },
-};
+  path: "/",
+});
 
 // Public demo office (seeded, fictitious data). Unset in environments without demo data.
 const DEMO_OFFICE = process.env.NEXT_PUBLIC_DEMO_OFFICE_SLUG;
-
-/** Split by word: each one rises on its own (site.css, .hero-word). */
-const HERO_TITLE = ["Il", "fascicolo", "arriva", "pronto."] as const;
 
 const HERO_FACTS = [
   "Nessun invio all’INPS",
@@ -178,43 +174,32 @@ export default function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
       />
 
-      {/* Hero: the title on paper, the live dossier on a blue stage cut like the ticket. */}
+      {/* Hero: the title on paper, the live dossier on a blue stage cut like the ticket. From
+          900px side by side (five columns and seven), so the product is above the fold. */}
       <section id="hero" aria-labelledby="hero-title" className="relative pb-24 xl:pb-32">
-        <div className="frame grid grid-cols-1 gap-x-6 pt-12 sm:pt-16 xl:grid-cols-12 xl:pt-20">
-          <h1 id="hero-title" className="t-display xl:col-span-8">
-            {/* Screen readers get one sentence: inline-block words can be read one by one. */}
-            <span className="sr-only">{HERO_TITLE.join(" ")}</span>
-            <span aria-hidden>
-              {HERO_TITLE.map((word, i) => (
-                <Fragment key={word}>
-                  {i > 0 && " "}
-                  {i === 2 && <br className="hidden sm:inline" />}
-                  <span className="hero-word">
-                    <span
-                      className={cn(i === HERO_TITLE.length - 1 && "marker-draw")}
-                      style={{ "--d": `${80 + i * 60}ms` } as CSSProperties}
-                    >
-                      {word}
-                    </span>
-                  </span>
-                </Fragment>
-              ))}
-            </span>
+        <div className="frame grid grid-cols-1 gap-x-6 pt-10 sm:pt-14 min-[56.25rem]:grid-cols-12 min-[56.25rem]:grid-rows-[auto_auto_1fr] xl:pt-16">
+          <h1 id="hero-title" className="t-display t-hero min-[56.25rem]:col-span-5">
+            Il fascicolo <br />
+            arriva <span className="marker-draw">pronto.</span>
           </h1>
 
-          <div className="mt-8 xl:col-span-4 xl:row-start-2 xl:mt-12 xl:pe-4">
-            <p className="hero-in t-lead max-w-[36ch] text-ink [--d:280ms]">
+          <div className="mt-6 sm:mt-8 min-[56.25rem]:col-span-5 min-[56.25rem]:row-start-2 xl:mt-10">
+            <p className="t-lead max-w-[36ch] text-ink">
               Per CAF e patronati. Il cittadino prepara l’ISEE dal telefono, nella sua lingua; il
               vostro operatore trova tutto in ordine, con i mancanti in cima.
             </p>
             <a
               href="#pilota"
-              className="ticket-btn group hero-in t-body mt-8 inline-flex min-h-13 items-center gap-2.5 rounded-md px-6 font-semibold text-on-stamp transition-transform duration-150 ease-(--ease-out) [--d:360ms] active:scale-[0.98]"
+              className="ticket-btn group hero-in t-body mt-6 inline-flex min-h-13 items-center gap-2.5 rounded-md px-6 font-semibold whitespace-nowrap text-on-stamp transition-transform duration-150 ease-(--ease-out) [--d:160ms] active:scale-[0.98] sm:mt-8"
             >
               Parliamo del pilota
               <Arrow className="text-marker" />
             </a>
-            <ul className="hero-in t-body mt-8 grid gap-2.5 text-ink [--d:420ms]">
+          </div>
+
+          {/* On the phone the facts come after the stage: the product first, inside the fold. */}
+          <div className="mt-10 max-[56.25rem]:order-last min-[56.25rem]:col-span-5 min-[56.25rem]:row-start-3 min-[56.25rem]:mt-10">
+            <ul className="hero-in t-body grid gap-2.5 text-ink [--d:220ms]">
               {HERO_FACTS.map((fact) => (
                 <li key={fact} className="flex items-baseline gap-3">
                   <span aria-hidden className="ticket-dot translate-y-[0.06em] text-stamp" />
@@ -223,7 +208,7 @@ export default function HomePage() {
               ))}
             </ul>
             {DEMO_OFFICE && (
-              <p className="hero-in t-body mt-6 [--d:460ms]">
+              <p className="hero-in t-body mt-6 [--d:260ms]">
                 <Link
                   href={`/s/${DEMO_OFFICE}`}
                   className="font-semibold text-stamp underline decoration-[0.07em] underline-offset-[0.2em]"
@@ -234,11 +219,12 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* The stage bleeds off the right edge, past the frame on very wide screens too. */}
+          {/* The stage bleeds off the right edge, past the frame on very wide screens too. Side by
+              side its top meets the cap height of the title. */}
           <div
             className={cn(
-              "stage-open stage-cut relative mt-14 bg-stamp px-6 pt-8 pb-8 text-on-stamp [--d:520ms] [--notch-y:3.5rem] [--notch:18px] sm:px-10 sm:pt-12 sm:[--notch-y:96px] sm:[--notch:30px] xl:col-span-8 xl:col-start-5 xl:row-start-2 xl:mt-12 xl:rounded-ss-[28px] xl:ps-14 xl:pe-14 xl:pt-14 xl:pb-14",
-              "-mx-[var(--site-margin)] xl:ms-0 xl:-me-[calc(var(--site-margin)+max(0px,(100vw-105rem)/2))]",
+              "stage-open stage-cut relative mt-10 self-start bg-stamp px-5 pt-6 pb-7 text-on-stamp [--d:280ms] [--notch-y:3.25rem] [--notch:16px] sm:mt-12 sm:px-10 sm:pt-10 sm:pb-10 sm:[--notch-y:88px] sm:[--notch:26px]",
+              "-mx-[var(--site-margin)] min-[56.25rem]:col-span-7 min-[56.25rem]:col-start-6 min-[56.25rem]:row-span-3 min-[56.25rem]:row-start-1 min-[56.25rem]:ms-0 min-[56.25rem]:-me-[calc(var(--site-margin)+max(0px,(100vw-105rem)/2))] min-[56.25rem]:mt-[calc(var(--hero-size)*0.2)] min-[56.25rem]:rounded-ss-[28px] min-[56.25rem]:ps-10 min-[56.25rem]:pe-[calc(var(--site-margin)+max(0px,(100vw-105rem)/2)+1rem)] xl:ps-12 xl:pt-12",
             )}
           >
             <div className="stage-settle xl:max-w-[54rem]">
@@ -248,9 +234,17 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* How it works: one practice across four fields. */}
-      <section id="come-funziona" aria-labelledby="come-title" className="scroll-mt-16">
-        <HowItWorks titleId="come-title" />
+      {/* How it works: the title on paper, then one practice across four fields. */}
+      <section id="come-funziona" aria-labelledby="come-title">
+        <div className="frame grid gap-x-6 pb-12 xl:grid-cols-12 xl:pb-16">
+          <h2 id="come-title" data-reveal className="t-head xl:col-span-7">
+            Prima dello sportello
+          </h2>
+          <p className="t-lead mt-6 max-w-[34ch] text-ink xl:col-span-4 xl:col-start-9 xl:mt-0 xl:self-end">
+            La stessa pratica, dal telefono del cittadino alla coda dell’operatore.
+          </p>
+        </div>
+        <HowItWorks />
       </section>
 
       {/* Operators: the names of the dossier's parts and the console laid on the ticket. */}
@@ -258,15 +252,15 @@ export default function HomePage() {
         id="operatori"
         data-header="dark"
         aria-labelledby="operatori-title"
-        className="scroll-mt-16 bg-contrast text-on-contrast"
+        className="bg-contrast text-on-contrast"
       >
         <OperatorShowcase titleId="operatori-title" />
       </section>
 
       {/* AI: the two switches a CAF has, and what each leaves when it is off. */}
       <section aria-labelledby="ai-title" className="pt-28 xl:pt-40">
-        <div data-reveal="stagger" className="frame grid gap-x-6 pb-14 xl:grid-cols-12 xl:pb-16">
-          <h2 id="ai-title" className="t-head xl:col-span-7">
+        <div className="frame grid gap-x-6 pb-14 xl:grid-cols-12 xl:pb-16">
+          <h2 id="ai-title" data-reveal className="t-head xl:col-span-7">
             L’AI propone. L’operatore decide.
           </h2>
           <p className="t-lead mt-6 max-w-[40ch] text-ink xl:col-span-4 xl:col-start-9 xl:mt-0 xl:self-end">
@@ -282,7 +276,7 @@ export default function HomePage() {
         id="pratiche"
         data-header="stamp"
         aria-labelledby="pratiche-title"
-        className="ticket scroll-mt-16 bg-stamp text-on-stamp [--notch-y:2.75rem] [--notch:2rem] max-sm:[--notch:1.25rem]"
+        className="ticket bg-stamp text-on-stamp [--notch-y:2.75rem] [--notch:2rem] max-sm:[--notch:1.25rem]"
       >
         <div className="frame grid min-h-[88svh] gap-x-6 py-24 xl:grid-cols-12 xl:py-28">
           <div className="flex flex-col xl:col-span-8">
@@ -310,26 +304,31 @@ export default function HomePage() {
       </section>
 
       {/* Data and responsibility: the statement, the table pushed right, the activity log. */}
-      <section id="dati" aria-labelledby="dati-title" className="scroll-mt-16 py-28 xl:py-40">
+      <section id="dati" aria-labelledby="dati-title" className="py-28 xl:py-40">
         <div className="frame grid gap-x-6 xl:grid-cols-12">
-          <h2 id="dati-title" data-reveal className="t-head xl:col-span-12 xl:ps-[3vw]">
+          <h2 id="dati-title" data-reveal className="t-head xl:col-span-12">
             I dati restano del CAF.
           </h2>
-          <div className="mt-14 max-xl:order-last xl:col-span-5 xl:row-start-2 xl:mt-24 xl:self-end">
+          <div
+            data-reveal
+            className="mt-14 max-xl:order-last xl:col-span-5 xl:row-start-2 xl:mt-24 xl:self-start"
+          >
             <ActivityLog />
           </div>
-          <div className="mt-14 xl:col-span-5 xl:col-start-8 xl:row-start-2 xl:mt-24 xl:self-end">
+          <div className="mt-14 xl:col-span-5 xl:col-start-8 xl:row-start-2 xl:mt-24 xl:self-start">
+            {/* Each fact on two lines from sm: the label, then what it is with its note under it.
+                On a phone the three read one under the other. */}
             <div className="grid gap-y-11">
               {DATA_ROWS.map((group, g) => (
-                <dl key={g} data-reveal="stagger" className="grid gap-y-5">
+                <dl key={g} className="grid gap-y-5">
                   {group.map(([kind, what, note]) => (
                     <div
                       key={kind}
-                      className="t-body grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-0.5 sm:grid-cols-[8rem_minmax(0,1fr)_auto]"
+                      className="t-body grid gap-y-0.5 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-6"
                     >
-                      <dt className="text-ink-2 max-sm:col-span-2">{kind}</dt>
+                      <dt className="text-ink-2">{kind}</dt>
                       <dd className="font-semibold text-ink">{what}</dd>
-                      <dd className="text-end text-ink-2">{note}</dd>
+                      <dd className="text-ink-2 sm:col-start-2">{note}</dd>
                     </div>
                   ))}
                 </dl>
@@ -347,13 +346,13 @@ export default function HomePage() {
       </section>
 
       {/* Pilot: the calendar drawn to scale, then the coupon to send. */}
-      <section id="pilota" aria-labelledby="pilota-title" className="scroll-mt-16 pb-28 xl:pb-40">
+      <section id="pilota" aria-labelledby="pilota-title" className="pb-28 xl:pb-40">
         <div className="frame">
-          <div data-reveal="stagger" className="grid gap-x-6 xl:grid-cols-12">
+          <div className="grid gap-x-6 xl:grid-cols-12">
             {/* DA DECIDERE: gratuità fino al 31 marzo 2027, «potete fermarvi quando volete» e
                 tetto di pratiche del pilota (docs/gtm/pilota.md propone 500 fascicoli per sede, da
                 approvare). Finché non è deciso il tetto resta «volumi concordati», senza numeri. */}
-            <h2 id="pilota-title" className="t-head xl:col-span-7">
+            <h2 id="pilota-title" data-reveal className="t-head xl:col-span-7">
               Tre sportelli per il picco di gennaio.
             </h2>
             <p className="t-lead mt-6 max-w-[40ch] text-ink xl:col-span-4 xl:col-start-9 xl:mt-0 xl:self-end">
@@ -362,43 +361,72 @@ export default function HomePage() {
             </p>
           </div>
 
-          <ol data-ui data-reveal="stagger" className="mt-16 grid gap-1.5 md:flex">
+          {/* The calendar to scale. Wide: four fields side by side, one month each. On a phone:
+              a vertical line whose segments are as long as the months, the deadline a marker
+              notch at the end of the peak. */}
+          <ol data-ui data-reveal="fade" className="mt-16 hidden gap-1.5 md:flex">
             {PILOT_TIMELINE.map((step, i) => (
               <li
                 key={step.when}
                 style={{ flexGrow: PILOT_MONTHS[i] } as CSSProperties}
-                className="flex min-w-0 flex-col md:basis-0"
+                className="flex min-w-0 basis-0 flex-col"
               >
                 <span
                   className={cn(
-                    "t-lead flex min-h-16 items-start rounded-[6px] px-5 pt-4 font-display font-semibold md:min-h-[12rem]",
+                    "t-lead flex min-h-[12rem] items-start rounded-[6px] px-5 pt-4 font-display font-semibold",
                     PILOT_FIELDS[i],
                   )}
                 >
                   {step.when}
                 </span>
-                <span className="t-body mt-3 mb-4 max-w-[26ch] text-ink md:mb-0 md:pe-3">
-                  {step.what}
-                </span>
+                <span className="t-body mt-3 max-w-[26ch] pe-3 text-ink">{step.what}</span>
               </li>
             ))}
           </ol>
+          <ol data-reveal="fade" className="mt-12 grid md:hidden">
+            {PILOT_TIMELINE.map((step, i) => {
+              const deadline = i === PILOT_TIMELINE.length - 1;
+              return (
+                <li key={step.when} className="grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-5">
+                  <span aria-hidden className="flex flex-col items-center">
+                    {deadline ? (
+                      <span className="mt-[0.6em] h-1.5 w-6 rounded-full bg-marker" />
+                    ) : (
+                      <span
+                        style={{ height: `${PILOT_MONTHS[i] * 2.5}rem` }}
+                        className={cn(
+                          "w-3 rounded-full",
+                          i === 0 && "bg-folder",
+                          i === 1 && "bg-stamp-wash",
+                          i === 2 && "bg-stamp",
+                        )}
+                      />
+                    )}
+                  </span>
+                  <span className={cn("pb-6", deadline && "pb-0")}>
+                    <span className="t-body block font-semibold text-ink">{step.when}</span>
+                    <span className="t-body block text-ink">{step.what}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
 
-          <div data-reveal className="mt-24 xl:mt-32">
+          <div data-reveal="fade" className="mt-24 xl:mt-32">
             <PilotForm />
           </div>
         </div>
       </section>
 
       {/* FAQ: the heading holds while the tiles pass; one tile open at a time. */}
-      <section aria-labelledby="faq-title" className="bg-surface py-28 xl:py-40">
+      <section aria-labelledby="faq-title" className="py-28 xl:py-40">
         <div className="frame grid gap-x-6 gap-y-12 xl:grid-cols-12">
           <div className="xl:col-span-4">
-            <h2 id="faq-title" className="t-head xl:sticky xl:top-24">
+            <h2 id="faq-title" data-reveal className="t-head xl:sticky xl:top-24">
               Domande dei CAF
             </h2>
           </div>
-          <div data-reveal="stagger" className="grid gap-2 xl:col-span-8">
+          <div className="grid gap-2 xl:col-span-8">
             {FAQ.map((item) => (
               <details
                 key={item.q}
@@ -430,22 +458,16 @@ export default function HomePage() {
             <span id="chiusura-title" className="call-sentence t-lead max-w-[26ch] font-semibold">
               Mezz’ora per capire se fa per voi. Parliamo del pilota.
             </span>
-            <svg
+            {/* → as everywhere inside Avanti: the band leads to the form on this page. */}
+            <ArrowRight
               aria-hidden
-              viewBox="0 0 48 48"
-              className="call-arrow size-8 shrink-0 sm:size-12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 36 36 12M16 12h20v20" />
-            </svg>
+              strokeWidth={2.5}
+              className="call-arrow rtl-flip size-8 shrink-0 sm:size-10"
+            />
           </span>
           <span
             aria-hidden
-            className="frame block font-display text-[clamp(5.5rem,34vw,36rem)] leading-[0.86] font-extrabold tracking-[-0.03em] [font-stretch:92%]"
+            className="call-word frame block font-display leading-[0.86] font-extrabold tracking-[-0.03em] [font-stretch:92%]"
           >
             <span className="block pt-[0.04em] pb-[max(1.5rem,0.08em)]">Avanti</span>
           </span>
