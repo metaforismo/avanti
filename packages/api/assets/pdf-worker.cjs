@@ -36,7 +36,8 @@ parentPort.on("message", async (bytes) => {
     }
     for (const [, object] of pdf.context.enumerateIndirectObjects()) inspect(object);
     const pages = pdf.getPageCount();
-    if (pages > 300) throw new Error("Page limit");
+    // A valid file that is only too long: the citizen is told to split it, not that it is broken.
+    if (pages > workerData.maxPages) return parentPort.postMessage({ tooManyPages: true });
     parentPort.postMessage({ pages });
   } catch {
     parentPort.postMessage({ invalid: true });
