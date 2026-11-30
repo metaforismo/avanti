@@ -132,6 +132,8 @@ test("una lettura arrivata in ritardo non riporta un documento appena eliminato"
   await page.reload();
   const remove = page.getByRole("button", { name: "Elimina: vecchio.png" });
   await expect(remove).toBeVisible();
+  // The refresh on return is React's: it must be listening before the page "comes back".
+  await citizenReady(page);
 
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
