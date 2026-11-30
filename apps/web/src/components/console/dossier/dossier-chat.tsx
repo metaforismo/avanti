@@ -14,6 +14,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Spinner } from "@/components/ui/spinner";
+import { useReturnFocus } from "@/components/ui/return-focus";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { createRetryKeys, withRetryKey } from "@/lib/idempotency";
 import { cn } from "@/lib/cn";
@@ -52,6 +53,8 @@ export function DossierChat({
   actions: DossierActions;
 }) {
   const base = `/api/cases/${encodeURIComponent(dossier.id)}/ai/ask`;
+  // Opened by ⌘J or a button with no Radix trigger: on close, focus goes back there.
+  const focus = useReturnFocus();
   const [turns, setTurns] = useState<DossierChatTurn[] | null>(null);
   const [olderBefore, setOlderBefore] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -138,6 +141,8 @@ export function DossierChat({
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim data-[state=closed]:animate-fade-out lg:bg-transparent" />
         <Primitive.Content
+          onOpenAutoFocus={focus.onOpenAutoFocus}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
           className={cn(
             "fixed inset-0 z-50 flex animate-sheet-in flex-col bg-paper outline-none data-[state=closed]:animate-sheet-out",
             // A side panel slides in from the edge it is docked to.

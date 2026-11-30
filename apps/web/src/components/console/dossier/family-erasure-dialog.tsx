@@ -49,6 +49,7 @@ export function FamilyErasureDialog({
 
   return (
     <Dialog
+      destructive
       open={open}
       onOpenChange={(next) => {
         if (!next) {

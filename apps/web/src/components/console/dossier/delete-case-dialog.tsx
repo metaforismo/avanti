@@ -49,6 +49,7 @@ export function DeleteCaseDialog({
 
   return (
     <Dialog
+      destructive
       open={open}
       returnFocusTo={returnFocusTo}
       onOpenChange={(next) => {

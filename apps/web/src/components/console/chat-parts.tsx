@@ -62,7 +62,8 @@ export function Starters({
           <button
             type="button"
             onClick={() => onPick(item)}
-            className="group flex w-full items-center gap-3 px-4 py-3 text-start text-body-sm transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
+            // Inside the list's clipped corners: the ring is drawn inset, not cut off.
+            className="group flex w-full items-center gap-3 px-4 py-3 text-start text-body-sm transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-stamp"
           >
             <span className="min-w-0 flex-1">{item}</span>
             <ArrowRight
@@ -91,7 +92,7 @@ export function FollowUps({
           <button
             type="button"
             onClick={() => onPick(item)}
-            className="group flex w-full items-start gap-3 py-2.5 text-start text-body-sm text-ink-2 transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none"
+            className="group flex w-full items-start gap-3 rounded-xs py-2.5 text-start text-body-sm text-ink-2 transition-colors hover:text-ink focus-visible:text-ink"
           >
             <CornerDownRight
               className="rtl-flip mt-0.5 size-4 shrink-0 text-ink-3 group-hover:text-stamp"

@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import type { ReactNode, RefObject } from "react";
 import { cn } from "@/lib/cn";
+import { useReturnFocus } from "./return-focus";
 
 export function Dialog({
   open,
@@ -16,6 +17,7 @@ export function Dialog({
   closeLabel = "Chiudi",
   dismissible = true,
   focusContent = false,
+  destructive = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -23,7 +25,10 @@ export function Dialog({
   description?: string;
   children: ReactNode;
   className?: string;
-  /** Where focus goes on close when the opener disappears, e.g. an item of a closed menu. */
+  /**
+   * Where focus goes on close when the control that opened the dialog is gone, e.g. an item of a
+   * closed menu. Otherwise focus goes back to that control.
+   */
   returnFocusTo?: RefObject<HTMLElement | null>;
   /** The citizen app passes its own language; the console is Italian. */
   closeLabel?: string;
@@ -34,24 +39,32 @@ export function Dialog({
    * shortcuts), where a ring on the close button looks like a selection.
    */
   focusContent?: boolean;
+  /**
+   * A confirmation that destroys or ends something keeps the full veil. In the console every
+   * other dialog dims the page lightly: the queue behind stays legible, it is not a new page.
+   */
+  destructive?: boolean;
 }) {
+  const focus = useReturnFocus(returnFocusTo);
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
-        <Primitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim data-[state=closed]:animate-fade-out" />
+        <Primitive.Overlay
+          className={cn(
+            "fixed inset-0 z-50 animate-fade-in bg-scrim data-[state=closed]:animate-fade-out",
+            !destructive && "[:root.console_&]:bg-scrim/60",
+          )}
+        />
         <Primitive.Content
           onOpenAutoFocus={(event) => {
+            focus.onOpenAutoFocus();
             if (!focusContent) return;
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
           onEscapeKeyDown={(event) => !dismissible && event.preventDefault()}
           onInteractOutside={(event) => !dismissible && event.preventDefault()}
-          onCloseAutoFocus={(event) => {
-            if (!returnFocusTo?.current) return;
-            event.preventDefault();
-            returnFocusTo.current.focus();
-          }}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
           className={cn(
             // On a phone a sheet that slides from the bottom edge; from sm up a centred card.
             "fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] animate-sheet-in overflow-y-auto overscroll-contain rounded-t-xl bg-surface p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-float outline-none data-[state=closed]:animate-sheet-out",
