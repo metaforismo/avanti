@@ -3,7 +3,14 @@
 import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -19,8 +26,6 @@ export const SITE_NAV = [
 
 type SectionId = (typeof SITE_NAV)[number]["id"];
 
-/** Height of the bar (h-16); the mobile menu starts right under it. */
-const BAR_HEIGHT = 64;
 /** Matches the exit animation of `.menu-sheet` in site.css. */
 const MENU_EXIT_MS = 150;
 
@@ -49,32 +54,36 @@ function useActiveSection(enabled: boolean) {
   return enabled ? active : null;
 }
 
+export type BarTone = "paper" | "dark" | "stamp";
+
 /**
- * Whether the page has moved (the bar gets its blurred ground) and whether the bar is over one
- * of the dark bands (sections marked `data-header="dark"`): the bar then turns dark too, so it
- * never reads as a pale slab laid over the blue.
+ * Whether the page has moved (the bar gets its ground) and which field starts right under the
+ * bar: over the dark band (`data-header="dark"`) the bar turns dark, over a stamp-blue field
+ * (`data-header="stamp"`) it turns blue, so it never reads as a slab laid over the colour.
  */
-function useBarTone(pathname: string) {
-  const [tone, setTone] = useState({ scrolled: false, dark: false, stamp: false });
+function useBarTone(pathname: string, barRef: RefObject<HTMLElement | null>) {
+  const [state, setState] = useState<{ scrolled: boolean; tone: BarTone }>({
+    scrolled: false,
+    tone: "paper",
+  });
   useEffect(() => {
     const bands = [...document.querySelectorAll<HTMLElement>("[data-header]")];
     let frame = 0;
     const read = () => {
       frame = 0;
-      // The bar's middle line decides: a band that only touches its lower edge doesn't count.
-      const probe = BAR_HEIGHT / 2;
+      // The first pixel under the bar decides, whatever the bar's height: a section reached
+      // from the menu stops exactly at the bar's lower edge (scroll-padding-top in site.css),
+      // and the bar must take the colour of that section, not of the one it scrolled past.
+      const probe =
+        Math.max(1, Math.round(barRef.current?.getBoundingClientRect().bottom ?? 64)) + 1;
       const under = bands.find((band) => {
         const rect = band.getBoundingClientRect();
         return rect.top <= probe && rect.bottom > probe;
       });
-      const dark = Boolean(under);
-      // A stamp-blue field takes a stamp-blue bar: the bar is part of the field, not a slab.
-      const stamp = under?.dataset.header === "stamp";
+      const tone: BarTone = !under ? "paper" : under.dataset.header === "stamp" ? "stamp" : "dark";
       const scrolled = window.scrollY > 8;
-      setTone((prev) =>
-        prev.scrolled === scrolled && prev.dark === dark && prev.stamp === stamp
-          ? prev
-          : { scrolled, dark, stamp },
+      setState((prev) =>
+        prev.scrolled === scrolled && prev.tone === tone ? prev : { scrolled, tone },
       );
     };
     const schedule = () => {
@@ -88,8 +97,8 @@ function useBarTone(pathname: string) {
       window.removeEventListener("resize", schedule);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [pathname]);
-  return tone;
+  }, [pathname, barRef]);
+  return state;
 }
 
 /** While the mobile menu is up the page behind it neither scrolls nor takes focus. */
@@ -102,7 +111,8 @@ function usePageLock(locked: boolean) {
     const previous = root.style.overflow;
     root.style.overflow = "hidden";
     root.dataset.menuOpen = "";
-    const behind = document.querySelectorAll<HTMLElement>("#contenuto, #footer");
+    // The skip link too: it points into the page that is now out of reach.
+    const behind = document.querySelectorAll<HTMLElement>("#salta, #contenuto, #footer");
     behind.forEach((node) => node.setAttribute("inert", ""));
     return () => {
       root.style.overflow = previous;
@@ -114,7 +124,8 @@ function usePageLock(locked: boolean) {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { scrolled, dark: overDark, stamp: overStamp } = useBarTone(pathname);
+  const barRef = useRef<HTMLElement>(null);
+  const { scrolled, tone: underTone } = useBarTone(pathname, barRef);
   // `open` is the intent; `mounted` outlives it by the exit animation.
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -161,10 +172,11 @@ export function SiteHeader() {
 
   const raised = scrolled || open;
   // The open menu is paper: the bar above it stays light whatever is underneath.
-  const dark = overDark && !open;
+  const tone: BarTone = open ? "paper" : underTone;
+  const dark = tone !== "paper";
 
   return (
-    <header className="sticky top-0 z-40">
+    <header ref={barRef} data-tone={tone} className="sticky top-0 z-40">
       {/* The bar's ground is its own layer, opaque: paper on paper, the field's own colour over
           the dark and blue fields. It fades in (opacity) once the page moves; the tints
           cross-fade. No blur and no rule: the bar is part of the page under it. */}
@@ -184,19 +196,20 @@ export function SiteHeader() {
         <div
           className={cn(
             "absolute inset-0 bg-contrast transition-opacity duration-200",
-            (!dark || overStamp) && "opacity-0",
+            tone !== "dark" && "opacity-0",
           )}
         />
         <div
           className={cn(
             "absolute inset-0 bg-stamp transition-opacity duration-200",
-            (!dark || !overStamp) && "opacity-0",
+            tone !== "stamp" && "opacity-0",
           )}
         />
       </div>
-      {/* Three columns from lg: the section links sit on the page's centre line, whatever the
-          widths of the logo and the actions. */}
-      <div className="frame relative flex h-16 items-center justify-between gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+      {/* Three columns from xl: the section links sit on the page's centre line, whatever the
+          widths of the logo and the actions. Between lg and xl the centred links would leave the
+          actions less room than they need, so the three groups simply share the row. */}
+      <div className="frame relative flex h-16 items-center justify-between gap-6 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         <Link
           href="/"
           aria-label="Avanti, pagina iniziale"
@@ -220,7 +233,7 @@ export function SiteHeader() {
                     href={`/#${item.id}`}
                     aria-current={current ? "location" : undefined}
                     className={cn(
-                      "relative inline-flex h-11 items-center rounded-sm px-2.5 text-body-sm transition-colors duration-200",
+                      "relative inline-flex h-11 items-center rounded-sm px-2 text-body-sm whitespace-nowrap transition-colors duration-200 xl:px-2.5",
                       "focus-visible:outline-2 focus-visible:outline-offset-2",
                       dark
                         ? cn(
@@ -239,7 +252,7 @@ export function SiteHeader() {
                     <span
                       aria-hidden
                       className={cn(
-                        "absolute inset-x-2.5 bottom-2 h-0.5 rounded-full transition-[transform,opacity,background-color] duration-300 ease-(--ease-out)",
+                        "absolute inset-x-2 bottom-2 h-0.5 rounded-full transition-[transform,opacity,background-color] duration-300 ease-(--ease-out) xl:inset-x-2.5",
                         dark ? "bg-marker" : "bg-stamp",
                         current ? "scale-x-100 opacity-100" : "scale-x-50 opacity-0",
                       )}
@@ -250,13 +263,13 @@ export function SiteHeader() {
             })}
           </ul>
         </nav>
-        <div className="flex items-center gap-2 lg:justify-self-end">
+        <div className="flex items-center gap-2 xl:justify-self-end">
           <Button
             asChild
             variant="ghost"
             size="sm"
             className={cn(
-              "hidden h-11 px-2.5 text-[0.9375rem] font-medium duration-200 sm:inline-flex",
+              "hidden h-11 px-2.5 text-[0.9375rem] font-medium whitespace-nowrap duration-200 sm:inline-flex",
               dark &&
                 "text-on-contrast/70 not-disabled:hover:bg-on-contrast/10 not-disabled:hover:text-on-contrast focus-visible:outline-marker",
             )}
@@ -266,7 +279,7 @@ export function SiteHeader() {
           <Link
             href="/#pilota"
             className={cn(
-              "ticket-btn group inline-flex h-11 items-center gap-1.5 rounded-sm px-4 text-[0.9375rem] font-semibold transition-[color,transform] duration-200 active:scale-[0.98] max-[359px]:px-3",
+              "ticket-btn group inline-flex h-11 shrink-0 items-center gap-1.5 rounded-sm px-4 text-[0.9375rem] font-semibold whitespace-nowrap transition-[color,transform] duration-200 active:scale-[0.98] max-[359px]:px-3",
               dark
                 ? "text-ink [--ticket-fill-hover:var(--marker-hover)] [--ticket-fill:var(--marker)] [--ticket-ring:var(--stamp)]"
                 : "text-on-stamp",
