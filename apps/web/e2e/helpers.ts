@@ -247,3 +247,11 @@ export async function composer(page: Page) {
   if (await pill.isVisible()) await pill.click();
   return box;
 }
+
+/**
+ * The citizen's page, drawn by the server, answers only once React runs (it is `inert` until
+ * then). The reload notice that only the server's HTML carries is gone at that moment.
+ */
+export async function citizenReady(page: Page) {
+  await expect(page.locator(".cz-stalled")).toHaveCount(0);
+}

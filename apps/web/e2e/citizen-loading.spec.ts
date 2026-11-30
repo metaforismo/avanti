@@ -19,7 +19,12 @@ test("the first step arrives with the HTML, before any script", async ({ page })
   await page.goto(`/pratica/${token}`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Cosa devi fare?" })).toBeVisible();
   await expect(page.locator(`link[rel="preload"][href="/api/c/${token}"]`)).toHaveCount(0);
+  // Readable, but inert until React runs: a word typed now would be wiped by hydration.
+  expect(await page.locator("main").evaluate((main) => main.closest("[inert]") !== null)).toBe(
+    true,
+  );
   release();
+  await expect(page.locator("[inert]")).toHaveCount(0);
   await expect(page.getByLabel("Cosa devi fare?")).toBeEditable();
   await page.waitForTimeout(2_000);
   expect(reads()).toEqual([]);

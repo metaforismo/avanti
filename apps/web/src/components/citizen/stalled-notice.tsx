@@ -10,7 +10,15 @@ const noSubscribe = () => () => {};
  * the page looks ready but nothing answers. After 12 s, by CSS alone, this says so and offers a
  * reload; without JavaScript at all it shows at once. Hydration removes it.
  */
-export function StalledNotice({ m }: { m: Widen<CitizenMessages> }) {
+export function StalledNotice({
+  m,
+  lang,
+  dir,
+}: {
+  m: Widen<CitizenMessages>;
+  lang?: string;
+  dir?: "ltr" | "rtl";
+}) {
   const hydrated = useSyncExternalStore(
     noSubscribe,
     () => true,
@@ -23,6 +31,8 @@ export function StalledNotice({ m }: { m: Widen<CitizenMessages> }) {
         dangerouslySetInnerHTML={{ __html: "<style>.cz-stalled{animation-delay:0s}</style>" }}
       />
       <p
+        lang={lang}
+        dir={dir}
         role="status"
         className="cz-stalled fixed inset-x-0 bottom-0 z-50 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-contrast px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center text-on-contrast"
       >

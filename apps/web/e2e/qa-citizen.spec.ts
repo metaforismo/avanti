@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { finishInterview, origin, startCase, submittedCase } from "./helpers";
+import { finishInterview, origin, startCase, submittedCase, citizenReady } from "./helpers";
 
 /*
  * Bug riprodotti nella caccia di dicembre 2026 (docs/qa/bug-hunt-2026-12.md). Ogni test descrive
@@ -15,6 +15,7 @@ async function openDocuments(page: Page, language: "it" | "ar" = "it") {
   const token = await startCase(page, "Devo fare l'ISEE, vivo da solo", language);
   await finishInterview(page, token);
   await page.goto(`/pratica/${token}`);
+  await citizenReady(page);
   return token;
 }
 

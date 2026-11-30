@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composer, finishInterview, holdScripts, loseReply, startCase } from "./helpers";
+import {
+  composer,
+  finishInterview,
+  holdScripts,
+  loseReply,
+  startCase,
+  citizenReady,
+} from "./helpers";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -33,6 +40,7 @@ async function openDocuments(page: Page) {
   await finishInterview(page, token);
   await page.goto(`/pratica/${token}`);
   await expect(page.getByRole("heading", { name: "I documenti da preparare" })).toBeVisible();
+  await citizenReady(page);
   return token;
 }
 

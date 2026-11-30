@@ -1,5 +1,5 @@
 import { expect, request, test, type Page } from "@playwright/test";
-import { apiLogIn, finishInterview, origin, startCase } from "./helpers";
+import { apiLogIn, citizenReady, finishInterview, origin, startCase } from "./helpers";
 import { LANGUAGES } from "@avanti/contracts/constants";
 import { messagesFor } from "../src/lib/citizen/messages";
 
@@ -40,6 +40,8 @@ test("a citizen goes from the office QR to a submitted dossier", async ({ page }
   await finishInterview(page, token);
   await page.reload();
   await expect(page.getByRole("heading", { name: "I documenti da preparare" })).toBeVisible();
+  // The file is handed to the input directly, not through a tap that would wait.
+  await citizenReady(page);
 
   const firstFileInput = page.locator('input[type="file"][multiple]').first();
   await firstFileInput.setInputFiles({
@@ -212,6 +214,7 @@ test("a failed upload can be retried without choosing the photo again", async ({
   await finishInterview(page, token);
   await page.goto(`/pratica/${token}`);
   await expect(page.getByRole("heading", { name: "I documenti da preparare" })).toBeVisible();
+  await citizenReady(page);
 
   // The waiting-room Wi-Fi drops during the first attempt.
   let attempts = 0;

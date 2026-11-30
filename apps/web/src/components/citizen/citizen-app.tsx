@@ -1,7 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import type { CitizenCase, CitizenContact, Language } from "@avanti/contracts";
 import {
   directionOf,
@@ -142,6 +149,8 @@ function usePageTitle(title: string | undefined) {
   }, [title]);
 }
 
+const noSubscribe = () => () => {};
+
 export function CitizenApp({
   token,
   initial = null,
@@ -178,6 +187,14 @@ export function CitizenApp({
   const [erased, setErased] = useState(false);
 
   const { state } = api;
+  // The server's HTML is readable at once but answers nothing until React runs: a word typed or
+  // a form sent in that gap would be lost, or sent as a plain GET with the contact in the URL.
+  // Inert until hydrated, so a tap waits instead of losing anything.
+  const hydrated = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
   useEffect(() => {
     if (state.kind === "error" && (state.code === "link_expired" || state.code === "not_found")) {
       forgetCaseToken(token);
@@ -260,7 +277,7 @@ export function CitizenApp({
 
   return (
     <AssistantContext.Provider value={assistantApi}>
-      <div lang={language} dir={dir} className="flex min-h-dvh flex-col">
+      <div lang={language} dir={dir} className="flex min-h-dvh flex-col" inert={!hydrated}>
         <a
           href="#contenuto"
           className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-sm focus:bg-contrast focus:px-4 focus:py-2 focus:text-on-contrast"
@@ -286,7 +303,6 @@ export function CitizenApp({
             }}
           />
         </main>
-        <StalledNotice m={m} />
         {privacyMounted && (
           <PrivacySheet
             open={privacyOpen}
@@ -319,6 +335,8 @@ export function CitizenApp({
           />
         )}
       </div>
+      {/* Outside the inert page: its reload link must work without any script. */}
+      <StalledNotice m={m} lang={language} dir={dir} />
     </AssistantContext.Provider>
   );
 }
