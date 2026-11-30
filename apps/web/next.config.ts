@@ -1,8 +1,26 @@
 import type { NextConfig } from "next";
 import { pageSecurityHeaders } from "./src/lib/security-headers";
 
+const production = process.env.NODE_ENV === "production";
+
+// Files that change only with a deploy: a day in browsers and CDNs instead of a revalidation on
+// every request (the share image's URL already changes with its content).
+const METADATA_FILES = [
+  "/robots.txt",
+  "/sitemap.xml",
+  "/icon.svg",
+  "/apple-icon",
+  "/opengraph-image-:hash",
+];
+const metadataCache = METADATA_FILES.map((source) => ({
+  source,
+  headers: [
+    { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+  ],
+}));
+
 const nextConfig: NextConfig = {
-  headers: async () => pageSecurityHeaders(process.env.NODE_ENV === "production"),
+  headers: async () => [...pageSecurityHeaders(production), ...(production ? metadataCache : [])],
   transpilePackages: ["@avanti/contracts", "@avanti/core", "@avanti/api", "@avanti/db"],
   // The PDF parser worker needs a real Node module path, not a Turbopack module ID.
   serverExternalPackages: ["@electric-sql/pglite", "pdf-lib"],

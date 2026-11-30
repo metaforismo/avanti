@@ -1,14 +1,15 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Stamp } from "@/components/brand/desk-objects";
 import { PageCta, PageHero } from "@/components/landing/page-hero";
 import { RuleList } from "@/components/landing/rule-list";
+import { sitePage } from "@/lib/site/metadata";
 
-export const metadata: Metadata = {
+export const metadata = sitePage({
   title: "Sicurezza e dati",
   description:
     "Come Avanti protegge i documenti dei cittadini: ruoli GDPR, link personali, isolamento tra CAF, controllo dei file, audit e uso dell’AI.",
-};
+  path: "/sicurezza",
+});
 
 // Every statement here must match what the code does (see docs/SECURITY.md). No certifications
 // or guarantees that are not in place.
