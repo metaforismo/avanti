@@ -1,0 +1,137 @@
+/*
+ * The queue ticket of the mark (a slip with two half-moon notches, the number taken at the desk
+ * before someone calls «Avanti!»), one file for the three areas: the site's layout, the console
+ * shell and the citizen's pages import it. DESIGN.md, «Landing» and «Cittadino».
+ *
+ * The notches are cut, never painted: a mask with radial holes, so the ground shows through on
+ * paper and on colour alike. The radial gradients here are those holes, never a visible fill. A
+ * mask also cuts the focus outline and any shadow: a ticket has no shadow, and a masked control
+ * draws its focus inside.
+ *
+ * In the components layer, so Tailwind's utilities still win (`[--notch:2rem]` on the element).
+ * What must beat a utility (the button's fill, its inner focus ring) says `!important`.
+ */
+@layer components {
+  /*
+   * A field cut like the ticket. `--notch` is the radius of the two half-moons on the side
+   * edges, `--notch-y` where they sit.
+   */
+  .ticket {
+    --notch: 12px;
+    --notch-y: 50%;
+    --ticket-mask:
+      radial-gradient(
+        circle var(--notch) at 0 var(--notch-y),
+        #0000 calc(var(--notch) - 0.5px),
+        #000 var(--notch)
+      ),
+      radial-gradient(
+        circle var(--notch) at 100% var(--notch-y),
+        #0000 calc(var(--notch) - 0.5px),
+        #000 var(--notch)
+      );
+    mask-image: var(--ticket-mask);
+    mask-composite: intersect;
+  }
+
+  /*
+   * A ticket lying on a surface of the same colour: the mask would cut a border, so the edge is
+   * the outer box in `line` and the paper is an inner box with notches 1px smaller, centred on
+   * the same point. No shadow: it lies on the sheet («Avanti!» in the console's queue).
+   */
+  .ticket-edge {
+    --notch: 12px;
+    background: var(--line);
+    padding: 1px;
+    mask-image:
+      radial-gradient(
+        circle var(--notch) at 0 50%,
+        #0000 calc(var(--notch) - 0.5px),
+        #000 var(--notch)
+      ),
+      radial-gradient(
+        circle var(--notch) at 100% 50%,
+        #0000 calc(var(--notch) - 0.5px),
+        #000 var(--notch)
+      );
+    mask-composite: intersect;
+  }
+  .ticket-edge > * {
+    --inner: calc(var(--notch) - 1px);
+    background: var(--ticket-paper, var(--surface));
+    mask-image:
+      radial-gradient(
+        circle var(--inner) at -1px 50%,
+        #0000 calc(var(--inner) - 0.5px),
+        #000 var(--inner)
+      ),
+      radial-gradient(
+        circle var(--inner) at calc(100% + 1px) 50%,
+        #0000 calc(var(--inner) - 0.5px),
+        #000 var(--inner)
+      );
+    mask-composite: intersect;
+  }
+  /* An empty desk: the same ticket, dashed, waiting for the next number. */
+  .ticket-edge[data-empty] {
+    background: transparent;
+    mask-image: none;
+    border: 1px dashed var(--line-strong);
+    border-radius: 10px;
+  }
+  .ticket-edge[data-empty] > * {
+    background: transparent;
+    mask-image: none;
+  }
+
+  /*
+   * A control cut like the ticket (6px half-moons), with its focus drawn inside: 3px of marker
+   * (`--ticket-ring` on a marker ticket). Only the shape: the fill is the control's own.
+   */
+  .ticket-btn,
+  .ticket-cut {
+    mask-image:
+      radial-gradient(circle 6px at 0 50%, #0000 5.5px, #000 6px),
+      radial-gradient(circle 6px at 100% 50%, #0000 5.5px, #000 6px);
+    mask-composite: intersect;
+  }
+  .ticket-btn:focus-visible,
+  .ticket-cut:focus-visible {
+    outline: none !important;
+    box-shadow: inset 0 0 0 3px var(--ticket-ring, var(--marker)) !important;
+  }
+
+  /* The primary action is a ticket: the stamp blue (or `--ticket-fill`), flat. */
+  .ticket-btn {
+    background-color: var(--ticket-fill, var(--stamp)) !important;
+    box-shadow: none !important;
+    transition:
+      background-color 180ms ease,
+      transform 150ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    .ticket-btn:hover {
+      background-color: var(--ticket-fill-hover, var(--stamp-hover)) !important;
+    }
+  }
+  /* High contrast drops the fill: an inner border keeps the ticket a visible button. */
+  @media (forced-colors: active) {
+    .ticket-btn {
+      border: 2px solid ButtonText;
+    }
+  }
+
+  /* The bullet: the same slip at text size. */
+  .ticket-dot {
+    display: inline-block;
+    flex: none;
+    width: 0.9em;
+    height: 0.68em;
+    border-radius: 0.12em;
+    background: currentColor;
+    mask-image:
+      radial-gradient(circle 0.13em at 0 50%, #0000 0.12em, #000 0.13em),
+      radial-gradient(circle 0.13em at 100% 50%, #0000 0.12em, #000 0.13em);
+    mask-composite: intersect;
+  }
+}

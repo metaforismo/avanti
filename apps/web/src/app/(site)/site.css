@@ -8,8 +8,11 @@
  * mark in the footer. Surfaces are told apart by flat fields of colour, never by lines,
  * shadows or gradients (DESIGN.md, «Sito»).
  *
- * In the components layer: Tailwind's utilities still win.
+ * In the components layer: Tailwind's utilities still win. The ticket itself (`ticket`,
+ * `ticket-btn`, `ticket-dot`) is shared with the console and the citizen: components/brand/ticket.css.
  */
+@import "../../components/brand/ticket.css";
+
 @layer components {
   :root {
     /* Long, soft landing for things that arrive once. UI feedback keeps --ease-out. */
@@ -83,73 +86,6 @@
     font-size: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
     line-height: 1.55;
     text-wrap: pretty;
-  }
-
-  /*
-   * The ticket, cut out. `--notch` is the radius of the two half-moons on the side edges,
-   * `--notch-y` where they sit. A mask also cuts the focus outline: a masked control shows its
-   * focus inside (.ticket-btn) or by swapping its colours (.call-band). The radial gradients
-   * here and below are masks (the holes), never a visible fill.
-   */
-  .ticket {
-    --notch: 12px;
-    --notch-y: 50%;
-    --ticket-mask:
-      radial-gradient(
-        circle var(--notch) at 0 var(--notch-y),
-        #0000 calc(var(--notch) - 0.5px),
-        #000 var(--notch)
-      ),
-      radial-gradient(
-        circle var(--notch) at 100% var(--notch-y),
-        #0000 calc(var(--notch) - 0.5px),
-        #000 var(--notch)
-      );
-    mask-image: var(--ticket-mask);
-    mask-composite: intersect;
-  }
-  /*
-   * The primary action is a ticket. The mask also cuts the focus outline, so focus is drawn
-   * inside: a 3px ring in the marker (in stamp on a marker ticket), on top of the fill.
-   */
-  .ticket-btn {
-    background-color: var(--ticket-fill, var(--stamp)) !important;
-    box-shadow: none !important;
-    mask-image:
-      radial-gradient(circle 6px at 0 50%, #0000 5.5px, #000 6px),
-      radial-gradient(circle 6px at 100% 50%, #0000 5.5px, #000 6px);
-    mask-composite: intersect;
-    transition:
-      background-color 180ms ease,
-      transform 150ms var(--ease-out);
-  }
-  .ticket-btn:focus-visible {
-    outline: none !important;
-    box-shadow: inset 0 0 0 3px var(--ticket-ring, var(--marker)) !important;
-  }
-  @media (hover: hover) {
-    .ticket-btn:hover {
-      background-color: var(--ticket-fill-hover, var(--stamp-hover)) !important;
-    }
-  }
-  /* High contrast drops the fill: an inner border keeps the ticket a visible button. */
-  @media (forced-colors: active) {
-    .ticket-btn {
-      border: 2px solid ButtonText;
-    }
-  }
-  /* The bullet: the same slip at text size. */
-  .ticket-dot {
-    display: inline-block;
-    flex: none;
-    width: 0.9em;
-    height: 0.68em;
-    border-radius: 0.12em;
-    background: currentColor;
-    mask-image:
-      radial-gradient(circle 0.13em at 0 50%, #0000 0.12em, #000 0.13em),
-      radial-gradient(circle 0.13em at 100% 50%, #0000 0.12em, #000 0.13em);
-    mask-composite: intersect;
   }
 
   /* The pilot coupon: each half carries half of the two notches (pilot-form.tsx). */
