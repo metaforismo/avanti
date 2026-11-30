@@ -79,6 +79,10 @@ const transitions: Record<CaseRow["status"], CaseRow["status"][]> = {
   ready: ["in_review", "closed"],
   closed: ["in_review"],
 };
+/** The words of a queue search, at most 8 (a pasted paragraph must not become 50 conditions). */
+export function searchWords(q: string | undefined): string[] {
+  return (q ?? "").split(/\s+/u).filter(Boolean).slice(0, 8);
+}
 const emptyCounts = () =>
   Object.fromEntries(CaseStatus.options.map((status) => [status, 0])) as Record<
     CaseRow["status"],
@@ -98,8 +102,10 @@ export function mountOperatorRoutes(app: App, s: Services) {
     if (query.assignee === "none") filters.push(sql`${cases.assigneeId} is null`);
     else if (query.assignee)
       filters.push(eq(cases.assigneeId, query.assignee === "me" ? operator.id : query.assignee));
-    if (query.q) {
-      const term = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
+    // Every word must appear, in any order: «Rossi Mario» finds Mario Rossi, as desks write it,
+    // and a double space or a stray one at the end changes nothing.
+    for (const word of searchWords(query.q)) {
+      const term = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
       filters.push(
         or(
           ilike(cases.reference, term),
