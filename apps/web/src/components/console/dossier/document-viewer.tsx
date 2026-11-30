@@ -207,8 +207,9 @@ export function DocumentViewer({
                     <Primitive.Title className="min-w-0 truncate text-body-sm font-semibold">
                       {item?.title ?? analysis?.detectedLabel ?? doc.fileName}
                     </Primitive.Title>
+                    {/* On a phone the title needs the room: the person is in the decision below. */}
                     {item && memberSuffix(item) && (
-                      <Pill tone="neutral" className="max-w-40 min-w-0">
+                      <Pill tone="neutral" className="max-w-40 min-w-0 max-sm:hidden">
                         <span dir="auto" className="truncate">
                           {memberSuffix(item)}
                         </span>
