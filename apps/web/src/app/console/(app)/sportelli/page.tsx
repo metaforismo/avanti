@@ -2,7 +2,7 @@
 
 import { Printer } from "lucide-react";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { Button } from "@/components/ui/button";
 import { FullscreenQr } from "@/components/ui/fullscreen-qr";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -17,6 +17,17 @@ import { PosterSheet } from "@/components/console/office-poster";
 import { cn } from "@/lib/cn";
 
 const subscribe = () => () => {};
+
+// A printed poster is paper in any theme: the light palette's roles, for the thumbnail only.
+const PAPER = {
+  "--surface": "#ffffff",
+  "--ink": "#141b2d",
+  "--ink-2": "#485067",
+  "--ink-3": "#5d6477",
+  "--line": "#dde1e3",
+  "--stamp": "#2440b3",
+  "--marker": "#ffe45c",
+} as CSSProperties;
 
 export default function OfficesPage() {
   const operator = useOperator();
@@ -65,6 +76,7 @@ export default function OfficesPage() {
                   aria-hidden
                   inert
                   className="relative h-[170px] w-[120px] shrink-0 overflow-hidden rounded-xs border border-line bg-white"
+                  style={PAPER}
                 >
                   {link && (
                     <PosterSheet
