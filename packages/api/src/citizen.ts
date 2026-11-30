@@ -2,7 +2,7 @@ import { enqueueUsageAlerts, logUsageAlerts } from "./commercial-usage";
 import { lockRenewalConsent, setRenewalConsent } from "./renewal-consent";
 import { turnAcknowledgement } from "./turn-acknowledgement";
 import { appendConversationTurns, reaskInLanguage, turnStillLatest } from "./conversation-messages";
-import { readConversationText } from "./conversation-routes";
+import { assertTurnText } from "./conversation-routes";
 import { validateProposals, mergeProposals, pendingProposals } from "./conversation-state";
 import { intakeEmergency, localIntakeIntent, readableAnswer } from "@avanti/core";
 import { scheduleCopilot, refreshConsistency } from "./copilot";
@@ -44,7 +44,7 @@ import { detachRemovedMembers } from "./household-cleanup";
 import { AiIntelligence, heuristicAnalysis } from "./ai";
 import { analyzePendingDocument, scheduleDocumentRecovery } from "./document-analysis";
 import { assertImageSafe } from "./image-safety";
-import { pdfPages } from "./pdf-pages";
+import { pdfPages, PdfTooManyPages } from "./pdf-pages";
 import { retryStorageDeletions } from "./storage-cleanup";
 import { safeError } from "./logging";
 import {
@@ -227,7 +227,7 @@ export function mountCitizenRoutes(app: App, s: Services) {
     const initial = c.get("citizen");
     const raw: unknown = await c.req.json().catch(() => null);
     if (raw && typeof raw === "object" && "type" in raw && raw.type === "text")
-      await readConversationText(c, initial);
+      assertTurnText(raw, initial);
     const input = await body(c, IntakeTurn);
     const action = idempotent(s, c, { caseId: initial.id, actor: "citizen", route: "turn" }, input);
     // The same words or the same tap after the citizen answered something else are a new turn.
@@ -446,9 +446,23 @@ export function mountCitizenRoutes(app: App, s: Services) {
   app.put("/c/:token/language", async (c) => {
     const input = await body(c, UpdateLanguageRequest);
     const row = await s.db.transaction(async (tx) => {
-      const current = await lockCase(tx, c.get("citizen"), s.clock());
+      const current = await currentCitizenLink(tx, c.get("citizen"), s.clock(), true);
       // Choosing the language already in use changes nothing: no write, no audit row.
       if (current.language === input.language) return current;
+      // A sent case is still read by the citizen: receipt, documents to bring, later requests.
+      // The language is a reading preference, not dossier content, so it changes without
+      // advancing updated_at: the operator's open dossier keeps its version and the near-ready
+      // suggestion (content_version, migration 0026) stays. Every other write keeps refusing.
+      if (!citizenEditable(current)) {
+        const [updated] = await tx
+          .update(cases)
+          .set({ language: input.language })
+          .where(eq(cases.id, current.id))
+          .returning();
+        if (!updated) throw notFound();
+        await audit(tx, updated, "citizen", "language.updated", s.clock());
+        return updated;
+      }
       const [updated] = await tx
         .update(cases)
         .set({
@@ -524,12 +538,21 @@ export function mountCitizenRoutes(app: App, s: Services) {
           "Il tipo dichiarato non corrisponde al file.",
         );
       assertImageSafe(bytes, mime);
-      const pages = await pdfPages(bytes, mime);
+      const pages = await pdfPages(bytes, mime).catch((error: unknown) => {
+        throw error instanceof PdfTooManyPages ? new PdfTooManyPages(initial.language) : error;
+      });
       const view = await citizenView(s.db, initial, s.clock(), "it", true);
       assertDocumentLimit(view.documents.length);
       assertCaseBytes(view.documents, file.size);
       if (fields.checklistItemId && !view.checklist.some((i) => i.id === fields.checklistItemId))
         throw new ApiFailure("bad_request", 400, "Voce della checklist non valida.");
+      // A double tap in the gallery, or a retry under a new key: no second copy, no AI call.
+      if (await sameFileStored(s.db, initial, bytes, fields.checklistItemId ?? null)) {
+        const current = await currentCitizenLink(s.db, initial, s.clock());
+        // Stored meanwhile by an attempt with this same key: that is a retry, not a duplicate.
+        if (await replayOf(s.db, action, s.clock())) throw new ReplayedUpload(current);
+        throw new DuplicateUpload(current);
+      }
       const fileName = sanitizeName(file.name, mime);
       const requirements = [...new Set(view.checklist.map((i) => i.requirementId))];
       const analysis = s.background
@@ -542,6 +565,9 @@ export function mountCitizenRoutes(app: App, s: Services) {
         const current = await currentCitizenLink(tx, initial, s.clock(), true);
         if (await replayOf(tx, action, s.clock())) throw new ReplayedUpload(current);
         mutableCitizen(current);
+        // The same file sent twice at once: both passed the first check before either stored it.
+        if (await sameFileStored(tx, current, bytes, fields.checklistItemId ?? null))
+          throw new DuplicateUpload(current);
         // Locked until commit: the cleanup claims the same row with SKIP LOCKED, so it can
         // neither delete this file mid-commit nor be overtaken by a commit after deleting it.
         const [lease] = await tx
@@ -617,6 +643,8 @@ export function mountCitizenRoutes(app: App, s: Services) {
         await s.db.delete(storageDeletions).where(eq(storageDeletions.id, leaseId));
         if (error instanceof ReplayedUpload)
           return c.json(await citizenView(s.db, error.row, s.clock()), 201);
+        if (error instanceof DuplicateUpload)
+          return c.json(await citizenView(s.db, error.row, s.clock()), 200);
         throw error;
       }
       // A failed put can have an ambiguous remote result; retain its original cleanup deadline.
@@ -654,6 +682,9 @@ export function mountCitizenRoutes(app: App, s: Services) {
       // A concurrent attempt with the same key stored the document: this copy was removed above.
       if (error instanceof ReplayedUpload)
         return c.json(await citizenView(s.db, error.row, s.clock()), 201);
+      // 200, not 201: nothing new was stored, and the page says the file was already there.
+      if (error instanceof DuplicateUpload)
+        return c.json(await citizenView(s.db, error.row, s.clock()), 200);
       throw error;
     }
   });
@@ -875,6 +906,32 @@ class ReplayedUpload extends Error {
   constructor(readonly row: CaseRow) {
     super("ReplayedUpload");
   }
+}
+class DuplicateUpload extends Error {
+  constructor(readonly row: CaseRow) {
+    super("DuplicateUpload");
+  }
+}
+/**
+ * The citizen already sent these exact bytes for this item (or, with no item chosen, for any):
+ * a second copy would only double the operator's work. The same file on another item stays
+ * allowed (one PDF can hold two documents) and is flagged as a duplicate in the dossier.
+ */
+async function sameFileStored(
+  db: Database,
+  row: CaseRow,
+  bytes: Uint8Array,
+  checklistItemId: string | null,
+) {
+  const stored = await db
+    .select()
+    .from(documents)
+    .where(and(eq(documents.caseId, row.id), eq(documents.sha256, hashBytes(bytes))));
+  return stored.some(
+    (document) =>
+      visibleToCitizen(document, row) &&
+      (checklistItemId === null || document.checklistItemId === checklistItemId),
+  );
 }
 export const MAX_CASE_BYTES = 120 * 1024 * 1024;
 export const MAX_CASE_DOCUMENTS = 60;

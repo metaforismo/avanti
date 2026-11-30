@@ -1,11 +1,5 @@
-import type {
-  AnswerValue,
-  ConversationState,
-  Language,
-  Proposal,
-  Question,
-} from "@avanti/contracts";
-import { MemberInput } from "@avanti/contracts";
+import type { AnswerValue, ConversationState, Language, Question } from "@avanti/contracts";
+import { MemberInput, Proposal } from "@avanti/contracts";
 import {
   renewalPending,
   applyAnswer,
@@ -112,7 +106,7 @@ export function validateProposals(
           questionText: question.prompt,
           value,
           display: readableAnswer(value, question, row.language),
-          evidence: candidate.evidence,
+          evidence: shortEvidence(candidate.evidence),
           confidence: supported ? candidate.confidence : Math.min(candidate.confidence, 0.3),
         },
       ];
@@ -179,4 +173,16 @@ export function confirmedContext(row: CaseRow): Record<string, AnswerValue> {
   return Object.fromEntries(
     Object.entries(row.answers).filter(([id]) => row.confirmedAnswers.includes(id)),
   );
+}
+
+const EVIDENCE_MAX = Proposal.shape.evidence.maxLength ?? 1000;
+
+/**
+ * A story may be longer than the quote a proposal keeps (2000 against 1000 characters): the
+ * quote is its beginning, never half of a character that would make the reply invalid.
+ */
+function shortEvidence(text: string) {
+  if (text.length <= EVIDENCE_MAX) return text;
+  const cut = text.slice(0, EVIDENCE_MAX);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }

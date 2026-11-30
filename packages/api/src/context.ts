@@ -76,7 +76,20 @@ export async function body<T>(c: ApiContext, schema: z.ZodType<T>): Promise<T> {
 }
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
-  if (!result.success) throw new ApiFailure("bad_request", 400, "Controlla i dati inseriti.");
+  if (!result.success) {
+    // Only the path of each refused input, never its value: the page marks the field itself.
+    const fields: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const path = issue.path.map(String).join(".");
+      if (path) fields[path] ??= "Valore non valido.";
+    }
+    throw new ApiFailure(
+      "bad_request",
+      400,
+      "Controlla i dati inseriti.",
+      Object.keys(fields).length ? fields : undefined,
+    );
+  }
   return result.data;
 }
 export function citizenEditable(row: Pick<CaseRow, "status">) {

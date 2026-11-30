@@ -1,13 +1,14 @@
 "use client";
 
 import { AlertTriangle, FileText, FolderCheck, Pencil, Users, type LucideIcon } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, Input, Textarea } from "@/components/ui/field";
-import { documentsProgress, format, plural } from "@/lib/citizen/messages";
+import { documentsProgress, format, plural } from "@/lib/citizen/messages-core";
 import { documentCountsOf, STEP_TITLE_ID, stillToDo } from "@/lib/citizen/view";
+import { CONTACT_MAX } from "@/lib/citizen/limits";
 import { isEmail } from "@/lib/validation";
 import { ActionErrorNotice } from "./action-error";
 import { Bidi } from "./bidi";
@@ -15,7 +16,21 @@ import { ItemLabel } from "./item-label";
 import type { ContactDraft, StepProps } from "./citizen-app";
 import { rise } from "./motion";
 
-type Errors = Partial<Record<"firstName" | "lastName" | "contact" | "email" | "confirmed", string>>;
+type Errors = Partial<
+  Record<"firstName" | "lastName" | "phone" | "contact" | "email" | "confirmed", string>
+>;
+
+// What the field takes is what the server accepts.
+const MAX_LENGTH = CONTACT_MAX;
+
+/** Server paths of the contact, to the form field that shows the refusal. */
+const SERVER_FIELDS: Record<string, keyof Errors> = {
+  "contact.firstName": "firstName",
+  "contact.lastName": "lastName",
+  "contact.phone": "phone",
+  "contact.email": "email",
+  confirmed: "confirmed",
+};
 
 const MAX_SHOWN = 6;
 // Folding the list must save real space: "show all" for one or two hidden items is just a click.
@@ -23,6 +38,34 @@ const FOLD_AFTER = MAX_SHOWN + 2;
 
 export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
   const [errors, setErrors] = useState<Errors>({});
+  // The server refused something the browser let through: mark that field, in the citizen's
+  // words, and put the cursor there.
+  const refused = api.actionError?.fields ?? null;
+  const [seenRefused, setSeenRefused] = useState(refused);
+  if (refused !== seenRefused) {
+    setSeenRefused(refused);
+    if (refused) {
+      const next: Errors = {};
+      for (const path of Object.keys(refused)) {
+        const name = SERVER_FIELDS[path];
+        if (name)
+          next[name] =
+            name === "email"
+              ? m.review.emailInvalid
+              : name === "confirmed"
+                ? m.review.confirmRequired
+                : m.review.fieldInvalid;
+      }
+      setErrors(next);
+    }
+  }
+  useEffect(() => {
+    if (!refused) return;
+    const name = Object.keys(refused)
+      .map((path) => SERVER_FIELDS[path])
+      .find(Boolean);
+    if (name) document.querySelector<HTMLElement>(`form [name="${name}"]`)?.focus();
+  }, [refused]);
   const [showAllMissing, setShowAllMissing] = useState(false);
   const missing = stillToDo(data);
   const counts = documentCountsOf(data);
@@ -30,7 +73,8 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
   const shownMissing = folded ? missing.slice(0, MAX_SHOWN) : missing;
 
   // Typed values live in the parent: going back to edit answers must not erase them.
-  const values: Required<Omit<ContactDraft, "phone" | "email">> &
+  type TextField = Exclude<keyof ContactDraft, "renewalConsent">;
+  const values: Required<Pick<ContactDraft, Exclude<TextField, "phone" | "email">>> &
     Pick<ContactDraft, "phone" | "email"> = {
     firstName:
       draft.firstName ??
@@ -42,7 +86,10 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
     email: draft.email ?? data.contact?.email ?? "",
     note: draft.note ?? "",
   };
-  const field = (name: keyof ContactDraft) => ({
+  // A consent: it survives going back to edit, like the typed values, and what is sent is what
+  // the box shows (QA-05).
+  const renewalConsent = draft.renewalConsent ?? data.renewalContactConsent ?? false;
+  const field = (name: TextField) => ({
     name,
     value: values[name] ?? "",
     onChange: (event: { target: { value: string } }) =>
@@ -67,6 +114,9 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
     if (!raw.lastName) next.lastName = m.review.fieldRequired;
     if (!raw.phone && !raw.email) next.contact = m.review.contactRequired;
     if (raw.email && !isEmail(raw.email)) next.email = m.review.emailInvalid;
+    for (const name of ["firstName", "lastName"] as const)
+      if (raw[name].length > MAX_LENGTH[name]) next[name] ??= m.review.fieldInvalid;
+    if (raw.phone && raw.phone.length > MAX_LENGTH.phone) next.contact = m.review.fieldInvalid;
     if (form.get("confirmed") !== "on") next.confirmed = m.review.confirmRequired;
     setErrors(next);
 
@@ -81,7 +131,7 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
       confirmed: true,
       note: values.note.trim() || undefined,
       // Only ISEE is renewed every year; elsewhere the preference is left untouched.
-      ...(isee ? { renewalContactConsent: form.get("renewalConsent") === "on" } : {}),
+      ...(isee ? { renewalContactConsent: renewalConsent } : {}),
     });
   }
 
@@ -110,7 +160,10 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           <SummaryRow
             icon={Users}
             label={m.review.household}
-            value={data.household.map((member) => member.firstName).join(", ")}
+            value={listOf(
+              data.language,
+              data.household.map((member) => member.firstName),
+            )}
             onEdit={() => goTo("interview")}
             editLabel={m.review.editAnswers}
           />
@@ -165,17 +218,32 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           <p className="mt-1 text-ink-2">{m.review.contactHint}</p>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={m.review.firstName} error={errors.firstName}>
-              {(p) => <Input {...p} {...field("firstName")} autoComplete="given-name" />}
+              {(p) => (
+                <Input
+                  {...p}
+                  {...field("firstName")}
+                  autoComplete="given-name"
+                  maxLength={MAX_LENGTH.firstName}
+                />
+              )}
             </Field>
             <Field label={m.review.lastName} error={errors.lastName}>
-              {(p) => <Input {...p} {...field("lastName")} autoComplete="family-name" />}
+              {(p) => (
+                <Input
+                  {...p}
+                  {...field("lastName")}
+                  autoComplete="family-name"
+                  maxLength={MAX_LENGTH.lastName}
+                />
+              )}
             </Field>
           </div>
-          <Field label={m.review.phone} error={errors.contact}>
+          <Field label={m.review.phone} error={errors.contact ?? errors.phone}>
             {(p) => (
               <Input
                 {...p}
                 {...field("phone")}
+                maxLength={MAX_LENGTH.phone}
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
@@ -188,6 +256,7 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
               <Input
                 {...p}
                 {...field("email")}
+                maxLength={MAX_LENGTH.email}
                 type="email"
                 inputMode="email"
                 autoComplete="email"
@@ -206,7 +275,8 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           <Checkbox
             look="card"
             name="renewalConsent"
-            defaultChecked={data.renewalContactConsent ?? false}
+            checked={renewalConsent}
+            onChange={(event) => setDraft({ ...draft, renewalConsent: event.target.checked })}
             label={m.review.renewalConsent}
             hint={m.review.renewalConsentHint}
           />
@@ -228,7 +298,12 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           )}
         </div>
 
-        <ActionErrorNotice error={api.actionError} m={m} onDismiss={api.clearActionError} />
+        <ActionErrorNotice
+          error={api.actionError}
+          m={m}
+          onDismiss={api.clearActionError}
+          fieldsMessage={m.review.checkFields}
+        />
 
         {/* The server refuses a case with files still being read: say so before, in their
             language, and the button comes back on its own when the reading ends. */}
@@ -288,4 +363,13 @@ function SummaryRow({
       </button>
     </li>
   );
+}
+
+/** «Ali، Sara و Omar»: the list in the citizen's language, with its own separators. */
+function listOf(language: string, names: string[]) {
+  try {
+    return new Intl.ListFormat(language, { type: "conjunction" }).format(names);
+  } catch {
+    return names.join(", ");
+  }
 }

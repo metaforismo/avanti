@@ -542,15 +542,16 @@ it("citizen: switching language retains confirmed answers, members and document 
   expect(changed.checklist[0]!.id).toBe(uploaded.checklist[0]!.id);
 });
 
-it("documents: duplicate bytes and hostile names keep both originals, flag duplicates and sanitize download names", async () => {
+it("documents: the same bytes on two items keep both originals and sanitize download names", async () => {
   const intake = await start();
   const bytes = await pdfBytes();
-  const itemId = intake.case.checklist[0]!.id;
+  const [first, second] = intake.case.checklist;
   expect(
-    (await upload(intake.token, bytes, '../../محمد\r\n"\u202E.exe', "application/pdf", itemId))
+    (await upload(intake.token, bytes, '../../محمد\r\n"\u202E.exe', "application/pdf", first!.id))
       .status,
   ).toBe(201);
-  const response = await upload(intake.token, bytes, "রহিম🙂.pdf", "application/pdf", itemId);
+  // On the same item it would be the same file sent twice (citizen-qa.test.ts).
+  const response = await upload(intake.token, bytes, "রহিম🙂.pdf", "application/pdf", second!.id);
   expect(response.status).toBe(201);
   await jobs.splice(0).reduce(async (previous, job) => {
     await previous;
@@ -563,7 +564,8 @@ it("documents: duplicate bytes and hostile names keep both originals, flag dupli
       (d) => d.fileName.endsWith(".pdf") && !/[\/\\\r\n"\u202E]/.test(d.fileName),
     ),
   ).toBe(true);
-  expect(view.findings.some((f) => f.code === "document.duplicate")).toBe(true);
+  // «document.duplicate» is per item: two items may share one PDF (citizen-qa.test.ts).
+  expect(view.findings.some((f) => f.code === "document.duplicate")).toBe(false);
   for (const d of view.documents) {
     const file = await request(`/c/${intake.token}/documents/${d.id}/file`);
     expect(file.status).toBe(200);

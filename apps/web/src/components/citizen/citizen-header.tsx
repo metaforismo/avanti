@@ -7,7 +7,14 @@ import type { CitizenCase } from "@avanti/contracts";
 import { LANGUAGES, RTL_LANGUAGES } from "@avanti/contracts/constants";
 import { Spinner } from "@/components/ui/spinner";
 import { useOpenAssistant } from "@/lib/citizen/assistant";
-import { format, LANGUAGE_NAMES, type CitizenMessages, type Widen } from "@/lib/citizen/messages";
+import { loadCatalog } from "@/lib/citizen/catalog-loader";
+import {
+  errorMessage,
+  format,
+  LANGUAGE_NAMES,
+  type CitizenMessages,
+  type Widen,
+} from "@/lib/citizen/messages-core";
 import type { CitizenCaseApi } from "@/lib/citizen/use-citizen-case";
 import { cn } from "@/lib/cn";
 import { documentCountsOf } from "@/lib/citizen/view";
@@ -124,6 +131,9 @@ export function CitizenHeader({
                   <DropdownMenu.RadioItem
                     key={code}
                     value={code}
+                    // The language's strings start downloading with the finger down, before
+                    // the switch asks for the case in that language.
+                    onPointerDown={() => loadCatalog(code).catch(() => {})}
                     className="flex h-11 cursor-pointer items-center justify-between gap-4 rounded-sm px-3 text-base outline-none data-[highlighted]:bg-stamp-wash data-[highlighted]:ring-2 data-[highlighted]:ring-stamp data-[highlighted]:ring-inset"
                   >
                     {/* The row keeps the page's direction; the name keeps its own. */}
@@ -209,6 +219,22 @@ export function CitizenHeader({
             })}
           </ol>
         </nav>
+      )}
+
+      {api.languageError && (
+        <div
+          role="alert"
+          className="mx-auto flex max-w-xl items-center gap-3 px-5 pb-2.5 text-sm font-medium text-danger"
+        >
+          <p className="min-w-0 flex-1">{errorMessage(m, api.languageError.code)}</p>
+          <button
+            type="button"
+            onClick={api.clearLanguageError}
+            className="inline-flex min-h-11 shrink-0 items-center rounded-sm px-2 font-semibold underline underline-offset-2"
+          >
+            {m.common.close}
+          </button>
+        </div>
       )}
 
       {!online && (

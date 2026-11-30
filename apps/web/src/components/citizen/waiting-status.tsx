@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 
 /** The assistant usually answers in a few seconds; the server gives up after about 45. */
 export const SLOW_AFTER_MS = 8000;

@@ -5,7 +5,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { MemberInput, MemberRole } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
-import type { CitizenMessages, Widen } from "@/lib/citizen/messages";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
 import { cn } from "@/lib/cn";
 
 const ROLES: MemberRole[] = ["coniuge", "figlio", "genitore", "altro"];

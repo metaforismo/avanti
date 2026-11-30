@@ -22,16 +22,27 @@ export function useConversation(
   const [error, setError] = useState<ApiRequestError | null>(null);
   // Sending the same words again after a lost reply must not add them twice.
   const keys = useRef(createRetryKeys());
+  // A refresh that finishes while a message is on its way must neither re-enable the box nor
+  // put back the conversation as it was before the message: the box stays busy until the
+  // citizen's own action ends, and a read applies only if nothing was sent since it left.
+  const sent = useRef(0);
+  const inFlight = useRef<Exclude<ConversationAction, null>[]>([]);
+  const busy = () =>
+    inFlight.current.find((action) => action !== "load") ?? inFlight.current[0] ?? null;
 
   const run = useCallback(
     async (
       action: Exclude<ConversationAction, null>,
       request: () => Promise<ConversationState>,
     ) => {
-      setPending(action);
+      if (action !== "load") sent.current += 1;
+      const started = sent.current;
+      inFlight.current.push(action);
+      setPending(busy());
       setError(null);
       try {
         const next = await request();
+        if (action === "load" && sent.current !== started) return next;
         setState(next);
         return next;
       } catch (err) {
@@ -52,7 +63,8 @@ export function useConversation(
         }
         return null;
       } finally {
-        setPending(null);
+        inFlight.current.splice(inFlight.current.indexOf(action), 1);
+        setPending(busy());
       }
     },
     [base, onConflict],

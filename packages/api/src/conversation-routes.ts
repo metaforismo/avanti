@@ -5,6 +5,7 @@ import { cases, settings } from "@avanti/db";
 import {
   ConversationRequest,
   ConversationConfirmRequest,
+  IntakeTurn,
   MemberInput,
   type ConversationState,
   type Language,
@@ -29,21 +30,52 @@ import { ApiFailure, notFound } from "./security";
 import { body, mutableCitizen, type App, type Services } from "./context";
 import { intakeEmergency, intakeViolence, t } from "@avanti/core";
 
-const invalidText: Record<Language, string> = {
-  it: "Scrivi un messaggio da 1 a 1000 caratteri.",
-  en: "Write a message of 1 to 1000 characters.",
-  fr: "Écrivez un message de 1 à 1000 caractères.",
-  es: "Escribe un mensaje de 1 a 1000 caracteres.",
-  ro: "Scrie un mesaj de la 1 la 1000 de caractere.",
-  uk: "Напишіть повідомлення від 1 до 1000 символів.",
-  ar: "اكتب رسالة من 1 إلى 1000 حرف.",
-  bn: "১ থেকে ১০০০ অক্ষরের একটি বার্তা লিখুন।",
+const invalidText: Record<Language, (max: string) => string> = {
+  it: (max) => `Scrivi un messaggio da 1 a ${max} caratteri.`,
+  en: (max) => `Write a message of 1 to ${max} characters.`,
+  fr: (max) => `Écrivez un message de 1 à ${max} caractères.`,
+  es: (max) => `Escribe un mensaje de 1 a ${max} caracteres.`,
+  ro: (max) => `Scrie un mesaj de la 1 la ${max} de caractere.`,
+  uk: (max) => `Напишіть повідомлення від 1 до ${max} символів.`,
+  ar: (max) => `اكتب رسالة من 1 إلى ${max} حرف.`,
+  bn: (max) => `১ থেকে ${max} অক্ষরের একটি বার্তা লিখুন।`,
 };
+
+/** The refusal of a text that is empty or longer than `max`, in the citizen's language. */
+export function invalidTextMessage(language: Language, max: number) {
+  const digits = new Intl.NumberFormat(language === "bn" ? "bn" : "en", { useGrouping: false });
+  return invalidText[language](digits.format(max));
+}
+
+/** The longest free text of an intake turn, read from the contract so field and server agree. */
+export const TURN_TEXT_MAX = (() => {
+  const text = IntakeTurn.options.find((option) => option.shape.type.value === "text");
+  const max = text && "text" in text.shape ? text.shape.text.maxLength : null;
+  if (!max) throw new Error("IntakeTurn text has no maximum length");
+  return max;
+})();
+const CONVERSATION_TEXT_MAX = ConversationRequest.shape.text.maxLength ?? 1000;
+
 export async function readConversationText(c: Parameters<typeof body>[0], row: CaseRow) {
   const raw: unknown = await c.req.json().catch(() => null);
   const parsed = ConversationRequest.safeParse(raw);
-  if (!parsed.success) throw new ApiFailure("bad_request", 400, invalidText[row.language]);
+  if (!parsed.success)
+    throw new ApiFailure(
+      "bad_request",
+      400,
+      invalidTextMessage(row.language, CONVERSATION_TEXT_MAX),
+      { text: "Valore non valido." },
+    );
   return parsed.data;
+}
+
+/** A text turn (the story, a written answer): the contract's limit, refused in the citizen's language. */
+export function assertTurnText(raw: unknown, row: CaseRow) {
+  const parsed = IntakeTurn.safeParse(raw);
+  if (!parsed.success)
+    throw new ApiFailure("bad_request", 400, invalidTextMessage(row.language, TURN_TEXT_MAX), {
+      text: "Valore non valido.",
+    });
 }
 async function state(s: Services, row: CaseRow): Promise<ConversationState> {
   return (await citizenView(s.db, row, s.clock())).conversation!;

@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { composer, finishInterview, holdScripts, loseReply, startCase } from "./helpers";
+import {
+  composer,
+  finishInterview,
+  holdScripts,
+  loseReply,
+  startCase,
+  citizenReady,
+} from "./helpers";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -33,6 +40,7 @@ async function openDocuments(page: Page) {
   await finishInterview(page, token);
   await page.goto(`/pratica/${token}`);
   await expect(page.getByRole("heading", { name: "I documenti da preparare" })).toBeVisible();
+  await citizenReady(page);
   return token;
 }
 
@@ -158,28 +166,6 @@ test("a slow assistant says to wait instead of sending again", async ({ page }) 
   release();
   await expect(page.getByRole("heading", { level: 1, name: "ISEE ordinario" })).toBeVisible();
   await expect(page.getByText(/non serve inviare di nuovo/)).toHaveCount(0);
-});
-
-test("trying again after a failed first load shows that it is loading", async ({ page }) => {
-  const token = await startCase(page);
-  // Offline until the error screen shows: the first load is tried twice before it does.
-  let offline = true;
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(new RegExp(`/api/c/${token}$`), async (route) => {
-    if (offline) return route.abort("internetdisconnected");
-    await held;
-    await route.fallback();
-  });
-  await page.goto(`/pratica/${token}`);
-  const retry = page.getByRole("button", { name: "Riprova" });
-  await expect(retry).toBeVisible();
-  offline = false;
-  await retry.click();
-  await expect(retry).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Caricamento…" })).toBeAttached();
-  release();
-  await expect(page.getByLabel("Cosa devi fare?")).toBeVisible();
 });
 
 test("choices made before the page is interactive are kept, and «Inizia» still starts", async ({

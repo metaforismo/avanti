@@ -18,7 +18,8 @@ import { Pill } from "@/components/ui/pill";
 import { Spinner } from "@/components/ui/spinner";
 import { apiFetch } from "@/lib/api";
 import { candidatePractices } from "@/lib/citizen/candidates";
-import { plural } from "@/lib/citizen/messages";
+import { plural } from "@/lib/citizen/messages-core";
+import { TURN_TEXT_MAX } from "@/lib/citizen/limits";
 import { cn } from "@/lib/cn";
 import { ActionErrorNotice } from "./action-error";
 import { WaitingStatus } from "./waiting-status";
@@ -98,7 +99,9 @@ export function NeedStep({ api, data, m, token }: StepProps) {
           )}
         </div>
       )}
-      {data.nextQuestion && <QuestionCard api={api} question={data.nextQuestion} m={m} />}
+      {data.nextQuestion && (
+        <QuestionCard key={data.nextQuestion.id} api={api} question={data.nextQuestion} m={m} />
+      )}
 
       <div {...rise(1, "grid gap-3")}>
         <Composer
@@ -108,7 +111,7 @@ export function NeedStep({ api, data, m, token }: StepProps) {
           size="hero"
           inputId={textareaId}
           placeholder={m.need.placeholder}
-          maxLength={2000}
+          maxLength={TURN_TEXT_MAX}
           busy={sending}
           sendLabel={m.need.send}
           invalid={tooShort}
@@ -139,7 +142,7 @@ export function NeedStep({ api, data, m, token }: StepProps) {
                   type="button"
                   disabled={sending}
                   onClick={() => void send(example)}
-                  className="group flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-start transition-[background-color,transform] duration-150 ease-(--ease-out) hover:bg-paper focus-visible:bg-paper focus-visible:outline-none active:scale-[0.985] active:bg-sunk disabled:opacity-50"
+                  className="group flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-start transition-[background-color,transform] duration-150 ease-(--ease-out) hover:bg-paper focus-visible:bg-paper focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none focus-visible:ring-inset active:scale-[0.985] active:bg-sunk disabled:opacity-50"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-[0.75rem] bg-stamp-wash text-stamp">
                     <Icon className="size-5" aria-hidden />

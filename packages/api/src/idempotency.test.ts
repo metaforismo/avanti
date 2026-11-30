@@ -334,8 +334,13 @@ it("upload: a retry after a lost response stores one document and removes the ex
   expect(put).toHaveBeenCalledTimes(1);
   const together = crypto.randomUUID();
   const remove = vi.spyOn(storage, "delete");
+  // Another file: the same bytes again would be the same document (QA-08), not this race.
+  const other = await PDFDocument.create();
+  other.setTitle("altro");
+  other.addPage();
+  const otherBytes = await other.save();
   const both = await Promise.all(
-    [0, 1].map(() => call(`/c/${token}/documents`, { body: form(bytes), key: together })),
+    [0, 1].map(() => call(`/c/${token}/documents`, { body: form(otherBytes), key: together })),
   );
   expect(both.map((r) => r.status)).toEqual([201, 201]);
   expect(await db.select().from(documents).where(eq(documents.caseId, id))).toHaveLength(2);

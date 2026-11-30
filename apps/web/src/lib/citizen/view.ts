@@ -1,5 +1,5 @@
 import type { ChecklistItem, CitizenCase, ConversationTurn, Language } from "@avanti/contracts";
-import { format, plural, type CitizenMessages, type Widen } from "./messages";
+import { format, plural, type CitizenMessages, type Widen } from "./messages-core";
 import { documentCounts, itemReadiness } from "@avanti/core/readiness";
 import { splitRequestLabels } from "@avanti/core/request-labels";
 

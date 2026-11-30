@@ -496,17 +496,16 @@ describe("citizen to operator integration", () => {
 });
 
 describe("uploads and case boundaries", () => {
-  it("reports duplicate content without discarding either uploaded file", async () => {
+  it("keeps one copy of the same file sent twice, and says so with 200 instead of 201", async () => {
     const intake = await start();
     const bytes = await examplePdf("ESEMPIO DUPLICATO");
     expect((await upload(intake.token, bytes, "prima.pdf")).status).toBe(201);
     const response = await upload(intake.token, bytes, "seconda.pdf");
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(200);
     const view = CitizenCase.parse(await response.json());
-    expect(view.documents).toHaveLength(2);
-    expect(view.findings.some((finding) => finding.code.includes("duplicate"))).toBe(true);
+    expect(view.documents.map((document) => document.fileName)).toEqual(["prima.pdf"]);
     const stored = await db.select().from(documents).where(eq(documents.caseId, view.id));
-    expect(stored[0]?.sha256).toBe(stored[1]?.sha256);
+    expect(stored).toHaveLength(1);
   });
 
   it("retains uploads as unmatched when editing an answer removes their requirement", async () => {
