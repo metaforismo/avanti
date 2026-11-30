@@ -35,6 +35,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], channel: "chrome", locale: "it-IT" },
       testMatch: /[^/]*(console|landing|screenshots)[^/]*\.spec\.ts$/,
     },
+    {
+      // Bytes and layout shifts per route (e2e/perf-budget.spec.ts); on a phone unless a route
+      // says otherwise.
+      name: "perf",
+      use: { ...devices["Pixel 7"], channel: "chrome", locale: "it-IT" },
+      testMatch: /perf-budget\.spec\.ts$/,
+    },
   ],
   // With E2E_BASE_URL the tests target an already running app (another port, a preview deploy).
   webServer: process.env.E2E_BASE_URL
