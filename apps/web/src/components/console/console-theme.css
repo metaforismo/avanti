@@ -13,5 +13,110 @@
     --stamp-fill: #3b5bdb;
     --stamp-fill-hover: #4c6ef5;
     --on-stamp-fill: #ffffff;
+    /*
+     * The frame sits 5 points of OKLab lightness under the sheet (16.8 against 22.2; it was 3.5
+     * and the sidebar read as part of the sheet). The danger wash is the danger hue in the
+     * surface, not a brown: danger text on it 5.7:1, ink 11.4:1.
+     */
+    --paper: #0b0f17;
+    --danger-wash: color-mix(in oklab, var(--danger) 14%, var(--surface));
+  }
+}
+
+/*
+ * The queue ticket of «Avanti!» (the brand's mark, as the site draws it in (site)/site.css, which
+ * the console never loads). A mask cuts the two half-moons; it would also cut a border, so the
+ * edge is the outer box in `line` and the paper is an inner box with notches 1px smaller,
+ * centred on the same point. No shadow: it lies on the sheet.
+ */
+.console-ticket {
+  --notch: 12px;
+  background: var(--line);
+  padding: 1px;
+  mask-image:
+    radial-gradient(
+      circle var(--notch) at 0 50%,
+      #0000 calc(var(--notch) - 0.5px),
+      #000 var(--notch)
+    ),
+    radial-gradient(
+      circle var(--notch) at 100% 50%,
+      #0000 calc(var(--notch) - 0.5px),
+      #000 var(--notch)
+    );
+  mask-composite: intersect;
+}
+.console-ticket > * {
+  --inner: calc(var(--notch) - 1px);
+  background: var(--surface);
+  mask-image:
+    radial-gradient(
+      circle var(--inner) at -1px 50%,
+      #0000 calc(var(--inner) - 0.5px),
+      #000 var(--inner)
+    ),
+    radial-gradient(
+      circle var(--inner) at calc(100% + 1px) 50%,
+      #0000 calc(var(--inner) - 0.5px),
+      #000 var(--inner)
+    );
+  mask-composite: intersect;
+}
+/* An empty desk: the same ticket, dashed, waiting for the next number. */
+.console-ticket[data-empty] {
+  background: transparent;
+  mask-image: none;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+}
+.console-ticket[data-empty] > * {
+  background: transparent;
+  mask-image: none;
+}
+
+/* The ticket's button: the same half-moons, 6px. The mask cuts the focus outline too, so focus
+   is drawn inside, in the marker. */
+.console-ticket-btn {
+  mask-image:
+    radial-gradient(circle 6px at 0 50%, #0000 5.5px, #000 6px),
+    radial-gradient(circle 6px at 100% 50%, #0000 5.5px, #000 6px);
+  mask-composite: intersect;
+}
+.console-ticket-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--marker);
+}
+
+/*
+ * The highlighter in the dossier: a value Avanti read and no one has confirmed yet. The stroke
+ * is a layer behind the text (not a background) so it can fade when the value is confirmed. The
+ * text is ink: 14.9:1 on the light stroke, 10.0:1 on the dark one (a dim olive: a bright yellow
+ * under light text would fail). The line «Letti da Avanti» in ink-2: 7.0:1 and 6.3:1.
+ */
+.console-reading {
+  position: relative;
+  isolation: isolate;
+}
+.console-reading::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0.08em -0.18em 0.02em;
+  border-radius: 2px;
+  background: var(--reading, #fff0a0);
+  transition: opacity 200ms var(--ease-out);
+}
+.console-reading[data-confirmed="true"]::before {
+  opacity: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root.console,
+  :root:has([data-console-theme]) {
+    --reading: #3d3612;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .console-reading::before {
+    transition: none;
   }
 }

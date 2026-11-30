@@ -94,7 +94,7 @@ export function QueueAssign({
         role="region"
         aria-label="Pratiche selezionate"
         // A floating bar over the list, centred on the content column (the sidebar is 14rem).
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 mx-auto max-w-2xl animate-dock-in rounded-lg bg-surface shadow-float ring-1 ring-line lg:start-[calc(14rem+0.75rem)]"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl animate-dock-in rounded-lg bg-surface shadow-float ring-1 ring-line lg:start-[calc(14rem+0.75rem)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 ps-4 pe-2.5">
           <p className="text-sm" aria-live="polite">

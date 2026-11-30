@@ -82,18 +82,18 @@ export function DossierAside({
 
       <Card title="Tempi misurati">
         <dl className="grid grid-cols-2 gap-3">
-          <div>
-            <dt className="text-[0.8125rem] text-ink-3">Cittadino</dt>
-            <dd className="tabular text-xl font-semibold">
-              {formatMinutes(dossier.timing.citizenMinutes)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-[0.8125rem] text-ink-3">Revisione</dt>
-            <dd className="tabular text-xl font-semibold">
-              {formatMinutes(dossier.timing.reviewMinutes)}
-            </dd>
-          </div>
+          <Minutes label="Cittadino" value={dossier.timing.citizenMinutes} />
+          <Minutes
+            label="Revisione"
+            value={dossier.timing.reviewMinutes}
+            pending={
+              dossier.status === "submitted"
+                ? "parte alla prima azione"
+                : dossier.status === "in_review"
+                  ? "in corso"
+                  : undefined
+            }
+          />
         </dl>
         {dossier.submittedAt && (
           <p className="mt-3 text-sm text-ink-3">Inviata {formatDateTime(dossier.submittedAt)}</p>
@@ -104,6 +104,32 @@ export function DossierAside({
 
       <Timeline timeline={dossier.timeline} />
     </aside>
+  );
+}
+
+/** A measured time; one not measured yet is a small grey dash, never as tall as a figure. */
+function Minutes({
+  label,
+  value,
+  pending,
+}: {
+  label: string;
+  value: number | null;
+  pending?: string;
+}) {
+  return (
+    <div>
+      <dt className="text-[0.8125rem] text-ink-3">{label}</dt>
+      {value === null ? (
+        <dd className="text-[0.9375rem] leading-7 text-ink-3">
+          <span aria-hidden>—</span>
+          <span className="sr-only">non misurato</span>
+          {pending && <span className="block text-[0.8125rem] leading-4">{pending}</span>}
+        </dd>
+      ) : (
+        <dd className="tabular text-xl font-semibold">{formatMinutes(value)}</dd>
+      )}
+    </div>
   );
 }
 

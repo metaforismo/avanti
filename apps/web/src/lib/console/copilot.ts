@@ -13,7 +13,7 @@ export type {
 
 export const NEXT_STEP: Record<DossierBrief["nextStep"], string> = {
   verify_documents: "Verifica i documenti",
-  ask_citizen: "Chiedi un'integrazione",
+  ask_citizen: "Chiedi integrazione",
   ready_for_practice: "Pronta per la pratica",
   needs_operator_judgement: "Serve una tua valutazione",
 };

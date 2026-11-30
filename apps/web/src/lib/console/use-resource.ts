@@ -49,9 +49,39 @@ export function updateCached<T>(prefix: string, update: (data: T, path: string) 
   }
 }
 
+/** What a screen last showed for `path`, without asking the server (null if never loaded). */
+export function peekResource<T>(path: string): T | null {
+  return cache.has(path) ? (cache.get(path) as T) : null;
+}
+
+/**
+ * Requests started before the screen that needs them is on screen: the console shell asks for the
+ * page's data together with the session check instead of after it (one round trip less on every
+ * full load). The first `useResource` of that path takes the request over; an unclaimed one is
+ * dropped after a few seconds rather than served stale.
+ */
+const early = new Map<string, { request: Promise<unknown>; at: number }>();
+const EARLY_TTL = 10_000;
+
+export function prefetchResource(path: string) {
+  if (cache.has(path) || early.has(path)) return;
+  const request = apiFetch(path);
+  // Claimed or not, a failure here is the screen's to report, not an unhandled rejection.
+  request.catch(() => undefined);
+  early.set(path, { request, at: Date.now() });
+}
+
+function claimEarly<T>(path: string): Promise<T> | null {
+  const entry = early.get(path);
+  early.delete(path);
+  if (!entry || Date.now() - entry.at > EARLY_TTL) return null;
+  return entry.request as Promise<T>;
+}
+
 /** Everything an operator's session leaves in this browser goes with it (logout, expiry, login). */
 export function clearResourceCache() {
   cache.clear();
+  early.clear();
   forgetRecentCases();
 }
 
@@ -76,7 +106,7 @@ export function useResource<T>(path: string | null) {
   useEffect(() => {
     if (!path) return;
     let cancelled = false;
-    apiFetch<T>(path)
+    (claimEarly<T>(path) ?? apiFetch<T>(path))
       .then((data) => {
         if (cancelled) return;
         remember(path, data);

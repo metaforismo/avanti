@@ -69,6 +69,8 @@ import { CitizenNoticeDialog, printPath, type IssuedLink } from "../citizen-noti
 import { AnswersSection, AssistantTurnsSection, ConversationSection } from "./secondary-sections";
 import { isTyping } from "../shortcuts-dialog";
 import { useNextCase } from "./use-next-case";
+import { readyGate, readyGateSentence } from "@/lib/console/ready-gate";
+import { readingCounts } from "@/lib/console/readings";
 
 /**
  * Moving to another page of the console keeps no beforeunload: notes that failed to save would
@@ -227,10 +229,14 @@ export function DossierView({ caseId }: { caseId: string }) {
       return latest.current ?? dossier.data;
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === "conflict") {
-        // Someone else (a colleague, the citizen, a finished analysis) changed the case since it
-        // was read: show the current state and let the operator decide again. Never retry blindly.
+        // Two kinds of 409. A version conflict: someone else (a colleague, the citizen, a
+        // finished analysis) changed the case since it was read; show the current state and
+        // let the operator decide again, never retry blindly. A rule (a step the case can't
+        // take): nothing changed, and the server's own message says why. Told apart by the
+        // version: if the case read again is the one the request carried, nobody changed it.
+        const carried = latest.current?.updatedAt;
         await refresh();
-        setError(CONFLICT_MESSAGE);
+        setError(latest.current?.updatedAt === carried ? err.message : CONFLICT_MESSAGE);
         return null;
       }
       // Deleted meanwhile: the reload turns the page into «Pratica non trovata».
@@ -331,13 +337,8 @@ export function DossierView({ caseId }: { caseId: string }) {
   const assignedToMe = data.assignee?.id === operator.id;
   // What still stands between this case and the official practice. While anything is open,
   // asking the citizen is the natural next step and "ready" needs a second thought.
-  const missingCount = data.checklist.filter(
-    (item) => item.required && item.status === "missing",
-  ).length;
-  const blockerCount = data.findings.filter(
-    (finding) => finding.severity === "blocker" && finding.code !== "checklist.missing",
-  ).length;
-  const openIssues = missingCount + blockerCount;
+  const gate = readyGate(data);
+  const openIssues = gate.missing + gate.blockers;
 
   // Opening a case is read-only. Review starts with the first real action, so the measured
   // review time counts work, not glances at the queue. Every write carries the version the
@@ -444,7 +445,9 @@ export function DossierView({ caseId }: { caseId: string }) {
   const setStatus = (status: CaseStatus) => actions.update({ status });
   const canReady = data.status === "in_review" || data.status === "submitted";
   const markReady = async () => {
-    if (openIssues > 0) return setConfirmReady(true);
+    // The server refuses «pronta» until every required document is verified: say what is left
+    // instead of offering a step that can only fail.
+    if (!gate.ok) return setConfirmReady(true);
     // The button goes once the case is ready: the keyboard moves on to the next step, once
     // «Chiudi e archivia» is on screen.
     if (await setStatus("ready")) focusClose.current = true;
@@ -786,6 +789,7 @@ export function DossierView({ caseId }: { caseId: string }) {
             </Button>
           )}
         </p>
+        <ReadingsLine dossier={data} />
       </header>
       <ErasureRequestNotice
         dossier={data}
@@ -860,11 +864,16 @@ export function DossierView({ caseId }: { caseId: string }) {
               <h2 id="facts-title" className="sr-only">
                 Riepilogo
               </h2>
-              <dl className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2">
+              {/* Label and value on one line, rules only between lines: a list to read, not a
+                  spreadsheet of boxed cells. */}
+              <dl className="grid gap-x-8 sm:grid-cols-2">
                 {data.facts.map((fact) => (
-                  <div key={fact.label} className="bg-surface px-4 py-3">
-                    <dt className="text-[0.8125rem] text-ink-3">{fact.label}</dt>
-                    <dd className="mt-0.5 font-semibold">{fact.value}</dd>
+                  <div
+                    key={fact.label}
+                    className="flex items-baseline justify-between gap-4 border-b border-line py-2.5"
+                  >
+                    <dt className="min-w-0 text-sm text-ink-3">{fact.label}</dt>
+                    <dd className="text-end text-sm font-semibold">{fact.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -889,6 +898,7 @@ export function DossierView({ caseId }: { caseId: string }) {
         actions={actions}
       />
       <Dialog
+        destructive
         open={withdraw === "ask" || withdraw === "saving"}
         onOpenChange={(open) => {
           if (open || withdraw === "saving") return;
@@ -940,6 +950,7 @@ export function DossierView({ caseId }: { caseId: string }) {
         </div>
       </Dialog>
       <Dialog
+        destructive
         open={confirmClose}
         onOpenChange={setConfirmClose}
         returnFocusTo={closeReturn}
@@ -966,42 +977,36 @@ export function DossierView({ caseId }: { caseId: string }) {
       <Dialog
         open={confirmReady}
         onOpenChange={setConfirmReady}
-        // Once ready, the ready button is gone and closing comes next.
-        returnFocusTo={data.status === "ready" ? closeButton : readyButton}
-        title="Segnare come pronta anche se manca qualcosa?"
-        description={`${[
-          missingCount > 0 &&
-            (missingCount === 1
-              ? "Manca 1 documento obbligatorio"
-              : `Mancano ${missingCount} documenti obbligatori`),
-          blockerCount > 0 &&
-            (blockerCount === 1
-              ? "c'è 1 problema bloccante"
-              : `ci sono ${blockerCount} problemi bloccanti`),
-        ]
-          .filter(Boolean)
-          .join(" e ")}. Se la segni come pronta, al cittadino non arriva nessuna richiesta.`}
+        returnFocusTo={readyButton}
+        title="Non si può ancora segnare come pronta"
+        description={`${readyGateSentence(gate)} Diventa pronta quando ogni documento obbligatorio è verificato o segnato come non necessario.`}
       >
         <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setConfirmReady(false);
-              void openRequest();
-            }}
-          >
-            <Send className="size-4" aria-hidden />
-            Chiedi integrazione
+          <Button variant="secondary" onClick={() => setConfirmReady(false)}>
+            Annulla
           </Button>
-          <Button
-            loading={pending === "update"}
-            onClick={async () => {
-              if (!(await actions.update({ status: "ready" }))) return;
-              setConfirmReady(false);
-            }}
-          >
-            Segna comunque come pronta
-          </Button>
+          {firstToCheck && (
+            <Button
+              variant={gate.missing > 0 ? "secondary" : "primary"}
+              onClick={() => {
+                setConfirmReady(false);
+                actions.openDocument(firstToCheck);
+              }}
+            >
+              Controlla i documenti
+            </Button>
+          )}
+          {gate.missing > 0 && (
+            <Button
+              onClick={() => {
+                setConfirmReady(false);
+                void openRequest();
+              }}
+            >
+              <Send className="size-4" aria-hidden />
+              Chiedi integrazione
+            </Button>
+          )}
         </div>
       </Dialog>
       <ReuseDialog open={reuse} onOpenChange={setReuse} dossier={data} />
@@ -1092,6 +1097,32 @@ export function DossierView({ caseId }: { caseId: string }) {
 
 type Shortcuts = Partial<Record<"v" | "i" | "p" | "n", () => void>>;
 
+/**
+ * «Letti da Avanti 5 · confermati 2»: how much of the dossier is still Avanti's reading (the
+ * highlighter on the document names) and how much an operator has made theirs. Counts documents
+ * only, the one reading every dossier carries (see lib/console/readings.ts).
+ */
+function ReadingsLine({ dossier }: { dossier: CaseDossier }) {
+  const { read, confirmed } = readingCounts(dossier);
+  if (read === 0 || dossier.status === "intake") return null;
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-ink-3">
+      <span>
+        <span className="console-reading text-ink-2">Letti da Avanti</span>{" "}
+        <span className="tabular font-medium text-ink-2">{read}</span>{" "}
+        {read === 1 ? "documento" : "documenti"}
+        <span aria-hidden> · </span>
+        <span className="sr-only">, </span>
+        confermati <span className="tabular font-medium text-ink-2">{confirmed}</span>
+      </span>
+      {/* Marker for what is read, ink for what is confirmed: decorative, the words say it. */}
+      <span aria-hidden className="flex h-0.5 w-20 overflow-hidden rounded-full bg-marker">
+        <span className="h-full bg-ink" style={{ width: `${(confirmed / read) * 100}%` }} />
+      </span>
+    </p>
+  );
+}
+
 /** Single-key shortcuts for the steps every case goes through (listed under «?»). */
 const Dot = () => (
   <span aria-hidden className="text-ink-3">
@@ -1164,7 +1195,7 @@ function ActionDock({ children }: { children: React.ReactNode }) {
       ref={setDock}
       role="toolbar"
       aria-label="Azioni sulla pratica"
-      className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-dock"
+      className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-dock"
     >
       {children}
     </div>

@@ -53,7 +53,7 @@ test("after a request, the operator tells a phone-only citizen in their language
 
   await page.getByRole("button", { name: "Chiedi integrazione" }).first().click();
   await page
-    .getByRole("dialog", { name: "Chiedi un'integrazione" })
+    .getByRole("dialog", { name: "Chiedi integrazione" })
     .getByRole("button", { name: "Invia al cittadino" })
     .click();
 

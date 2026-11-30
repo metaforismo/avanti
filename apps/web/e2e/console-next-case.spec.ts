@@ -55,7 +55,7 @@ test("an operator goes through a filtered queue from case to case without the li
 
   // I asks the citizen for the rest; then the next case is the main way on.
   await page.keyboard.press("i");
-  const request = page.getByRole("dialog", { name: "Chiedi un'integrazione" });
+  const request = page.getByRole("dialog", { name: "Chiedi integrazione" });
   await request.getByRole("button", { name: "Invia al cittadino" }).click();
   await expect(request).toBeHidden();
   // No email: the console offers the WhatsApp/SMS message first.
