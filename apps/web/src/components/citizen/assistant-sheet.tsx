@@ -24,6 +24,7 @@ import {
   type Widen,
 } from "@/lib/citizen/messages-core";
 import type { View } from "@/lib/citizen/view";
+import { useReturnFocus } from "@/components/ui/return-focus";
 import { cn } from "@/lib/cn";
 import { AssistantAvatar, ChatBubble, Thinking } from "./chat-bubble";
 import { Composer } from "./composer";
@@ -55,6 +56,8 @@ export function AssistantSheet({
 }) {
   const assistant = useAssistant(token);
   const drag = useSheetDrag(() => onOpenChange(false));
+  // Back to «Aiuto» or «Chiedi all'assistente» on close, also after the first, lazy open.
+  const returnFocus = useReturnFocus();
   const { load, history } = assistant;
   const [desk, setDesk] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -83,6 +86,8 @@ export function AssistantSheet({
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim data-[state=closed]:animate-fade-out" />
         <Primitive.Content
+          onOpenAutoFocus={returnFocus.onOpenAutoFocus}
+          onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           className={cn(
             "fixed inset-0 z-50 flex animate-sheet-in flex-col bg-paper outline-none data-[state=closed]:animate-sheet-out",
             // A side panel next to the practice on larger screens, the whole screen on a phone;
@@ -124,7 +129,7 @@ export function AssistantSheet({
                     {m.assistant.empty}
                   </p>
                 </div>
-                <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface ring-1 ring-line">
+                <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line">
                   {suggestions.map((text) => (
                     <li key={text}>
                       <button
@@ -211,7 +216,9 @@ export function AssistantSheet({
                     className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-stamp ring-1 ring-line-strong transition-colors hover:bg-stamp-wash focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
                   >
                     <MessageCircleQuestion className="size-4" aria-hidden />
-                    {m.assistant.askDesk}
+                    {/* Under 360 px the short label keeps the chip on one line (design audit C15). */}
+                    <span className="max-[359px]:hidden">{m.assistant.askDesk}</span>
+                    <span className="min-[360px]:hidden">{m.assistant.askDeskShort}</span>
                   </button>
                 }
               />

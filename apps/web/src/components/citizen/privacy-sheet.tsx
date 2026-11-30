@@ -12,6 +12,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { CitizenCase, Language } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "./sheet";
+import { citizenDate } from "@/lib/citizen/dates";
 import { Notice } from "@/components/ui/notice";
 import { apiDownload, apiFetch, ApiRequestError } from "@/lib/api";
 import { zipComplete } from "@/lib/console/zip-complete";
@@ -24,11 +25,6 @@ import {
 } from "@/lib/citizen/messages-core";
 
 /** A date the citizen reads, in their language and in the CAF's time zone. */
-export function citizenDate(language: Language, iso: string) {
-  return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "Europe/Rome" }).format(
-    new Date(iso),
-  );
-}
 
 type Confirm = "delete" | "request" | null;
 
@@ -168,7 +164,7 @@ export function PrivacySheet({
               <Button
                 variant="secondary"
                 size="lg"
-                className="min-h-12 rounded-xl"
+                className="min-h-12 rounded-(--radius-touch)"
                 loading={pending === "copy"}
                 disabled={pending !== null}
                 onClick={() => void downloadCopy()}
@@ -180,7 +176,7 @@ export function PrivacySheet({
                 <Button
                   variant="secondary"
                   size="lg"
-                  className="min-h-12 rounded-xl text-danger"
+                  className="min-h-12 rounded-(--radius-touch) text-danger"
                   disabled={pending !== null}
                   onClick={() => setConfirm("delete")}
                 >
@@ -191,7 +187,7 @@ export function PrivacySheet({
                 <Button
                   variant="secondary"
                   size="lg"
-                  className="min-h-12 rounded-xl"
+                  className="min-h-12 rounded-(--radius-touch)"
                   disabled={pending !== null}
                   onClick={() => setConfirm("request")}
                 >
@@ -328,9 +324,8 @@ function FactRow({
 }) {
   return (
     <li className="flex items-center gap-3.5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-[0.75rem] bg-ok-wash text-ok">
-        <Icon className="size-5" aria-hidden />
-      </span>
+      {/* The icon stays, at 20 px and without a tile (design audit C2). */}
+      <Icon className="size-5 shrink-0 text-ok" aria-hidden />
       <span className="min-w-0">
         <span className="block text-sm text-ink-3">{label}</span>
         <span className={plain ? "block text-ink-2" : "block font-semibold text-ink"}>

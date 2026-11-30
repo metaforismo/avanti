@@ -75,6 +75,7 @@ export const it = {
     suggestPhoto: "Come faccio una buona foto?",
     suggestNext: "Cosa succede dopo?",
     askDesk: "Chiedi allo sportello",
+    askDeskShort: "Allo sportello",
     askDeskHint: "La legge un operatore del CAF: ti risponde qui o ti contatta.",
     askDeskSend: "Invia allo sportello",
     askDeskSent: "Domanda inviata allo sportello.",
@@ -142,7 +143,6 @@ export const it = {
     progressLabel: "Domande: {n} di {total}",
     remainingOne: "Ultima domanda",
     remainingMany: "Ancora circa {n} domande",
-    remainingRange: { other: "Ancora {min}–{max} domande" },
     remainingOpen: "Ora: {section}",
     remainingSteps: "Solo le domande che servono, passo dopo passo",
     remainingAtLeast: { one: "Ancora almeno una domanda", other: "Ancora almeno {n} domande" },
@@ -367,6 +367,16 @@ export const it = {
     rights:
       "Puoi chiedere a {org} di vedere o correggere i tuoi dati, di limitarne l'uso o di opporti. Se pensi che siano trattati male, puoi fare reclamo al Garante per la protezione dei dati personali.",
     fullNotice: "Informativa completa (in italiano)",
+  },
+  ticket: {
+    open: "Il tuo biglietto, numero {number}",
+    title: "Il tuo biglietto",
+    code: "Il tuo codice",
+    steps: "A che punto sei",
+    done: "Fatto",
+    now: "Adesso",
+    todo: "Da fare",
+    stamp: "Consegnata",
   },
   steps: {
     need: "Esigenza",

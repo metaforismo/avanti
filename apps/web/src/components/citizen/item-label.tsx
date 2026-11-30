@@ -3,8 +3,10 @@ import { ownerSuffix } from "@avanti/core/request-labels";
 import { Bidi } from "./bidi";
 
 /**
- * A checklist item in a sentence-like list: the title, then whose it is in parentheses, only when
- * the title does not name them already. Both isolated, for Italian terms inside Arabic titles.
+ * A checklist item in a list to take along: the title, then whose it is on a line of its own in
+ * 13 px ink-3, only when the title does not name them already (design audit C10: «(Prova)» at
+ * the end of every title read as part of the document's name). Both isolated, for Italian terms
+ * inside Arabic titles.
  */
 export function ItemLabel({ item }: { item: Pick<ChecklistItem, "title" | "memberName"> }) {
   const owner = ownerSuffix(item);
@@ -12,13 +14,8 @@ export function ItemLabel({ item }: { item: Pick<ChecklistItem, "title" | "membe
     <span className="min-w-0 break-words">
       <Bidi text={item.title} />
       {owner && (
-        <span className="text-ink-2">
-          {" "}
-          {/* Brackets and name wrap as one: «(Prova» on one line and «)» on the next reads as
-              two fragments in a right-to-left sentence. A long name may still wrap inside. */}
-          <span className={owner.length <= 28 ? "whitespace-nowrap" : undefined}>
-            (<bdi>{owner}</bdi>)
-          </span>
+        <span dir="auto" className="block text-[0.8125rem] text-ink-3">
+          {owner}
         </span>
       )}
     </span>

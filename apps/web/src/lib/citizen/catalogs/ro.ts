@@ -66,6 +66,7 @@ export const ro: M = {
     suggestPhoto: "Cum fac o fotografie bună?",
     suggestNext: "Ce urmează?",
     askDesk: "Întreabă la ghișeu",
+    askDeskShort: "La ghișeu",
     askDeskHint: "O citește un operator CAF: îți răspunde aici sau te contactează.",
     askDeskSend: "Trimite la ghișeu",
     askDeskSent: "Întrebare trimisă la ghișeu.",
@@ -138,11 +139,6 @@ export const ro: M = {
     progressLabel: "Întrebări: {n} din {total}",
     remainingOne: "Ultima întrebare",
     remainingMany: "Întrebări rămase: aproximativ {n}",
-    remainingRange: {
-      one: "Mai sunt {min}–{max} întrebări",
-      few: "Mai sunt {min}–{max} întrebări",
-      other: "Mai sunt {min}–{max} de întrebări",
-    },
     remainingOpen: "Acum: {section}",
     remainingSteps: "Doar întrebările necesare, pas cu pas",
     remainingAtLeast: {
@@ -375,6 +371,16 @@ export const ro: M = {
     rights:
       "Poți cere ca {org} să-ți arate sau să-ți corecteze datele ori să le limiteze folosirea, iar tu te poți opune. Dacă crezi că sunt prelucrate greșit, poți depune o plângere la Garante, autoritatea italiană pentru protecția datelor.",
     fullNotice: "Informarea completă (în italiană)",
+  },
+  ticket: {
+    open: "Bonul tău, numărul {number}",
+    title: "Bonul tău",
+    code: "Codul tău",
+    steps: "Unde ai ajuns",
+    done: "Gata",
+    now: "Acum",
+    todo: "De făcut",
+    stamp: "Predată",
   },
   steps: {
     need: "Nevoie",

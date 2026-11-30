@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, FileText, FolderCheck, Pencil, Users, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Pencil } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -15,6 +15,7 @@ import { Bidi } from "./bidi";
 import { ItemLabel } from "./item-label";
 import type { ContactDraft, StepProps } from "./citizen-app";
 import { rise } from "./motion";
+import { holdTicketOrigin } from "./ticket";
 
 type Errors = Partial<
   Record<"firstName" | "lastName" | "phone" | "contact" | "email" | "confirmed", string>
@@ -126,6 +127,8 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
       (event.currentTarget.elements.namedItem(target) as HTMLElement | null)?.focus();
       return;
     }
+    // The ticket in the header is about to come down to the page with its stamp.
+    holdTicketOrigin();
     await api.submit({
       contact: raw,
       confirmed: true,
@@ -148,9 +151,8 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
         <p className="mt-2 text-lg text-ink-2">{m.review.lead}</p>
       </div>
 
-      <ul {...rise(1, "divide-y divide-line rounded-xl bg-surface shadow-raised ring-1 ring-line")}>
+      <ul {...rise(1, "divide-y divide-line rounded-lg bg-surface ring-1 ring-line")}>
         <SummaryRow
-          icon={FileText}
           label={m.review.practice}
           value={data.practice?.name ?? "—"}
           onEdit={() => goTo("interview")}
@@ -158,7 +160,6 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
         />
         {data.household.length > 0 && (
           <SummaryRow
-            icon={Users}
             label={m.review.household}
             value={listOf(
               data.language,
@@ -169,7 +170,6 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           />
         )}
         <SummaryRow
-          icon={FolderCheck}
           label={m.review.documents}
           value={documentsProgress(data.language, counts, m)}
           onEdit={() => goTo("documents")}
@@ -178,7 +178,7 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
       </ul>
 
       {missing.length > 0 && (
-        <section {...rise(2, "rounded-xl bg-warn-wash p-5")}>
+        <section {...rise(2, "rounded-lg bg-warn-wash p-5")}>
           <h2 className="flex items-center gap-2 font-semibold text-warn">
             <AlertTriangle className="size-5" aria-hidden />
             {m.review.missingList}
@@ -186,10 +186,11 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           <ul className="mt-3 grid gap-2.5 text-ink">
             {shownMissing.map((item) => (
               <li key={item.id} className="flex gap-3">
-                {/* An empty circle, not a bullet: each is something still to do. */}
+                {/* An empty box, like the list to take to the desk: something still to do, not a
+                    choice (a circle read as a radio button). */}
                 <span
                   aria-hidden
-                  className="mt-1 size-4 shrink-0 rounded-full border-[1.5px] border-warn/60 bg-surface"
+                  className="mt-[0.1875rem] size-[1.125rem] shrink-0 rounded-xs border-[1.5px] border-line-field bg-surface"
                 />
                 <ItemLabel item={item} />
               </li>
@@ -319,7 +320,7 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
           loading={api.pending === "submit"}
           disabled={counts.checking > 0}
           aria-describedby={counts.checking > 0 ? "submit-wait" : undefined}
-          className="min-h-14 w-full rounded-xl text-[1.0625rem]"
+          className="ticket-btn min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem]"
         >
           {data.status === "needs_citizen" ? m.request.resend : m.review.submit}
         </Button>
@@ -329,23 +330,19 @@ export function ReviewStep({ api, data, m, goTo, draft, setDraft }: StepProps) {
 }
 
 function SummaryRow({
-  icon: Icon,
   label,
   value,
   onEdit,
   editLabel,
 }: {
-  icon: LucideIcon;
   label: string;
   value: string;
   onEdit: () => void;
   editLabel: string;
 }) {
   return (
+    // Label above, value below, as in the console: no icon tile.
     <li className="flex items-center gap-3.5 px-4 py-3.5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-[0.75rem] bg-stamp-wash text-stamp">
-        <Icon className="size-5" aria-hidden />
-      </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-ink-3">{label}</p>
         <p className="mt-0.5 font-semibold break-words">

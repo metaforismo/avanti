@@ -133,7 +133,7 @@ export function NeedStep({ api, data, m, token }: StepProps) {
         <h2 id="examples-label" className="mb-2 px-1 text-sm text-ink-3">
           {m.need.examplesLabel}
         </h2>
-        <ul className="divide-y divide-line overflow-hidden rounded-xl bg-surface shadow-raised ring-1 ring-line">
+        <ul className="divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line">
           {m.need.examples.map((example, index) => {
             const Icon = EXAMPLE_ICONS[index % EXAMPLE_ICONS.length]!;
             return (
@@ -144,9 +144,7 @@ export function NeedStep({ api, data, m, token }: StepProps) {
                   onClick={() => void send(example)}
                   className="group flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-start transition-[background-color,transform] duration-150 ease-(--ease-out) hover:bg-paper focus-visible:bg-paper focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none focus-visible:ring-inset active:scale-[0.985] active:bg-sunk disabled:opacity-50"
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-[0.75rem] bg-stamp-wash text-stamp">
-                    <Icon className="size-5" aria-hidden />
-                  </span>
+                  <Icon className="size-5 shrink-0 text-ink-3" aria-hidden />
                   <span className="min-w-0 flex-1 text-ink">{example}</span>
                   {/* A tap sends the sentence: a chevron, not the ↗ of a link leaving Avanti. */}
                   <ChevronRight
@@ -165,7 +163,7 @@ export function NeedStep({ api, data, m, token }: StepProps) {
           type="button"
           aria-expanded={showList}
           onClick={() => setShowList((v) => !v)}
-          className="flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-3.5 text-start font-semibold text-stamp ring-1 ring-line transition-[background-color,transform] duration-150 ease-(--ease-out) hover:bg-surface active:scale-[0.985] active:bg-stamp-wash"
+          className="flex min-h-14 w-full items-center gap-3 rounded-(--radius-touch) px-4 py-3.5 text-start font-semibold text-stamp ring-1 ring-line transition-[background-color,transform] duration-150 ease-(--ease-out) hover:bg-surface active:scale-[0.985] active:bg-stamp-wash"
         >
           <ListChecks className="size-5 shrink-0" aria-hidden />
           <span className="flex-1">{m.need.pick}</span>
@@ -210,7 +208,7 @@ function PracticePills({
                 `choose:${practice.id}`,
               )
             }
-            className="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface px-4 font-semibold text-stamp shadow-raised ring-1 ring-stamp/30 transition-[background-color,transform] duration-150 ease-(--ease-out) ring-inset hover:bg-stamp-wash active:scale-[0.96] disabled:opacity-60"
+            className="inline-flex min-h-12 items-center gap-2 rounded-full bg-surface px-4 font-semibold text-stamp ring-1 ring-stamp/30 transition-[background-color,transform] duration-150 ease-(--ease-out) ring-inset hover:bg-stamp-wash active:scale-[0.96] disabled:opacity-60"
           >
             {api.pending === `choose:${practice.id}` && <Spinner className="size-4" />}
             {practice.name}
@@ -287,7 +285,7 @@ function PracticeList({ api, data, m }: Pick<StepProps, "api" | "data" | "m">) {
                 )
               }
               className={cn(
-                "flex w-full items-start gap-3 rounded-md bg-surface p-4 text-start ring-1 ring-line-strong transition-colors ring-inset",
+                "flex w-full items-start gap-3 rounded-(--radius-touch) bg-surface p-4 text-start ring-1 ring-line-strong transition-colors ring-inset",
                 disabled ? "cursor-not-allowed opacity-60" : "hover:bg-sunk active:bg-stamp-wash",
               )}
             >

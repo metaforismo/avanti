@@ -66,6 +66,7 @@ export const bn: M = {
     suggestPhoto: "ভালো ছবি কীভাবে তুলব?",
     suggestNext: "এরপর কী হবে?",
     askDesk: "কাউন্টারে জিজ্ঞাসা করুন",
+    askDeskShort: "কাউন্টার",
     askDeskHint:
       "CAF-এর একজন অপারেটর এটি পড়বেন এবং এখানে উত্তর দেবেন বা আপনার সাথে যোগাযোগ করবেন।",
     askDeskSend: "কাউন্টারে পাঠান",
@@ -131,7 +132,6 @@ export const bn: M = {
     progressLabel: "প্রশ্ন: {total}টির মধ্যে {n}টি",
     remainingOne: "শেষ প্রশ্ন",
     remainingMany: "আর প্রায় {n}টি প্রশ্ন বাকি",
-    remainingRange: { other: "আরও {min}–{max}টি প্রশ্ন বাকি" },
     remainingOpen: "এখন: {section}",
     remainingSteps: "শুধু দরকারি প্রশ্ন, ধাপে ধাপে",
     remainingAtLeast: { other: "আরও অন্তত {n}টি প্রশ্ন বাকি" },
@@ -348,6 +348,16 @@ export const bn: M = {
     rights:
       "আপনি {org}-এর কাছে আপনার তথ্য দেখতে বা সংশোধন করতে, এর ব্যবহার সীমিত করতে বা আপত্তি জানাতে চাইতে পারেন। তথ্য ভুলভাবে ব্যবহার হচ্ছে মনে হলে, Garante-এ (ইতালির তথ্য সুরক্ষা কর্তৃপক্ষ) অভিযোগ করতে পারেন।",
     fullNotice: "সম্পূর্ণ বিজ্ঞপ্তি (ইতালীয় ভাষায়)",
+  },
+  ticket: {
+    open: "আপনার টিকিট, নম্বর {number}",
+    title: "আপনার টিকিট",
+    code: "আপনার কোড",
+    steps: "আপনি কোন ধাপে আছেন",
+    done: "সম্পন্ন",
+    now: "এখন",
+    todo: "বাকি",
+    stamp: "জমা হয়েছে",
   },
   steps: {
     need: "প্রয়োজন",

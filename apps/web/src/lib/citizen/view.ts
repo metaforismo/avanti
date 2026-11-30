@@ -71,11 +71,12 @@ export function interviewEstimate(progress: CitizenCase["progress"]): InterviewE
 }
 
 /**
- * A floor this high reads as a long road and says little: what lies behind «at least 16» can be
- * 16 questions or 400 (one per person, per account). Until it gets small the line says where the
- * citizen is instead; the bar still shows the way done.
+ * A count is said only when it is small and sure enough to help: «18–29 domande» after three
+ * answers read as a long road, and the range itself said the estimate was shaky (design audit
+ * C13). Above this the line says where the citizen is (the topic); the header's bar still shows
+ * the way done. Never a range.
  */
-export const OPEN_FLOOR = 8;
+export const OPEN_FLOOR = 5;
 
 /** What the step header says about the questions left, or null when there is nothing to say. */
 export function remainingText(
@@ -85,18 +86,13 @@ export function remainingText(
   section?: string,
 ) {
   if (!remaining) return null;
-  if (remaining.atLeast && remaining.min > OPEN_FLOOR)
+  if (remaining.max > OPEN_FLOOR)
     return section ? format(m.interview.remainingOpen, { section }) : m.interview.remainingSteps;
-  if (remaining.atLeast) return plural(language, remaining.min, m.interview.remainingAtLeast);
-  // In a range the noun agrees with the last number.
-  if (remaining.min !== remaining.max)
-    return plural(language, remaining.max, m.interview.remainingRange, {
-      min: remaining.min,
-      max: remaining.max,
-    });
-  return remaining.max === 1
-    ? m.interview.remainingOne
-    : format(m.interview.remainingMany, { n: remaining.max });
+  if (remaining.max === 1 && remaining.min === 1) return m.interview.remainingOne;
+  // An uncertain few: the floor, which is true («ancora almeno 3»), never «3–5».
+  if (remaining.atLeast || remaining.min !== remaining.max)
+    return plural(language, remaining.min, m.interview.remainingAtLeast);
+  return format(m.interview.remainingMany, { n: remaining.max });
 }
 
 /**
@@ -139,13 +135,32 @@ export function askedBefore(
 }
 
 /**
- * The last thing the assistant said is tagged with this question: the card under it shows the
- * official prompt in a compact line instead of a second title. It may have been the model's own
- * wording, so the card never drops the prompt.
+ * The last thing the assistant said is tagged with this question: the card under it holds the
+ * official prompt as its title, so the bubble must not say it again (design audit C5).
  */
 export function justAsked(turns: ConversationTurn[], questionId: string) {
   const last = turns.at(-1);
   return last?.role === "assistant" && last.questionId === questionId;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/**
+ * What an assistant turn adds to the question the card below already asks: the turn without the
+ * prompt («Grazie. Chi vive con te?» → «Grazie.»), or "" when it was only the prompt. A turn in
+ * the model's own words keeps them all: they may ask something else, and the card still shows
+ * the official question.
+ */
+export function besidePrompt(text: string, prompt: string) {
+  const whole = squash(text);
+  const asked = squash(prompt);
+  // «Bene, chi vive…»: the same question with a lowercase first letter is still the same.
+  const at = asked ? whole.toLocaleLowerCase().indexOf(asked.toLocaleLowerCase()) : -1;
+  if (at === -1) return text;
+  return `${whole.slice(0, at)} ${whole.slice(at + asked.length)}`
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/^[\s.,;:!?–—-]+|[\s,;:–—-]+$/g, "")
+    .trim();
 }
 
 /**

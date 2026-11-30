@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import type { ReactNode } from "react";
+import { useReturnFocus } from "@/components/ui/return-focus";
 import { cn } from "@/lib/cn";
 import "./citizen.css";
 import { useSheetDrag } from "./sheet-drag";
@@ -33,15 +34,20 @@ export function Sheet({
   const drag = useSheetDrag(() => {
     onOpenChange(false);
   });
+  // Opened from state (no Dialog.Trigger), often by a button whose sheet is still downloading:
+  // on close the keyboard goes back to that button, not to <body> (perf audit A1).
+  const focus = useReturnFocus();
 
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-50 animate-fade-in bg-scrim data-[state=closed]:animate-fade-out" />
         <Primitive.Content
+          onOpenAutoFocus={focus.onOpenAutoFocus}
+          onCloseAutoFocus={focus.onCloseAutoFocus}
           className={cn(
-            "cz-sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[1.75rem] bg-surface shadow-float outline-none",
-            "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-pop sm:rounded-xl sm:data-[state=closed]:animate-sink",
+            "cz-sheet-in fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-(--radius-sheet) bg-surface shadow-float outline-none",
+            "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:animate-pop sm:rounded-lg sm:data-[state=closed]:animate-sink",
             className,
           )}
         >

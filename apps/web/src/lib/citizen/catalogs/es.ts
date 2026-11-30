@@ -67,6 +67,7 @@ export const es: M = {
     suggestPhoto: "¿Cómo hago una buena foto?",
     suggestNext: "¿Qué pasa después?",
     askDesk: "Preguntar en la ventanilla",
+    askDeskShort: "Ventanilla",
     askDeskHint: "La leerá un operador del CAF: te responde aquí o te contacta.",
     askDeskSend: "Enviar a la ventanilla",
     askDeskSent: "Pregunta enviada a la ventanilla.",
@@ -135,7 +136,6 @@ export const es: M = {
     progressLabel: "Preguntas: {n} de {total}",
     remainingOne: "Última pregunta",
     remainingMany: "Quedan unas {n} preguntas",
-    remainingRange: { other: "Quedan {min}–{max} preguntas" },
     remainingOpen: "Ahora: {section}",
     remainingSteps: "Solo las preguntas necesarias, paso a paso",
     remainingAtLeast: {
@@ -363,6 +363,16 @@ export const es: M = {
     rights:
       "Puedes pedir a {org} ver o corregir tus datos, limitar su uso u oponerte. Si crees que se tratan mal, puedes reclamar ante el Garante, la autoridad italiana de protección de datos.",
     fullNotice: "Información completa (en italiano)",
+  },
+  ticket: {
+    open: "Tu ticket, número {number}",
+    title: "Tu ticket",
+    code: "Tu código",
+    steps: "En qué punto estás",
+    done: "Hecho",
+    now: "Ahora",
+    todo: "Pendiente",
+    stamp: "Entregado",
   },
   steps: {
     need: "Necesidad",

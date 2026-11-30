@@ -20,6 +20,7 @@ import { cn } from "@/lib/cn";
 import { documentCountsOf } from "@/lib/citizen/view";
 import type { View } from "./citizen-app";
 import { useInterviewShare } from "./interview-progress";
+import { TicketStub } from "./ticket";
 
 function useOnline() {
   return useSyncExternalStore(
@@ -48,12 +49,15 @@ export function CitizenHeader({
   view,
   api,
   onNavigate,
+  onOpenTicket,
 }: {
   data: CitizenCase;
   m: Widen<CitizenMessages>;
   view: View;
   api: CitizenCaseApi;
   onNavigate: (view: View | null) => void;
+  /** The stub of the citizen's ticket opens the whole ticket. */
+  onOpenTicket: () => void;
 }) {
   const online = useOnline();
   // Index of the furthest step the citizen may open: review becomes reachable with documents.
@@ -92,7 +96,7 @@ export function CitizenHeader({
   }, []);
 
   return (
-    <header ref={header} className="sticky top-0 z-30 bg-surface shadow-[0_1px_0_var(--line)]">
+    <header ref={header} className="sticky top-0 z-30 border-b border-line bg-surface">
       <div className="mx-auto flex max-w-xl items-center gap-2.5 px-5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5">
         <div className="min-w-0 flex-1">
           <p
@@ -155,70 +159,87 @@ export function CitizenHeader({
         </DropdownMenu.Root>
       </div>
 
-      {view !== "submitted" && view !== "need" && (
-        <nav
-          aria-label={format(m.status.progress, { n: Math.round(data.progress.percent) })}
-          className="mx-auto max-w-xl px-5 pb-2"
-        >
-          <ol className="flex gap-1.5">
-            {STEPS.map((step, i) => {
-              const canGo = i <= reached && i !== activeIndex;
-              return (
-                <li key={step.view} className="min-w-0 flex-1">
-                  <button
-                    type="button"
-                    disabled={!canGo}
-                    onClick={() => onNavigate(step.view)}
-                    aria-current={i === activeIndex ? "step" : undefined}
-                    className="group block min-h-11 w-full py-1 text-start disabled:cursor-default [@media(max-height:640px)]:min-h-6 [@media(max-height:640px)]:py-2.5"
-                  >
-                    {/* The fill grows from the start edge when a step is reached: transform
-                        only, mirrored in RTL. */}
-                    <span className="block h-1 overflow-hidden rounded-full bg-sunk">
-                      <span
-                        style={
-                          i === activeIndex ? { transform: `scaleX(${activeFill})` } : undefined
-                        }
-                        className={cn(
-                          "block h-full origin-left rounded-full transition-[transform,background-color] duration-500 ease-(--ease-out) rtl:origin-right",
-                          i === activeIndex
-                            ? "bg-stamp"
-                            : i < reached
-                              ? "scale-x-100 bg-ok"
-                              : "scale-x-0 bg-stamp",
-                        )}
-                      />
-                    </span>
-                    {i === activeIndex &&
-                      view === "interview" &&
-                      data.progress.questionsTotal > 0 && (
-                        <span className="sr-only">
-                          {format(m.interview.progressLabel, {
-                            n: data.progress.questionsAnswered,
-                            total: data.progress.questionsTotal,
-                          })}
-                        </span>
-                      )}
-                    {/* On a short screen (320×568) the bar alone says where the citizen is: the
-                        labels give their 28 px back to the content. */}
-                    <span
-                      className={cn(
-                        "mt-1.5 flex items-center gap-1 truncate text-sm [@media(max-height:640px)]:sr-only",
-                        i === activeIndex ? "font-semibold text-ink" : "text-ink-3",
-                        canGo && "group-hover:text-ink",
-                      )}
+      {/* The ticket taken at «Inizia» and the road ahead. Once sent, the ticket is on the page. */}
+      {view !== "submitted" && (
+        <div className="mx-auto flex max-w-xl items-center gap-3 px-5 pb-2">
+          <TicketStub data={data} m={m} onOpen={onOpenTicket} />
+          <nav
+            aria-label={format(m.status.progress, { n: Math.round(data.progress.percent) })}
+            className="min-w-0 flex-1"
+          >
+            <ol className="flex gap-1.5">
+              {STEPS.map((step, i) => {
+                const canGo = i <= reached && i !== activeIndex;
+                return (
+                  <li key={step.view} className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      disabled={!canGo}
+                      onClick={() => onNavigate(step.view)}
+                      aria-current={i === activeIndex ? "step" : undefined}
+                      className="group block min-h-11 w-full py-1 text-start disabled:cursor-default [@media(max-height:640px)]:min-h-6 [@media(max-height:640px)]:py-2.5"
                     >
-                      {i < activeIndex && (
-                        <Check className="size-3.5 shrink-0 text-ok" strokeWidth={3} aria-hidden />
-                      )}
-                      <span className="min-w-0 truncate">{m.steps[step.key]}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+                      {/* The fill grows from the start edge when a step is reached: transform
+                        only, mirrored in RTL. */}
+                      <span className="block h-1 overflow-hidden rounded-full bg-sunk">
+                        <span
+                          style={
+                            i === activeIndex ? { transform: `scaleX(${activeFill})` } : undefined
+                          }
+                          className={cn(
+                            "block h-full origin-left rounded-full transition-[transform,background-color] duration-500 ease-(--ease-out) rtl:origin-right",
+                            i === activeIndex
+                              ? "bg-stamp"
+                              : i < reached
+                                ? "scale-x-100 bg-ok"
+                                : "scale-x-0 bg-stamp",
+                          )}
+                        />
+                      </span>
+                      {i === activeIndex &&
+                        view === "interview" &&
+                        data.progress.questionsTotal > 0 && (
+                          <span className="sr-only">
+                            {format(m.interview.progressLabel, {
+                              n: data.progress.questionsAnswered,
+                              total: data.progress.questionsTotal,
+                            })}
+                          </span>
+                        )}
+                      {/* On a short screen (320×568) the bar alone says where the citizen is: the
+                        labels give their 28 px back to the content. */}
+                      <span
+                        className={cn(
+                          "mt-1.5 flex items-center gap-1 truncate text-sm [@media(max-height:640px)]:sr-only",
+                          i === activeIndex ? "font-semibold text-ink" : "text-ink-3",
+                          canGo && "group-hover:text-ink",
+                        )}
+                      >
+                        {i < activeIndex && (
+                          <Check
+                            className="size-3.5 shrink-0 text-ok"
+                            strokeWidth={3}
+                            aria-hidden
+                          />
+                        )}
+                        {/* Beside the ticket a step already done says it with its tick: its name
+                          would only be cut. Screen readers still hear it. */}
+                        <span
+                          className={cn(
+                            "min-w-0 truncate",
+                            i < activeIndex && "max-[429px]:sr-only",
+                          )}
+                        >
+                          {m.steps[step.key]}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        </div>
       )}
 
       {api.languageError && (

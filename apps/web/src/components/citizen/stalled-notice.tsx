@@ -45,3 +45,28 @@ export function StalledNotice({
     </>
   );
 }
+
+/**
+ * The server's page is readable at once but inert until React runs (citizen-app.tsx): on a slow
+ * network a tap did nothing and said nothing. A thin line runs along the top edge meanwhile (from
+ * 400 ms on, so a fast load never shows it) and a screen reader hears that the page is loading;
+ * both go the moment the page answers. No full-screen spinner: the text is already there to read.
+ */
+export function ArrivingLine({ label }: { label: string }) {
+  const hydrated = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+  if (hydrated) return null;
+  return (
+    <div
+      role="status"
+      data-arriving
+      className="cz-arriving pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] overflow-hidden bg-stamp-wash"
+    >
+      <span aria-hidden className="block h-full w-2/5 bg-stamp" />
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}

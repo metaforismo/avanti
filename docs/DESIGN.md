@@ -228,16 +228,24 @@ Console e cittadino:
   all'apertura della pagina (`components/ui/use-changed.ts`).
 - Passaggi del cittadino (`citizen.css`, caricato solo dal flusso del cittadino): il passo entra
   con una dissolvenza (`cz-step`, 180 ms) e i suoi blocchi salgono di 14 px uno dopo l'altro
-  (`cz-in`, 420 ms, 55 ms tra l'uno e l'altro, al massimo sei: `rise(i)` in `motion.ts`).
-  Tornare indietro li fa scendere dall'alto (`--step-dir`). Verticale di proposito: uno
-  slittamento laterale manda la pagina del telefono in scorrimento orizzontale per tutta la sua
-  durata. Il contenitore che si anima sposta anche i figli `fixed`: le barre in basso dei passaggi
-  vanno in un portale (`createPortal` su `body`) con `lang` e `dir` propri. Con movimento ridotto
-  restano solo 150 ms di dissolvenza, senza ritardi.
+  (`cz-in`, 420 ms, 55 ms tra l'uno e l'altro, al massimo sei: `rise(i)` in `motion.ts`). Il
+  primo blocco (`rise(0)`, `cz-lcp`) sale senza partire trasparente e senza aspettare: è ciò che
+  il telefono dipinge per primo (LCP); il passo che arriva già disegnato dal server non rifà la
+  dissolvenza. Tornare indietro li fa scendere dall'alto (`--step-dir`). Verticale di proposito:
+  uno slittamento laterale manda la pagina del telefono in scorrimento orizzontale per tutta la
+  sua durata. Il contenitore che si anima sposta anche i figli `fixed`: le barre in basso dei
+  passaggi vanno in un portale (`createPortal` su `body`) con `lang` e `dir` propri. Con
+  movimento ridotto restano solo 150 ms di dissolvenza, senza ritardi.
 - Conferme: `cz-pop` (460 ms, piccolo rimbalzo) con `cz-ring`, un anello che esce dal segno una
-  volta sola (scala e opacità, colore da `--cz-ring-color`): la voce che diventa pronta, la
-  pratica inviata. Il biglietto con il codice entra con `cz-ticket` (640 ms, si assesta con una
-  piccola rotazione). Un segno che c'era già all'apertura non si anima (`useChanged`).
+  volta sola (scala e opacità, colore da `--cz-ring-color`): la voce che diventa pronta. La
+  pratica inviata è il biglietto che scende dall'header (FLIP, 420 ms) e il timbro `cz-stamp`
+  (520 ms); senza un mozzicone da cui partire il biglietto entra con `cz-ticket` (640 ms, si
+  assesta con una piccola rotazione) e il timbro arriva dopo 780 ms. Un segno che c'era già
+  all'apertura non si anima (`useChanged`, e il biglietto di una pratica riaperta).
+- Risposta toccata (C16): il tasto si riempie di `stamp-wash` con la spunta subito; lo spinner
+  compare solo dopo 300 ms (`cz-late`); la bolla nuova arriva dal punto in cui c'era la parola
+  toccata (FLIP, 280 ms, `transform` e un'opacità da 0,5) mentre la scheda nuova sale con
+  `animate-rise`. Con movimento ridotto la bolla compare e basta.
 - Fogli (`components/citizen/sheet.tsx`, `sheet-drag.ts`): sul telefono salgono dal bordo (340 ms,
   `--ease-drawer`) e seguono il dito 1:1 verso il basso dalla maniglia o dal titolo, mai dal
   contenuto che scorre; al rilascio si chiudono per distanza (> 110 px) o velocità (> 0,6 px/ms),
@@ -274,28 +282,28 @@ solo in opacità (`data-reveal="fade"`, 300 ms); FAQ e footer sono già lì. Un 
 orchestrato per sezione: i quattro campi uno dopo l'altro (80 ms), le parti della console, la
 cifra del picco. In stampa tutto è visibile e fermo, l'header non è fisso.
 
-| Classe / attributo                     | Cosa fa                                                                       |
-| -------------------------------------- | ----------------------------------------------------------------------------- |
-| `hero-in` + `--d`                      | Entrata al caricamento, da CSS (non aspetta l'idratazione), 700 ms            |
-| `t-hero`                               | Titolo dell'hero accanto al palco da 900 px, misurato sulla sua colonna       |
-| `stage-open` / `stage-settle`          | Il palco dell'hero sale; il suo contenuto si assesta dalla scala 1,06         |
-| `marker-draw`                          | Evidenziatore tracciato sotto una parola di un titolo (`scaleX`)              |
-| `data-reveal`                          | Sale di 22 px e compare quando entra in vista, una volta (`--reveal-delay`)   |
-| `data-reveal="stagger"`                | Lo stesso per i figli, 80 ms l'uno dall'altro (massimo 300 ms)                |
-| `data-reveal="fade"`                   | Compare solo in opacità (300 ms): il testo che segue un titolo                |
-| `data-demo="static"`                   | La demo prima di React: finita nell'HTML, disegnata vuota, finita da sé a 8 s |
-| `peak-range`                           | Il cursore del picco: binario 6 px, pomello `marker` 24 px, 44 px di tocco    |
-| `call-word`                            | «Avanti» della chiusura, misurato sulla cornice: la riempie da bordo a bordo  |
-| `ticket` / `ticket-btn` / `ticket-dot` | Il biglietto ritagliato: campo, pulsante, punto elenco (vedi Landing)         |
-| `coupon-stub` / `coupon-body`          | Le due metà del tagliando del pilota, ognuna con mezza tacca                  |
-| `stage-cut`                            | La tacca del biglietto ritagliata nel bordo sinistro del palco dell'hero      |
-| `flow-dot` / `flow-pulse`              | Passaggio cittadino → fascicolo: un punto per fatto, freccia Avanti           |
-| `land-flash`                           | La riga del fascicolo che riceve un fatto lampeggia di giallo                 |
-| `stamp-press` / `tick-in`              | Timbro premuto con piccolo rimbalzo; spunta che compare in scala              |
-| `field-card`                           | Nei quattro campi la scheda sale di 6 px sotto il puntatore (150 ms)          |
-| `swap` + `data-off`                    | Le parti della console si scambiano: dissolvenza di 300 ms e 10 px di salita  |
-| `call-band`                            | La chiusura: campo e parola si scambiano i colori a hover e focus             |
-| `menu-sheet` / `menu-item`             | Menu mobile: dissolvenza 150 ms, voci che salgono di 8 px (40 ms l'una)       |
+| Classe / attributo                     | Cosa fa                                                                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero-in` + `--d`                      | Entrata al caricamento, da CSS (non aspetta l'idratazione), 700 ms                                                                                |
+| `t-hero`                               | Titolo dell'hero accanto al palco da 900 px, misurato sulla sua colonna                                                                           |
+| `stage-open` / `stage-settle`          | Il palco dell'hero sale; il suo contenuto si assesta dalla scala 1,06                                                                             |
+| `marker-draw`                          | Evidenziatore tracciato sotto una parola di un titolo (`scaleX`)                                                                                  |
+| `data-reveal`                          | Sale di 22 px e compare quando entra in vista, una volta (`--reveal-delay`)                                                                       |
+| `data-reveal="stagger"`                | Lo stesso per i figli, 80 ms l'uno dall'altro (massimo 300 ms)                                                                                    |
+| `data-reveal="fade"`                   | Compare solo in opacità (300 ms): il testo che segue un titolo                                                                                    |
+| `data-demo="static"`                   | La demo prima di React: finita nell'HTML, disegnata vuota, finita da sé a 8 s                                                                     |
+| `peak-range`                           | Il cursore del picco: binario 6 px, pomello `marker` 24 px, 44 px di tocco                                                                        |
+| `call-word`                            | «Avanti» della chiusura, misurato sulla cornice: la riempie da bordo a bordo                                                                      |
+| `ticket` / `ticket-btn` / `ticket-dot` | Il biglietto ritagliato: campo, pulsante, punto elenco (vedi Landing). Stanno in `components/brand/ticket.css`, condiviso con console e cittadino |
+| `coupon-stub` / `coupon-body`          | Le due metà del tagliando del pilota, ognuna con mezza tacca                                                                                      |
+| `stage-cut`                            | La tacca del biglietto ritagliata nel bordo sinistro del palco dell'hero                                                                          |
+| `flow-dot` / `flow-pulse`              | Passaggio cittadino → fascicolo: un punto per fatto, freccia Avanti                                                                               |
+| `land-flash`                           | La riga del fascicolo che riceve un fatto lampeggia di giallo                                                                                     |
+| `stamp-press` / `tick-in`              | Timbro premuto con piccolo rimbalzo; spunta che compare in scala                                                                                  |
+| `field-card`                           | Nei quattro campi la scheda sale di 6 px sotto il puntatore (150 ms)                                                                              |
+| `swap` + `data-off`                    | Le parti della console si scambiano: dissolvenza di 300 ms e 10 px di salita                                                                      |
+| `call-band`                            | La chiusura: campo e parola si scambiano i colori a hover e focus                                                                                 |
+| `menu-sheet` / `menu-item`             | Menu mobile: dissolvenza 150 ms, voci che salgono di 8 px (40 ms l'una)                                                                           |
 
 I reveal partono dopo l'idratazione (`lib/site/reveal.ts`): un attributo aggiunto prima
 all'HTML del server è un errore di idratazione. Quello che è già a schermo viene segnato come
@@ -334,33 +342,75 @@ del sito stanno in `components/landing`, gli oggetti di brand in `components/bra
 ### Cittadino
 
 Un'app, non un sito: un compito per schermo, l'azione principale sotto il pollice, nessun
-paragrafo che ripete il titolo.
+paragrafo che ripete il titolo. Dal 30 novembre 2026 sta sulla stessa carta del sito e della
+console (revisione di dicembre, C2–C16, T1, T2, idea C): niente ombre a riposo, un solo
+biglietto come primaria, una scala di raggi.
 
-| Pattern                  | Dove                                    | Regola                                                                                                                                                                                                                                               |
-| ------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Barra d'azione in basso  | sportello («Inizia»), documenti         | `fixed`, `shadow-dock`, safe area; dentro il `<form>` se invia; il consenso sta nella barra sopra il tasto che sblocca; sotto 640 px d'altezza solo il tasto                                                                                         |
-| Controlli dell'header    | aiuto, lingua                           | Pillole piene (`bg-stamp-wash` / `bg-sunk`) alte 44 px, scendono a 0,96; padding superiore con `safe-area-inset-top`                                                                                                                                 |
-| Avanzamento              | header dei passaggi                     | Tre segmenti con `scale-x` da `origin-left` (`rtl:origin-right`), verdi i passi fatti; quello attivo si riempie in proporzione (risposte, documenti pronti); nessuna seconda barra nel passo; sotto 640 px d'altezza senza etichette                 |
-| Scelta a pillola         | lingua, ruolo della persona             | `stamp-wash` + anello `stamp` + spunta, mai nero pieno; nessuna preselezione; la pillola della lingua tiene la direzione della pagina, il nome in `<bdi lang>`                                                                                       |
-| Voce della checklist     | documenti                               | Segno tondo a inizio scheda (tratteggiato da fare, pieno `ok` pronto, `warn` da rivedere) + riga di stato colorata sotto il titolo                                                                                                                   |
-| Caricamento              | voce della checklist                    | Stessa coppia su ogni voce da fare: sul telefono «Scatta una foto» `tinted` e «Scegli un file» neutro, alti 48 px, in colonna sotto i 400 px; col mouse «Carica»; sulle voci pronte il link «Aggiungi una pagina»                                    |
-| Biglietto della pratica  | inviata                                 | Fondo `stamp`, tacche `paper`, freccia `marker` a fine riga (specchiata in RTL), codice in mono `dir="ltr"`                                                                                                                                          |
-| Mancanti da portare      | inviata                                 | Caselle vuote da 18 px (raggio 4, bordo `line-field`), non puntini: sono cose ancora da fare                                                                                                                                                         |
-| Bolla del cittadino      | conversazione, aiuto, «Cosa devi fare?» | `bg-stamp`, angolo d'origine stretto (`rounded-ee-md`); la domanda è una didascalia di una riga, la risposta 17 px semibold; in bolla solo l'ultimo scambio, il resto in «Le tue risposte»; la frase del cittadino resta anche se Avanti non capisce |
-| Foglio                   | dialoghi sul telefono                   | Maniglia di 40 × 6 px, raggio 28 px, trascinabile verso il basso (vedi Motion); argomenti separati da filetti, non da spazio                                                                                                                         |
-| Profondità               | tutto il flusso                         | Ciò che aspetta il cittadino si solleva (`bg-surface` + `shadow-raised`, raggio `xl`); ciò che è fatto resta piatto (solo anello `line`)                                                                                                             |
-| Piastrella icona         | sportello, riepilogo, inviata           | 40 px, raggio 12 px, fondo `stamp-wash` e icona `stamp` (`ok-wash` per la privacy): sostituisce i punti elenco                                                                                                                                       |
-| Scelta con segno         | domande                                 | Cerchio a inizio riga che si riempie con la spunta (`aria-pressed`); Sì/No sono due tasti affiancati alti 64 px; più risposte: casella                                                                                                               |
-| Spiegazioni dopo i tasti | domande                                 | «Perché te lo chiediamo» e «Chiedi all'assistente» stanno sotto le risposte: il pollice arriva prima ai tasti                                                                                                                                        |
-| Sezione per persona      | documenti                               | Iniziale in un cerchio `folder`, nome, contatore a pillola (`ok-wash` con spunta quando la persona è a posto)                                                                                                                                        |
-| Foto in arrivo           | documenti                               | Miniatura reale con velo e avanzamento, vedi Motion                                                                                                                                                                                                  |
-| Composer                 | conversazione                           | Fissa sotto il pollice; con una scheda attiva è una pillola da 48 px che si apre al tocco; dopo un turno l'ultimo tasto della scheda si ferma sopra di lei (`--citizen-dock`, `scroll-padding-bottom`)                                               |
-| Riga dell'assistente     | prima di «Ho capito così»               | Una riga sola («Ecco cosa ho capito: controlla qui sotto.»): i dati stanno solo nella scheda                                                                                                                                                         |
-| Testo misto              | tutto il flusso in arabo                | Termini italiani nelle frasi tradotte isolati con `<Bidi>` (parentesi comprese, su una riga se corti); valori di `format()` tra FSI/PDI; citazioni del cittadino su una riga propria con `dir="auto"`                                                |
-| Voce appena pronta       | documenti                               | Resta dov'è (ordine congelato per la visita) con la spunta `cz-pop`; la spiegazione resta 1,2 s e sfuma in 200 ms, poi la scheda si compatta                                                                                                         |
-| «I tuoi dati»            | foglio della privacy                    | In testa chi li vede e fino a quando, subito sotto «Scarica la copia» e «Cancella», il resto in `details` chiusi                                                                                                                                     |
-| Biglietto con strappo    | inviata                                 | Due metà separate da una linea tratteggiata con le due tacche; sopra il codice, sotto la pratica e la freccia; ombra del colore `stamp`                                                                                                              |
-| Identità dello sportello | intestazione dei passi, ingresso        | Nome del CAF su due righe al massimo (mai troncato con «…»); all'ingresso l'iniziale della prima parola che distingue (non «CAF», «Patronato», «Centro», «di»)                                                                                       |
+**Carta piatta.** Le schede posano sulla carta: `bg-surface` con anello `line`; ciò che aspetta
+un tocco (la scheda della domanda, «Ho capito così», la voce da caricare) ha l'anello
+`line-strong`: la profondità la fa il peso del bordo, non un'ombra. L'ombra resta solo a ciò che
+sta sopra il contenuto: fogli e menu (`shadow-float`), il composer fisso e la sua pillola
+(`shadow-float`), le barre in basso (`shadow-dock`). Niente bagliori colorati, niente piastrelle
+con icona.
+
+**Raggi** (`citizen.css`): 12 per i tasti da toccare (48–56 px, `rounded-(--radius-touch)`), 16
+per le schede (`rounded-lg`), 24 per i fogli dal basso (`rounded-t-(--radius-sheet)`), pillola
+per chip, composer e controlli dell'header. Nessun valore libero.
+
+**Il biglietto del cittadino** (`components/citizen/ticket.tsx`, `ticket-sheet.tsx`). Allo
+sportello il numero si prende all'inizio e si tiene in mano: qui pure.
+
+- **Mozzicone nell'header**, dal primo passo dopo «Inizia» fino all'invio, all'inizio della riga
+  dei passi: 28 px a schermo, 44 al dito. Dice il numero come lo chiama «Avanti!» nella console
+  (iniziale dello sportello e ultime tre cifre del codice, «M 017»: stessa regola,
+  `lib/citizen/ticket.test.ts` le tiene insieme) e, da quando c'è la lista, i documenti pronti
+  su quelli obbligatori («2/7»). Nome accessibile: «Il tuo biglietto, numero M 017. 2 di 7
+  pronti». Accanto al biglietto un passo già fatto si dice con la sola spunta sotto i 430 px.
+- **Foglio del biglietto**: il pass intero (sportello e organizzazione, numero, «Il tuo codice»
+  in Atkinson Mono `dir="ltr"` su una riga anche a 320 px, perforazione con le due tacche,
+  pratica), poi «A che punto sei» con i quattro passi come li vede il server (fatto, adesso, da
+  fare; «0 di 7 pronti» sotto «Documenti») e la scadenza del link con «Copia il link».
+- **All'invio** lo stesso biglietto scende dall'header al centro dello schermo (FLIP, 420 ms
+  `--ease-in-out`, solo `transform`) e riceve il timbro «Consegnata» (`cz-stamp`, 520 ms, 460 ms
+  dopo): è la conferma, al posto della spunta verde. Il timbro è nel giallo `marker` sul blu
+  (6,6:1), ruotato di −8°, nella lingua del caso; il titolo «Fatto. La pratica è allo sportello.»
+  lo dice in parole. Riaprendo la pagina il biglietto e il timbro sono già lì; con movimento
+  ridotto niente volo e timbro già posato.
+- Dati usati, solo quelli che il caso ha (`CitizenCase`): `reference`, `office.name`,
+  `organization.name`, `practice.name`, `step`, `checklist` e `documents` (per i conteggi),
+  `expiresAt`. Senza sportello il numero è solo cifre; senza pratica la seconda metà dice
+  «Esigenza».
+
+| Pattern                  | Dove                                    | Regola                                                                                                                                                                                                                                                                                         |
+| ------------------------ | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Primaria                 | ogni schermo                            | Una sola per schermo ed è il biglietto (`ticket-btn` di `components/brand/ticket.css`, tacche da 6 px, 56 px, raggio 12): «Inizia», «Sì, è giusto», «Conferma il nucleo», «Continua», «Vai al riepilogo» quando non manca nulla, «Invia allo sportello». Sì/No restano tasti di scelta         |
+| Barra d'azione in basso  | sportello («Inizia»), documenti         | `fixed`, `shadow-dock`, safe area; dentro il `<form>` se invia; il consenso sta nella barra sopra il tasto che sblocca (casella quadrata da 22 px, raggio 6); sotto 640 px d'altezza solo il tasto                                                                                             |
+| Controlli dell'header    | aiuto, lingua                           | Pillole piene (`bg-stamp-wash` / `bg-sunk`) alte 44 px, scendono a 0,96; padding superiore con `safe-area-inset-top`                                                                                                                                                                           |
+| Header                   | dal QR dello sportello all'invio        | Uno solo: nome del CAF su due righe al massimo e sede, poi «Aiuto» e lingua dove servono; filetto `line` sotto, non un'ombra. Avanti firma in fondo alla pagina, accanto a «I tuoi dati e la privacy» (marchio e «Avanti» a 13 px): lo sportello è del CAF                                     |
+| Avanzamento              | header dei passaggi                     | Il mozzicone del biglietto, poi tre segmenti con `scale-x` da `origin-left` (`rtl:origin-right`), verdi i passi fatti; quello attivo si riempie in proporzione; nessuna seconda barra nel passo; sotto 640 px d'altezza senza etichette                                                        |
+| Domande che mancano      | conversazione                           | Mai un intervallo: oltre cinque l'argomento («Ora: Casa»), sotto il minimo certo («Ancora almeno 3 domande»), poi «Ancora circa 2 domande», «Ultima domanda» (`remainingText`)                                                                                                                 |
+| Scelta a pillola         | lingua, ruolo della persona             | `stamp-wash` + anello `stamp` + spunta, mai nero pieno né ombra; nessuna preselezione; la pillola della lingua tiene la direzione della pagina, il nome in `<bdi lang>`                                                                                                                        |
+| Voce della checklist     | documenti                               | Segno tondo da 32 px (tratteggiato da fare, pieno `ok` pronto, `warn` da rivedere) in riga con il titolo e lo stato («Da caricare» in `warn`); la descrizione sempre intera, con «Dove lo trovo» in fondo alla stessa riga; i due tasti di caricamento dividono una riga e vanno a capo interi |
+| Documenti, testa         | documenti                               | «0 di 7 pronti» in parole a 15 px `tabular` sotto il titolo, `ok` con la spunta quando tutto è pronto: la sola barra è il segmento dell'header                                                                                                                                                 |
+| Consigli per la foto     | documenti                               | Sotto la prima voce da fare (così quella voce sta nel primo schermo anche a 320×568), aperti finché non c'è nessun documento, poi una riga da 48 px; con tutto pronto scendono prima di «Carica un altro documento»                                                                            |
+| Caricamento              | voce della checklist                    | Sul telefono «Scatta una foto» `tinted` e «Scegli un file» neutro, alti 48 px; col mouse «Carica»; sulle voci pronte il link «Aggiungi una pagina»                                                                                                                                             |
+| Mancanti da portare      | riepilogo e inviata                     | Le stesse caselle vuote da 18 px (raggio 4, bordo `line-field`) in «Cosa manca» e «Porta anche questi»: sono cose da fare, non scelte. La persona su una riga sua a 13 px `ink-3`                                                                                                              |
+| Bolla del cittadino      | conversazione, aiuto, «Cosa devi fare?» | `bg-stamp`, angolo d'origine stretto (`rounded-ee-md`); la domanda è una didascalia di una riga, la risposta 17 px semibold; in bolla solo l'ultimo scambio, il resto in «Le tue risposte»; la frase del cittadino resta anche se Avanti non capisce                                           |
+| Domanda una volta        | conversazione                           | La domanda si legge solo nel titolo della scheda: la bolla dell'assistente che l'ha posta tiene solo ciò che ha detto in più (`besidePrompt`) e sparisce se era solo la domanda; parole diverse del modello restano intere                                                                     |
+| Foglio                   | dialoghi sul telefono                   | Maniglia di 40 × 6 px, raggio 24 px, trascinabile verso il basso (vedi Motion); argomenti separati da filetti; alla chiusura il focus torna a chi l'ha aperto anche se il foglio è stato scaricato al primo tocco (`useReturnFocus`)                                                           |
+| Icona di riga            | sportello, inviata, privacy, esempi     | 20 px in `ink-3` (in `ok` nella privacy) accanto alla frase, senza fondo: le piastrelle da 40 px non ci sono più                                                                                                                                                                               |
+| Riepilogo                | invio                                   | Etichetta sopra e valore sotto, come la console, e «Modifica» in fondo alla riga                                                                                                                                                                                                               |
+| Scelta con segno         | domande                                 | Cerchio a inizio riga che si riempie con la spunta (`aria-pressed`); Sì/No sono due tasti affiancati alti 64 px; più risposte: casella                                                                                                                                                         |
+| Spiegazioni dopo i tasti | domande                                 | «Perché te lo chiediamo» e «Chiedi all'assistente» stanno sotto le risposte: il pollice arriva prima ai tasti                                                                                                                                                                                  |
+| Sezione per persona      | documenti                               | Iniziale in un cerchio `folder`, nome, contatore a pillola (`ok-wash` con spunta quando la persona è a posto)                                                                                                                                                                                  |
+| Foto in arrivo           | documenti                               | Miniatura reale con velo e avanzamento, vedi Motion                                                                                                                                                                                                                                            |
+| Composer                 | conversazione                           | Fissa sotto il pollice; con una scheda attiva è una pillola da 48 px che si apre al tocco (sotto 360 px «Scrivi qui…», stesso nome accessibile); dopo un turno l'ultimo tasto della scheda si ferma sopra di lei (`--citizen-dock`, `scroll-padding-bottom`)                                   |
+| «Ho capito così»         | conversazione                           | X da 32 px in un bersaglio da 44, tutte uguali a riposo, anello solo con la tastiera; domande a 15 px `ink-2`, risposte a 17 px semibold; sotto 640 px d'altezza la riga di spiegazione resta solo ai lettori di schermo                                                                       |
+| Riga dell'assistente     | prima di «Ho capito così»               | Una riga sola («Ecco cosa ho capito: controlla qui sotto.»): i dati stanno solo nella scheda                                                                                                                                                                                                   |
+| Testo misto              | tutto il flusso in arabo                | Termini italiani nelle frasi tradotte isolati con `<Bidi>` (parentesi comprese, su una riga se corti); valori di `format()` tra FSI/PDI; citazioni del cittadino su una riga propria con `dir="auto"`                                                                                          |
+| Voce appena pronta       | documenti                               | Resta dov'è (ordine congelato per la visita) con la spunta `cz-pop`; la spiegazione resta 1,2 s e sfuma in 200 ms, poi la scheda si compatta                                                                                                                                                   |
+| «I tuoi dati»            | foglio della privacy                    | In testa chi li vede e fino a quando, subito sotto «Scarica la copia» e «Cancella», il resto in `details` chiusi                                                                                                                                                                               |
+| Pagina che arriva        | `/pratica` resa dal server              | Leggibile subito ma `inert` finché React non parte: dopo 400 ms una linea `stamp` di 3 px corre lungo il bordo alto (più lenta con movimento ridotto) e un `role="status"` fuori dalla pagina inerte dice «Caricamento…»; spariscono all'idratazione; dopo 12 s l'avviso «Ricarica»            |
 
 ### Console
 
@@ -450,8 +500,8 @@ barra delle azioni del fascicolo (20 contro 30).
 
 Sopra le schede della coda, un biglietto alto 64 px (`components/console/next-up.tsx`): la forma
 del marchio, tacche da 12 px a maschera, bordo 1 px `line` disegnato da un secondo livello
-(la maschera taglierebbe un bordo), `surface`, nessuna ombra (`.console-ticket` in
-`console-theme.css`: il CSS del sito non entra nella console). A sinistra la matrice: «Prossimo»
+(la maschera taglierebbe un bordo), `surface`, nessuna ombra (`ticket-edge`, con il tasto
+`ticket-cut`, in `components/brand/ticket.css`: lo stesso file del sito e del cittadino). A sinistra la matrice: «Prossimo»
 e il numero come lo chiama lo sportello, l’iniziale dello sportello (la prima parola che
 distingue) e le ultime tre cifre del codice, in mono 24 px, poi la perforazione tratteggiata. Nel
 corpo il nome (15/600) e, a 13 px, **il perché è la prossima**, poi pratica, documenti e attesa.

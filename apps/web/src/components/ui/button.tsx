@@ -61,6 +61,11 @@ export function Button({
         // Disabled reads as off, not as a paler colour: no hover, no press, the not-allowed cursor.
         "active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:saturate-50 disabled:active:scale-100 aria-busy:cursor-wait",
         variants[variant],
+        // Windows high contrast drops the fill and the inset shadow: a filled key became bare text
+        // («Inizia», perf audit A4). An outline in the system's button colour keeps it a key,
+        // inside its box so nothing moves; only in forced colours.
+        (variant === "primary" || variant === "marker" || variant === "tinted") &&
+          "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[ButtonText]",
         sizes[size],
         className,
       )}

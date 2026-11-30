@@ -139,7 +139,7 @@ export function NextUpStrip({
       </h2>
       {list.status === "loading" ? (
         // Same height as the ticket: nothing below moves when it arrives.
-        <div aria-hidden className="console-ticket rounded-md">
+        <div aria-hidden className="ticket-edge rounded-md">
           <div className="flex h-16 items-center gap-4 rounded-md px-6">
             <Skeleton className="h-7 w-16" />
             <div className="grid flex-1 gap-2">
@@ -150,7 +150,7 @@ export function NextUpStrip({
           </div>
         </div>
       ) : list.status === "error" && !list.data ? (
-        <div className="console-ticket rounded-md" data-empty>
+        <div className="ticket-edge rounded-md" data-empty>
           <div className="flex h-16 items-center gap-3 rounded-md px-6 text-sm text-ink-3">
             <p className="min-w-0 flex-1">Prossimo numero non disponibile.</p>
             <Button variant="ghost" size="sm" onClick={reload}>
@@ -167,7 +167,7 @@ export function NextUpStrip({
           onTake={take}
         />
       ) : (
-        <div className="console-ticket rounded-md" data-empty>
+        <div className="ticket-edge rounded-md" data-empty>
           <p className="flex h-16 items-center rounded-md px-6 text-sm text-ink-3">
             {submittedTotal === null
               ? "Nessuna pratica da revisionare senza assegnatario."
@@ -206,7 +206,7 @@ function Ticket({
   const label = openOnly ? "Apri" : "Avanti";
   return (
     // Keyed by case: a new number arrives once with the console's 4px rise, never on a refresh.
-    <div key={item.id} className="console-ticket console-arrive rounded-md">
+    <div key={item.id} className="ticket-edge console-arrive rounded-md">
       <div className="flex min-h-16 items-center rounded-md">
         {/* The stub: the number as the desk calls it, then the perforation. */}
         <div className="flex shrink-0 flex-col justify-center self-stretch border-e border-dashed border-line-strong ps-5 pe-3 sm:ps-6 sm:pe-5">
@@ -266,7 +266,7 @@ function Ticket({
                 ? `Apri la pratica di ${name}`
                 : `Avanti: prendi in carico e apri la pratica di ${name}`
             }
-            className="console-ticket-btn max-sm:size-12 max-sm:px-0 sm:px-5"
+            className="ticket-cut max-sm:size-12 max-sm:px-0 sm:px-5"
           >
             <span className="max-sm:sr-only">{label}</span>
             <ArrowRight className="rtl-flip size-4 max-sm:size-5" aria-hidden />

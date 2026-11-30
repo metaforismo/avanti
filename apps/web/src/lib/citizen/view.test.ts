@@ -6,6 +6,7 @@ import {
   justAsked,
   OPEN_FLOOR,
   remainingText,
+  besidePrompt,
   resolveView,
   splitRequest,
 } from "./view";
@@ -96,6 +97,23 @@ describe("justAsked", () => {
   });
 });
 
+describe("besidePrompt", () => {
+  const prompt = "Chi vive nel nucleo familiare?";
+  it("says nothing when the turn was only the card's question", () => {
+    expect(besidePrompt("Chi vive nel nucleo familiare?", prompt)).toBe("");
+    expect(besidePrompt("  Chi vive nel\nnucleo familiare? ", prompt)).toBe("");
+  });
+  it("keeps what the assistant said around the question", () => {
+    expect(besidePrompt("Grazie. Chi vive nel nucleo familiare?", prompt)).toBe("Grazie.");
+    expect(besidePrompt("Bene, chi vive nel nucleo familiare?", prompt)).toBe("Bene");
+  });
+  it("keeps the model's own words whole, line breaks included", () => {
+    expect(besidePrompt("Parlami della casa.\nÈ in affitto?", prompt)).toBe(
+      "Parlami della casa.\nÈ in affitto?",
+    );
+  });
+});
+
 describe("remainingText", () => {
   const m = MESSAGES.it;
   it("says where the citizen is while the floor is high and vague", () => {
@@ -104,11 +122,19 @@ describe("remainingText", () => {
     expect(remainingText(high, "it", m)).toBe("Solo le domande che servono, passo dopo passo");
   });
 
-  it("counts again once the floor is small, the range tight or the count exact", () => {
+  it("never says a range: a wide one gives the topic, a small one its floor", () => {
+    // After three answers the server still said 18–29: the topic, not a long road.
+    expect(remainingText({ min: 18, max: 29 }, "it", m, "Casa")).toBe("Ora: Casa");
+    expect(remainingText({ min: 2, max: 12 }, "it", m, "Casa")).toBe("Ora: Casa");
+    expect(remainingText({ min: 3, max: 5 }, "it", m)).toBe("Ancora almeno 3 domande");
+    expect(remainingText({ min: 1, max: 2 }, "it", m)).toBe("Ancora almeno una domanda");
+  });
+
+  it("counts once the count is small and exact", () => {
     expect(
       remainingText({ min: OPEN_FLOOR, max: OPEN_FLOOR, atLeast: true }, "it", m, "Casa"),
     ).toBe(`Ancora almeno ${OPEN_FLOOR} domande`);
-    expect(remainingText({ min: 3, max: 5 }, "it", m)).toBe("Ancora 3–5 domande");
+    expect(remainingText({ min: 4, max: 4 }, "it", m, "Casa")).toBe("Ancora circa 4 domande");
     expect(remainingText({ min: 1, max: 1 }, "it", m)).toBe("Ultima domanda");
     expect(remainingText(null, "it", m)).toBeNull();
   });
