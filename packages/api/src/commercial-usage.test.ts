@@ -184,6 +184,36 @@ it("counts first submit once through concurrent resends, integrations, erasure a
   });
 });
 
+it("Stato and Metriche agree on the month's deliveries; they differ only by erased cases and unmetered organizations", async () => {
+  await deliver();
+  await deliver("office-a2");
+  await start();
+  const delivered = async () =>
+    (await (await request("/status", "GET", undefined, "admin")).json()).usage?.delivered;
+  const submitted = async () =>
+    (
+      await (
+        await request("/metrics?from=2027-01-01&to=2027-01-31", "GET", undefined, "admin")
+      ).json()
+    ).casesSubmitted;
+  expect(await delivered()).toBe(2);
+  expect(await submitted()).toBe(2);
+  // A delivery stays billed after the case is erased; Metriche counts the cases that exist.
+  const sent = (await db.select().from(cases)).find((row) => row.submittedAt !== null);
+  await db.transaction((tx) => eraseCase(tx, sent!, now, "admin"));
+  expect(await delivered()).toBe(2);
+  expect(await submitted()).toBe(1);
+  // A demo organization is never metered: no plan usage at all, rather than a false zero.
+  await db
+    .update(organizations)
+    .set({ meteringExcluded: true })
+    .where(eq(organizations.id, "caf-a"));
+  await deliver();
+  const status = await (await request("/status", "GET", undefined, "admin")).json();
+  expect(status).not.toHaveProperty("usage");
+  expect(await submitted()).toBe(2);
+});
+
 it("commits counters with submission and rolls them back if alert enqueue fails", async () => {
   await platformOrg(db, { org: "caf-a", cap: 1 }, now);
   const intake = await start();

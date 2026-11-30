@@ -116,11 +116,13 @@ function AuditLog() {
   return (
     <PageContainer width="wide">
       <PageHeader
+        className="items-start"
         title="Registro attività"
         lead="Chi ha fatto cosa, e quando: per rispondere a un interessato o a un controllo. Il registro non contiene dati personali dei cittadini."
         actions={
           <Button
             variant="secondary"
+            size="sm"
             loading={files.pending !== null}
             onClick={async () => {
               setProblem(null);
@@ -137,7 +139,7 @@ function AuditLog() {
         }
       />
 
-      <div className="mt-6 flex flex-wrap items-center gap-2">
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <SegmentedControl
           label="Periodo"
           value={period}
@@ -147,6 +149,7 @@ function AuditLog() {
         <Select
           compact
           wrapperClassName="w-60"
+          className="h-8 text-sm"
           aria-label="Cosa cerchi"
           value={question}
           onChange={(e) => setQuestion(Number(e.target.value))}
@@ -160,6 +163,7 @@ function AuditLog() {
         <Select
           compact
           wrapperClassName="w-52"
+          className="h-8 text-sm"
           aria-label="Operatore"
           value={operatorId}
           onChange={(e) => setOperatorId(e.target.value)}
@@ -191,7 +195,7 @@ function AuditLog() {
             onChange={(e) => setReference(e.target.value)}
             onBlur={() => setAppliedReference(reference.trim().toUpperCase())}
             maxLength={64}
-            className="h-10 w-48 ps-9 font-mono text-sm placeholder:font-sans"
+            className="h-8 w-48 ps-9 font-mono text-sm placeholder:font-sans [&::-webkit-search-cancel-button]:appearance-none"
             spellCheck={false}
           />
         </form>
@@ -247,7 +251,12 @@ function AuditLog() {
             </div>
             {cursor && (
               <div className="mt-4 flex justify-center">
-                <Button variant="secondary" loading={loadingMore} onClick={() => void loadMore()}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={loadingMore}
+                  onClick={() => void loadMore()}
+                >
                   Mostra altre
                 </Button>
               </div>
@@ -259,15 +268,20 @@ function AuditLog() {
   );
 }
 
-/** Same actor, same action, same case: a citizen answering 30 questions reads as one line. */
+/**
+ * Same actor, same case and either the same action (a citizen answering 30 questions) or the
+ * same minute (an operator who opens a case and asks for a document): one line, the newest.
+ */
 function sameRun(a: AuditEvent, b: AuditEvent) {
   return (
-    a.action === b.action &&
-    a.label === b.label &&
     a.actor.type === b.actor.type &&
     a.actor.id === b.actor.id &&
     a.case?.id === b.case?.id &&
-    a.subjectOperatorId === b.subjectOperatorId
+    a.subjectOperatorId === b.subjectOperatorId &&
+    a.action !== "auth.login_failed" &&
+    b.action !== "auth.login_failed" &&
+    ((a.action === b.action && a.label === b.label) ||
+      formatDateTime(a.at) === formatDateTime(b.at))
   );
 }
 
@@ -287,16 +301,23 @@ function EventRun({ run, names }: { run: AuditEvent[]; names: Map<string, string
   const first = run[0]!;
   if (run.length === 1) return <EventRow event={first} names={names} />;
   if (open) return run.map((event) => <EventRow key={event.id} event={event} names={names} />);
+  // Different actions in the same minute read as one sentence: «Revisione iniziata · Integrazione…».
+  const labels = [...new Set(run.map((event) => event.label))];
   return (
     <EventRow
       event={first}
       names={names}
+      label={
+        labels.length > 3
+          ? `${labels.slice(0, 2).join(" · ")} e altre ${labels.length - 2}`
+          : labels.join(" · ")
+      }
       repeat={
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={`Mostra tutte le ${run.length} attività uguali, dalle ${formatDateTime(run.at(-1)!.at)}`}
-          className="ms-2 inline-flex h-6 items-center gap-0.5 rounded-full bg-sunk px-2 align-[1px] text-[0.8125rem] font-semibold text-ink-2 tabular-nums hover:bg-line hover:text-ink"
+          aria-label={`Mostra una per una le ${run.length} attività, dalle ${formatDateTime(run.at(-1)!.at)}`}
+          className="ms-2 inline-flex h-6 min-w-6 items-center gap-0.5 rounded-full bg-sunk px-2 align-[1px] text-[0.8125rem] font-semibold text-ink-2 tabular-nums hover:bg-line hover:text-ink focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
         >
           ×{run.length}
           <ChevronDown className="size-3" aria-hidden />
@@ -309,10 +330,12 @@ function EventRun({ run, names }: { run: AuditEvent[]; names: Map<string, string
 function EventRow({
   event,
   names,
+  label = event.label,
   repeat,
 }: {
   event: AuditEvent;
   names: Map<string, string>;
+  label?: string;
   repeat?: ReactNode;
 }) {
   const failed = event.action === "auth.login_failed";
@@ -333,11 +356,12 @@ function EventRow({
         {formatDateTime(event.at)}
       </time>
       <p className="min-w-0 text-sm">
-        {/* Who tried a failed login is unknown by definition: only the targeted account is. */}
-        {!failed && <span className="font-semibold">{actor}</span>}{" "}
-        <span className={cn(failed ? "text-warn" : "text-ink-2")}>
+        {/* Who tried a failed login is unknown by definition: only the targeted account is.
+            The news is the action: it carries the weight, the name reads as plain ink. */}
+        {!failed && <span className="text-ink">{actor}</span>}{" "}
+        <span className={cn("font-semibold", failed ? "text-warn" : "text-ink")}>
           {failed && <AlertTriangle className="me-1 inline size-3.5 align-[-2px]" aria-hidden />}
-          {event.label}
+          {label}
         </span>
         {subject && <span className="text-ink-2"> · {subject}</span>}
         {repeat}

@@ -670,6 +670,112 @@ describe("organization administration", () => {
     ).toEqual(current);
     expect((await request("/settings", "PATCH", { linkDays: 1 }, admin)).status).toBe(200);
   });
+  it("a form opened before the automatic suspension does not resume «quasi pronta» when saving another field", async () => {
+    await db
+      .update(settings)
+      .set({ nearReadyMode: "visible" })
+      .where(eq(settings.organizationId, "org-a"));
+    // The administrator opens Impostazioni while the suggestion is visible.
+    const opened = OrganizationSettings.parse(
+      await (await request("/settings", "GET", undefined, admin)).json(),
+    );
+    // A critical error then suspends it, as near-ready.ts does: back to shadow, with the date.
+    await db
+      .update(settings)
+      .set({ nearReadyMode: "shadow", nearReadySuspendedAt: now.toISOString() })
+      .where(eq(settings.organizationId, "org-a"));
+    const { nearReadySuspendedAt: _, ...form } = opened;
+    const resumed = async () =>
+      (await db.select().from(events).where(eq(events.type, "near_ready.resumed"))).length;
+    const policy = async () =>
+      (await db.select().from(settings).where(eq(settings.organizationId, "org-a")))[0]!;
+    // What the settings form sent before the fix: every field, as read when the page opened.
+    // It used to resume the suggestion and record `near_ready.resumed` as the admin's decision.
+    const legacy = await request("/settings", "PATCH", { ...form, linkDays: 30 }, admin);
+    expect(legacy.status).toBe(409);
+    expect(ApiError.parse(await legacy.json()).error.fields).toHaveProperty("nearReadyMode");
+    // The same full form, now saying what it read: the mode changed underneath, so a conflict.
+    const stale = await request(
+      "/settings",
+      "PATCH",
+      { ...form, linkDays: 30, expected: form },
+      admin,
+    );
+    expect(stale.status).toBe(409);
+    const conflict = ApiError.parse(await stale.json()).error;
+    expect(conflict.code).toBe("conflict");
+    expect(Object.keys(conflict.fields ?? {})).toEqual(["nearReadyMode"]);
+    expect(conflict.message).toMatch(/Nessuna modifica salvata/);
+    expect(await policy()).toMatchObject({ nearReadyMode: "shadow", linkDays: 60 });
+    // What the form sends now: only the field that was edited.
+    const saved = await request(
+      "/settings",
+      "PATCH",
+      { linkDays: 30, expected: { linkDays: opened.linkDays } },
+      admin,
+    );
+    expect(saved.status).toBe(200);
+    expect(await policy()).toMatchObject({ nearReadyMode: "shadow", linkDays: 30 });
+    expect((await policy()).nearReadySuspendedAt).not.toBeNull();
+    expect(await resumed()).toBe(0);
+    // Choosing «visible» on the suspended mode it saw is the decision, recorded once.
+    const resume = await request(
+      "/settings",
+      "PATCH",
+      { nearReadyMode: "visible", expected: { nearReadyMode: "shadow" } },
+      admin,
+    );
+    expect(resume.status).toBe(200);
+    expect(await policy()).toMatchObject({ nearReadyMode: "visible", nearReadySuspendedAt: null });
+    expect(await resumed()).toBe(1);
+  });
+  it("saves only what changed, refuses a field changed by someone else, records no empty change", async () => {
+    const updates = async () =>
+      (await db.select().from(events).where(eq(events.type, "settings.updated"))).length;
+    // Two tabs open on the defaults; the first saves the link validity.
+    const first = await request(
+      "/settings",
+      "PATCH",
+      { linkDays: 30, expected: { linkDays: 60 } },
+      admin,
+    );
+    expect(first.status).toBe(200);
+    // The second changes only retention: the link validity stays 30.
+    const second = await request(
+      "/settings",
+      "PATCH",
+      { retentionDays: 90, expected: { retentionDays: 180 } },
+      admin,
+    );
+    expect(await second.json()).toMatchObject({ linkDays: 30, retentionDays: 90 });
+    // The second also edits the link validity it still sees as 60: refused, nothing saved.
+    const clash = await request(
+      "/settings",
+      "PATCH",
+      { linkDays: 45, aiCopilot: false, expected: { linkDays: 60, aiCopilot: true } },
+      admin,
+    );
+    expect(clash.status).toBe(409);
+    expect(ApiError.parse(await clash.json()).error.fields).toEqual({
+      linkDays: expect.any(String),
+    });
+    expect(
+      OrganizationSettings.parse(
+        await (await request("/settings", "GET", undefined, admin)).json(),
+      ),
+    ).toMatchObject({ linkDays: 30, aiCopilot: true });
+    // Someone else made the same choice: nothing to overwrite, no conflict.
+    expect(
+      (await request("/settings", "PATCH", { linkDays: 30, expected: { linkDays: 60 } }, admin))
+        .status,
+    ).toBe(200);
+    // Values equal to what is stored are not a change, so not a line in the registro.
+    expect(await updates()).toBe(2);
+    expect(
+      (await request("/settings", "PATCH", { linkDays: 30, aiCopilot: true }, admin)).status,
+    ).toBe(200);
+    expect(await updates()).toBe(2);
+  });
   it("rejects office names already used by this organization on create and edit", async () => {
     const input = { name: "  SPORTELLO  ", city: "Roma", address: "Via Esempio" };
     const message = "C'è già uno sportello con questo nome.";

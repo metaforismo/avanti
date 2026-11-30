@@ -122,7 +122,7 @@ export function DailyChart({ daily, className }: { daily: Metrics["daily"]; clas
             <button
               type="button"
               onClick={() => setAsTable((v) => !v)}
-              className="rounded-xs text-[0.8125rem] font-semibold text-stamp hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
+              className="-my-1 inline-flex min-h-7 items-center rounded-xs text-[0.8125rem] font-semibold text-stamp hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
             >
               {asTable ? "Mostra grafico" : "Mostra tabella"}
             </button>

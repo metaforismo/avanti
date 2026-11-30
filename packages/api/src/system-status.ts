@@ -1,4 +1,4 @@
-import { commercialStatus } from "./commercial-usage";
+import { planUsage } from "./commercial-usage";
 import { SystemStatus, SystemStatusQuery, type SystemStatusLevel } from "@avanti/contracts";
 import {
   cases,
@@ -301,7 +301,7 @@ export function mountSystemStatus(app: App, s: Services) {
         count: data?.email.queued ?? null,
       },
     };
-    const usage = await commercialStatus(s.db, actor.organizationId, now).catch(() => undefined);
+    const usage = await planUsage(s.db, actor.organizationId, now).catch(() => undefined);
     const version = SystemStatus.shape.version.safeParse({
       commit: s.appVersion?.commit ?? null,
       tag: s.appVersion?.tag ?? null,
