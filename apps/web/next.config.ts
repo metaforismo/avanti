@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
       "../../packages/api/assets/pdf-*.cjs",
     ],
   },
+  // No experimental.inlineCss: measured on 30 Nov 2026 (docs/perf/audit-2026-12.md, P2) it
+  // brings the phone's first paint from 1.9 to 1.1 s, but the one stylesheet of every area then
+  // travels in each HTML (+76 KB gzip, the console's too) and in the RSC prefetches (2.8×).
   logging: { incomingRequests: false },
   poweredByHeader: false,
   devIndicators: false,
