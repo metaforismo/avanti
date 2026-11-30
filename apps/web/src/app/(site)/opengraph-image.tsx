@@ -25,7 +25,7 @@ const CHECKLIST = [
   { label: "Documenti d’identità", ok: true },
   { label: "Redditi 2025", ok: true },
   { label: "Targa dell’auto", ok: true },
-  { label: "Manca: giacenza media 2025", ok: false },
+  { label: "Manca: giacenza media", ok: false },
 ] as const;
 
 /**
@@ -146,7 +146,7 @@ export default async function OpenGraphImage() {
           style={{
             display: "flex",
             flexDirection: "column",
-            width: 420,
+            width: 400,
             background: "#ffffff",
             borderRadius: 20,
             overflow: "hidden",
