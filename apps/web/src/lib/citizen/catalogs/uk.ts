@@ -66,6 +66,7 @@ export const uk: M = {
     suggestPhoto: "Як зробити гарне фото?",
     suggestNext: "Що буде далі?",
     askDesk: "Запитати у віконці",
+    askDeskShort: "Віконце",
     askDeskHint: "Його прочитає оператор CAF і відповість тут або зв'яжеться з Вами.",
     askDeskSend: "Надіслати у віконце",
     askDeskSent: "Запитання надіслано у віконце.",

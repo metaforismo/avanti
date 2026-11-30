@@ -66,6 +66,7 @@ export const en: M = {
     suggestPhoto: "How do I take a good photo?",
     suggestNext: "What happens next?",
     askDesk: "Ask the desk",
+    askDeskShort: "The desk",
     askDeskHint: "A CAF operator will read it and reply here or contact you.",
     askDeskSend: "Send to the desk",
     askDeskSent: "Question sent to the desk.",

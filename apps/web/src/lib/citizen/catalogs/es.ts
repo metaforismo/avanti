@@ -67,6 +67,7 @@ export const es: M = {
     suggestPhoto: "¿Cómo hago una buena foto?",
     suggestNext: "¿Qué pasa después?",
     askDesk: "Preguntar en la ventanilla",
+    askDeskShort: "Ventanilla",
     askDeskHint: "La leerá un operador del CAF: te responde aquí o te contacta.",
     askDeskSend: "Enviar a la ventanilla",
     askDeskSent: "Pregunta enviada a la ventanilla.",

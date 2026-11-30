@@ -66,6 +66,7 @@ export const ro: M = {
     suggestPhoto: "Cum fac o fotografie bună?",
     suggestNext: "Ce urmează?",
     askDesk: "Întreabă la ghișeu",
+    askDeskShort: "La ghișeu",
     askDeskHint: "O citește un operator CAF: îți răspunde aici sau te contactează.",
     askDeskSend: "Trimite la ghișeu",
     askDeskSent: "Întrebare trimisă la ghișeu.",

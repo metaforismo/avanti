@@ -67,6 +67,7 @@ export const fr: M = {
     suggestPhoto: "Comment faire une bonne photo ?",
     suggestNext: "Que se passe-t-il ensuite ?",
     askDesk: "Demander au guichet",
+    askDeskShort: "Au guichet",
     askDeskHint: "Un opérateur du CAF la lira et vous répondra ici ou vous contactera.",
     askDeskSend: "Envoyer au guichet",
     askDeskSent: "Question envoyée au guichet.",

@@ -66,6 +66,7 @@ export const ar: M = {
     suggestPhoto: "كيف ألتقط صورة جيدة؟",
     suggestNext: "ماذا يحدث بعد ذلك؟",
     askDesk: "اسأل الشباك",
+    askDeskShort: "الشباك",
     askDeskHint: "سيقرؤه موظف من CAF ويرد عليك هنا أو يتصل بك.",
     askDeskSend: "أرسل إلى الشباك",
     askDeskSent: "تم إرسال السؤال إلى الشباك.",

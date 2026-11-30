@@ -39,7 +39,7 @@ const BUDGET: Record<string, Budget> = {
 
 const OPERATOR = { email: "operatore@demo.avanti.local", password: "DemoAvanti2027!" };
 
-async function pathFor(page: Page, key: keyof typeof BUDGET) {
+async function pathFor(page: Page, key: keyof typeof BUDGET): Promise<string> {
   switch (key) {
     case "home":
       return "/";
@@ -55,6 +55,7 @@ async function pathFor(page: Page, key: keyof typeof BUDGET) {
       await logIn(page, OPERATOR);
       return "/console";
   }
+  throw new Error(`No path for ${String(key)}`);
 }
 
 /** Every script the HTML of `path` makes the browser fetch at load, gzip-sized. */

@@ -75,6 +75,7 @@ export const it = {
     suggestPhoto: "Come faccio una buona foto?",
     suggestNext: "Cosa succede dopo?",
     askDesk: "Chiedi allo sportello",
+    askDeskShort: "Allo sportello",
     askDeskHint: "La legge un operatore del CAF: ti risponde qui o ti contatta.",
     askDeskSend: "Invia allo sportello",
     askDeskSent: "Domanda inviata allo sportello.",

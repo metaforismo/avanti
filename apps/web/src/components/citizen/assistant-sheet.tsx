@@ -216,7 +216,9 @@ export function AssistantSheet({
                     className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-stamp ring-1 ring-line-strong transition-colors hover:bg-stamp-wash focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
                   >
                     <MessageCircleQuestion className="size-4" aria-hidden />
-                    {m.assistant.askDesk}
+                    {/* Under 360 px the short label keeps the chip on one line (design audit C15). */}
+                    <span className="max-[359px]:hidden">{m.assistant.askDesk}</span>
+                    <span className="min-[360px]:hidden">{m.assistant.askDeskShort}</span>
                   </button>
                 }
               />

@@ -66,6 +66,7 @@ export const bn: M = {
     suggestPhoto: "ভালো ছবি কীভাবে তুলব?",
     suggestNext: "এরপর কী হবে?",
     askDesk: "কাউন্টারে জিজ্ঞাসা করুন",
+    askDeskShort: "কাউন্টার",
     askDeskHint:
       "CAF-এর একজন অপারেটর এটি পড়বেন এবং এখানে উত্তর দেবেন বা আপনার সাথে যোগাযোগ করবেন।",
     askDeskSend: "কাউন্টারে পাঠান",
