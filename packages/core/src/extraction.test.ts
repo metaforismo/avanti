@@ -697,3 +697,90 @@ describe("a cohabiting partner is part of the household", () => {
     ).toEqual(mother);
   });
 });
+
+describe("«ISEE per l'assegno unico» is the ISEE (P1)", () => {
+  const spouseAndTwo = {
+    household_count: 4,
+    household_roles: ["richiedente", "coniuge", "figlio", "figlio"],
+  };
+  it.each([
+    ["it", "Devo fare l'ISEE per l'assegno unico, vivo con mia moglie e i nostri due figli"],
+    ["it", "Devo fare l’ISEE per rinnovare l’assegno unico. Vivo con mio marito e i due bambini"],
+    ["en", "I need the ISEE for the child allowance, I live with my wife and our two kids"],
+    [
+      "fr",
+      "Je dois faire l'ISEE pour l'allocation pour enfants, je vis avec mon mari et nos deux enfants",
+    ],
+    [
+      "es",
+      "Tengo que hacer el ISEE para la ayuda por hijos, vivo con mi marido y nuestros dos hijos",
+    ],
+    ["ro", "Trebuie să fac ISEE pentru alocația pentru copii, locuiesc cu soțul și cei doi copii"],
+    ["uk", "Мені потрібен ISEE для допомоги на дітей, я живу з чоловіком і нашими двома дітьми"],
+    ["ar", "أحتاج ISEE من أجل إعانة الأطفال، أعيش مع زوجي وطفلين"],
+    ["ar", "أحتاج ISEE لإعانة الأطفال، أعيش مع زوجي وطفلين"],
+    ["bn", "সন্তানের ভাতার জন্য ISEE করতে হবে, আমি স্বামী ও দুই সন্তানের সাথে থাকি"],
+  ] as const)("%s: %s", (language, text) => {
+    const result = extractFacts(text, language);
+    expect(result.practiceId).toBe("isee_ordinario");
+    expect(result.confidence).toBeGreaterThanOrEqual(0.75);
+    expect(result.answers).toMatchObject(spouseAndTwo);
+  });
+  it.each([
+    ["it", "devo fare ISEE e assegno unico"],
+    ["it", "devo fare l'assegno unico e l'ISEE"],
+    ["en", "I need the ISEE and the child allowance"],
+    ["ar", "أحتاج ISEE وإعانة الأطفال"],
+  ] as const)("two requests stay a choice in %s: %s", (language, text) => {
+    const result = extractFacts(text, language);
+    expect(result.practiceId).toBeNull();
+    expect(result.confidence).toBeLessThan(0.75);
+  });
+  it.each([
+    ["it", "Devo chiedere l'assegno unico"],
+    ["uk", "Мені потрібна допомога на дітей"],
+    ["ro", "Vreau alocația pentru copii"],
+  ] as const)("the benefit alone stays the benefit in %s: %s", (language, text) => {
+    expect(extractFacts(text, language).practiceId).toBe("assegno_unico");
+  });
+  it("another practice in the same story still needs a choice", () => {
+    expect(
+      extractFacts("devo fare l'ISEE per l'assegno unico e il 730", "it").practiceId,
+    ).toBeNull();
+  });
+  it("a purpose word far from the benefit is not a purpose", () => {
+    expect(
+      extractFacts("devo fare l'ISEE per mia figlia e poi chiedere l'assegno unico", "it")
+        .practiceId,
+    ).toBeNull();
+  });
+});
+
+describe("account type from the name (P11)", () => {
+  it("a Postepay told without «conto» is a deposit, a bank alone is not decided", () => {
+    const result = extractFacts("Devo fare l'ISEE, ho Intesa e una Postepay", "it");
+    expect(result.answers).toMatchObject({
+      accounts_count: 2,
+      account_bank_0: "Intesa Sanpaolo",
+      account_bank_1: "Postepay",
+      account_type_1: "deposit",
+    });
+    expect(result.answers.account_type_0).toBeUndefined();
+  });
+  it("a denied Postepay proposes nothing", () => {
+    const result = extractFacts("Devo fare l'ISEE, non ho la Postepay", "it");
+    expect(result.answers.account_type_0).toBeUndefined();
+  });
+  it.each([
+    ["Postepay Evolution", "deposit"],
+    ["postepay", "deposit"],
+    ["BancoPosta", "deposit"],
+    ["Libretto postale", "deposit"],
+    ["Intesa", undefined],
+    ["Posteitaliane investimenti", undefined],
+    ["librettone", undefined],
+  ] as const)("%s → %s", async (name, type) => {
+    const { obviousAccountType } = await import("./extraction");
+    expect(obviousAccountType(name)).toBe(type);
+  });
+});
