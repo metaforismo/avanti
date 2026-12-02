@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Notice } from "@/components/ui/notice";
 import { Spinner } from "@/components/ui/spinner";
 import { apiFetch, ApiRequestError } from "@/lib/api";
+import { loadCatalog } from "@/lib/citizen/catalog-loader";
 import { directionOf } from "@/lib/citizen/document-language";
 import {
   lastNotice,
@@ -202,7 +203,13 @@ function NoticeBody({
 
   useEffect(() => {
     let live = true;
-    apiFetch<CitizenHandoff>(`/api/cases/${encodeURIComponent(dossier.id)}/citizen-handoff`)
+    // The message quotes the citizen catalog of their language: its own chunk, fetched with it.
+    Promise.all([
+      apiFetch<CitizenHandoff>(`/api/cases/${encodeURIComponent(dossier.id)}/citizen-handoff`),
+      loadCatalog(dossier.language),
+    ])
+      // The citizen may have switched language meanwhile: the message follows the handoff.
+      .then(([handoff]) => loadCatalog(handoff.language).then(() => handoff))
       .then((handoff) => live && setLoad({ state: "ready", handoff }))
       .catch(
         (err: unknown) =>

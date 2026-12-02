@@ -8,7 +8,8 @@ import type {
 } from "@avanti/contracts";
 import { directionOf } from "@/lib/citizen/document-language";
 import { HANDOFF_MESSAGES } from "@/lib/citizen/handoff-messages";
-import { format, messagesFor, plural } from "@/lib/citizen/messages";
+import { cachedCatalog } from "@/lib/citizen/catalog-loader";
+import { format, plural } from "@/lib/citizen/messages-core";
 import { officePlace } from "@/lib/office-place";
 
 export type NoticeKind = "request" | "ready";
@@ -47,6 +48,17 @@ function requestedTitles(items: CitizenHandoffItem[], language: Language) {
  */
 const mark = (language: Language) => (directionOf(language) === "rtl" ? "‏" : "‎");
 
+/**
+ * The citizen catalog of `language`, loaded beforehand with `loadCatalog`: importing every
+ * catalog here put all eight languages (~44 KB gzip) in the dossier's first load, for a dialog
+ * that needs one.
+ */
+function catalog(language: Language) {
+  const loaded = cachedCatalog(language);
+  if (!loaded) throw new Error(`Citizen catalog not loaded: ${language}`);
+  return loaded;
+}
+
 function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, withLink: boolean) {
   const m = HANDOFF_MESSAGES[language];
   const vars = { org: handoff.organization.name, ref: handoff.reference };
@@ -59,14 +71,14 @@ function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, wi
       lines.push(...titles.slice(0, MAX_LISTED).map((title) => `• ${title}`));
       if (titles.length > MAX_LISTED)
         lines.push(
-          `• ${plural(language, titles.length - MAX_LISTED, messagesFor(language).done.bringMore)}`,
+          `• ${plural(language, titles.length - MAX_LISTED, catalog(language).done.bringMore)}`,
         );
     }
     if (!withLink) lines.push(m.savedLink);
   } else {
     lines.push(format(m.readyIntro, vars));
     if (handoff.office?.bookingUrl) lines.push(`${m.book} ${handoff.office.bookingUrl}`);
-    lines.push(messagesFor(language).done.bring);
+    lines.push(catalog(language).done.bring);
     if (!withLink) lines.push(m.readySavedLink);
   }
   return lines.map((line) => mark(language) + line).join("\n");
@@ -78,6 +90,7 @@ function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, wi
  * third-party app and must not carry banks or names taken from the citizen's answers. A new
  * link appears once, at the end, after the sentence that introduces it in both languages.
  */
+/** Needs the citizen's catalog loaded first (`loadCatalog(handoff.language)`). */
 export function noticeText(handoff: CitizenHandoff, kind: NoticeKind, link?: string) {
   const languages: Language[] = handoff.language === "it" ? ["it"] : [handoff.language, "it"];
   const blocks = languages.map((language) => block(handoff, kind, language, Boolean(link)));
