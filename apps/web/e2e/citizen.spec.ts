@@ -87,7 +87,7 @@ test("a citizen goes from the office QR to a submitted dossier", async ({ page }
   await expect(page.getByText("Scelta salvata")).toBeVisible();
   await expect(reminder).toBeChecked();
   // What to do next: the office's own booking site, opened without a referrer, and its note.
-  const book = page.getByRole("link", { name: /Prenota l'appuntamento/ });
+  const book = page.getByRole("link", { name: /Prenota l[’']appuntamento/ });
   await expect(book).toHaveAttribute("href", "https://prenota.example.it/milano");
   await expect(book).toHaveAttribute("rel", /noreferrer/);
   await expect(page.getByText("Porta gli originali.")).toBeVisible();

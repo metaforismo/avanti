@@ -206,11 +206,11 @@ test("il consenso al promemoria di rinnovo sopravvive al ritorno ai documenti", 
 }) => {
   await openDocuments(page);
   await page.getByRole("button", { name: "Vai al riepilogo" }).click();
-  const consent = page.getByRole("checkbox", { name: /rinnovare l'ISEE/ });
+  const consent = page.getByRole("checkbox", { name: /rinnovare l[’']ISEE/ });
   await consent.check();
   await page.getByRole("button", { name: /Modifica documenti/ }).click();
   await page.getByRole("button", { name: "Vai al riepilogo" }).click();
-  await expect(page.getByRole("checkbox", { name: /rinnovare l'ISEE/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /rinnovare l[’']ISEE/ })).toBeChecked();
   await page.locator("input[name=firstName]").fill("Consenso");
   await page.locator("input[name=lastName]").fill("Tenuto");
   await page.locator("input[name=email]").fill("consenso@example.test");
@@ -333,7 +333,7 @@ test("in arabo una frase italiana del cittadino resta da sinistra a destra", asy
 test("le scelte del primo passo mostrano un anello di focus", async ({ page }) => {
   const token = await startCase(page);
   await page.goto(`/pratica/${token}`);
-  const example = page.getByRole("button", { name: /Devo fare l'ISEE/ }).first();
+  const example = page.getByRole("button", { name: /Devo fare l[’']ISEE/ }).first();
   await example.focus();
   await expect(example).toBeFocused();
   // The stamp colour, inset: 8:1 on the row, not a background shift of 1.06:1.
