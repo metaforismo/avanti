@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import type { OrganizationSettings } from "@avanti/contracts";
+import type { OrganizationSettings, PatchSettingsRequest } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { LIMITS, message, wholeNumber, type NumberKey as Key } from "./settings-limits";
@@ -180,7 +180,7 @@ function SettingsForm({
     try {
       const fresh = await apiFetch<OrganizationSettings>("/api/settings", {
         method: "PATCH",
-        body: { ...changes, expected },
+        body: { ...changes, expected } satisfies PatchSettingsRequest,
       });
       onSaved(fresh);
       // Typed while saving: those edits are not on the server yet.

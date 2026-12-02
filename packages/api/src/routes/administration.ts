@@ -8,6 +8,7 @@ import {
   CreateOperatorRequest,
   DeleteCaseRequest,
   OfficeInput,
+  PatchSettingsRequest,
   UpdateOfficeRequest,
   UpdateOperatorRequest,
   type OperatorSummary,
@@ -21,7 +22,7 @@ import { retryStorageDeletions } from "../storage-cleanup";
 import { officeView } from "../views";
 import { recordActivity } from "../audit-log";
 import { lockOperatorAccess } from "../operator-access";
-import { planSettingsPatch, SettingsPatch } from "../settings-patch";
+import { planSettingsPatch } from "../settings-patch";
 
 type OperatorRow = typeof operators.$inferSelect;
 const forbidden = () =>
@@ -152,7 +153,7 @@ export function mountAdministrationRoutes(app: App, s: Services) {
   app.patch("/settings", async (c) => {
     const actor = c.get("operator");
     requireAdmin(actor);
-    const input = await body(c, SettingsPatch);
+    const input = await body(c, PatchSettingsRequest);
     const row = await administer(s, c, async (tx) => {
       await tx
         .insert(settings)
