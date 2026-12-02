@@ -29,7 +29,9 @@ export function heuristicAnalysis(fileName: string, requirements: string[]): Doc
           ([stem, words]) => id.includes(stem) && words.some((w) => name.includes(w)),
         ),
     ) ?? null;
-  const year = name.match(/\b(20\d{2})\b/);
+  // «isee 2027» in a bank certificate's name is the DSU year, two years after its data: from the
+  // name alone the data year is unknown, and a guess would raise a false «wrong year».
+  const year = /\b(isee|dsu)\b/.test(name) ? null : name.match(/\b(20\d{2})\b/);
   return {
     engine: "heuristic",
     detectedRequirementId: detected,
