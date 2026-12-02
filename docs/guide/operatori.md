@@ -223,9 +223,10 @@ _Impostazioni_ compare solo agli amministratori.
 ## Metriche
 
 Tempi di revisione, tempo del cittadino, completezza al primo invio e richieste di
-integrazione, misurati sulle pratiche vere. Il confronto con "prima" usa la baseline che il
-responsabile ha dichiarato misurando il flusso abituale: senza baseline Avanti non stima
-risparmi.
+integrazione, misurati sulle pratiche vere. Accanto al tempo di revisione c’è la baseline che il
+responsabile ha dichiarato: i due numeri si leggono affiancati, mai sottratti. I tempi della
+console sono di calendario (pause comprese); il risparmio netto si misura con il cronometro
+durante il pilota.
 
 ## Domande frequenti
 

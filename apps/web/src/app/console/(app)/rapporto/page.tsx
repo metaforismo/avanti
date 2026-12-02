@@ -27,7 +27,13 @@ import { Notice } from "@/components/ui/notice";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatDateTime, formatMinutes, LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
+import {
+  CALENDAR_TIMES_NOTE,
+  formatDateTime,
+  formatMinutes,
+  LANGUAGE_IT,
+  PRACTICE_SHORT,
+} from "@/lib/console/labels";
 import { useOperator } from "@/lib/console/operator-context";
 import { useDownload } from "@/lib/console/use-download";
 import { useResource } from "@/lib/console/use-resource";
@@ -35,6 +41,7 @@ import { cn } from "@/lib/cn";
 import { NearReadyPilot } from "@/components/console/near-ready-pilot";
 import { PANEL, PanelTitle } from "@/components/console/admin/panel";
 import { hiddenBecause } from "./hidden-reason";
+import { pooled } from "./pooled";
 
 // Calendar days in Italian time, as the report counts them.
 const romeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
@@ -636,8 +643,7 @@ function Totals({
           </>
         )}
         «Inviate» conta i primi invii fra le pratiche avviate nel periodo. «&lt;5» vuol dire meno di
-        5 pratiche. I tempi sono di calendario: non si confrontano con i minuti di lavoro, il
-        risparmio netto si misura con il cronometro durante il pilota.
+        5 pratiche. {CALENDAR_TIMES_NOTE}
       </p>
       {hidden && alone.length > 0 && (
         <p className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
@@ -739,6 +745,8 @@ function Cell({ value }: { value: string }) {
 
 /** Languages and kinds of practice in one panel: the long list in two columns, no half-empty card. */
 function Who({ group }: { group: PilotReportGroup }) {
+  const languages = pooled(group.starts, group.byLanguage);
+  const practices = pooled(group.starts, group.byPractice);
   return (
     <section aria-labelledby="who-title" className={cn(PANEL, "p-5")}>
       <PanelTitle id="who-title">Chi ha usato Avanti</PanelTitle>
@@ -747,19 +755,35 @@ function Who({ group }: { group: PilotReportGroup }) {
           title="Lingue usate dai cittadini"
           className="lg:col-span-2"
           columns
-          rows={group.byLanguage.map((r) => ({
+          rows={languages.shown.map((r) => ({
             key: r.language,
             label: LANGUAGE_IT[r.language],
             count: r.count,
           }))}
+          rest={
+            languages.rest && {
+              label: "Altre lingue",
+              names: languages.rest.cells.map((r) => LANGUAGE_IT[r.language].toLowerCase()),
+              count: languages.rest.count,
+            }
+          }
         />
         <Distribution
           title="Tipi di pratica"
-          rows={group.byPractice.map((r) => ({
+          rows={practices.shown.map((r) => ({
             key: r.practiceId ?? "none",
             label: r.practiceId ? PRACTICE_SHORT[r.practiceId] : "Non ancora classificata",
             count: r.count,
           }))}
+          rest={
+            practices.rest && {
+              label: "Altri tipi",
+              names: practices.rest.cells.map((r) =>
+                r.practiceId ? PRACTICE_SHORT[r.practiceId] : "non classificate",
+              ),
+              count: practices.rest.count,
+            }
+          }
         />
       </div>
     </section>
@@ -769,18 +793,21 @@ function Who({ group }: { group: PilotReportGroup }) {
 function Distribution({
   title,
   rows,
+  rest,
   columns = false,
   className,
 }: {
   title: string;
   rows: { key: string; label: string; count: PilotCount }[];
+  /** Groups under 5, pooled: one row with their sum, named in small type underneath. */
+  rest: { label: string; names: string[]; count: number } | null;
   columns?: boolean;
   className?: string;
 }) {
   return (
     <div className={className}>
       <h3 className="text-[0.8125rem] text-ink-3">{title}</h3>
-      {rows.length === 0 ? (
+      {rows.length === 0 && !rest ? (
         <p className="mt-2 text-sm text-ink-3">Nessuna pratica nel periodo.</p>
       ) : (
         <dl className={cn("mt-1 text-sm", columns && "gap-x-10 sm:columns-2")}>
@@ -795,6 +822,20 @@ function Distribution({
               </dd>
             </div>
           ))}
+          {rest && (
+            <div className="flex min-h-9 break-inside-avoid items-center justify-between gap-3 border-b border-line py-1.5">
+              <dt className="min-w-0 text-ink-2">
+                {rest.label}
+                <span
+                  className="block truncate text-[0.8125rem] text-ink-3"
+                  title={rest.names.join(", ")}
+                >
+                  {rest.names.join(", ")}
+                </span>
+              </dt>
+              <dd className="tabular font-semibold">{count(rest.count)}</dd>
+            </div>
+          )}
         </dl>
       )}
     </div>

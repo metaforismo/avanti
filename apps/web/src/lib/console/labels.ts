@@ -137,6 +137,14 @@ export function timeAgo(iso: string, now = Date.now()) {
 
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 
+/**
+ * What the console's times mean, in the same words on Metriche and in the pilot report: the
+ * review is calendar time, pauses included, so it is shown beside the declared minutes and never
+ * subtracted from them. The net saving is what the pilot's stopwatch measures.
+ */
+export const CALENDAR_TIMES_NOTE =
+  "I tempi sono di calendario: non si confrontano con i minuti di lavoro, il risparmio netto si misura con il cronometro durante il pilota.";
+
 export function formatMinutes(minutes: number | null) {
   if (minutes === null || !Number.isFinite(minutes)) return "—";
   if (minutes < 1) return "< 1 min";

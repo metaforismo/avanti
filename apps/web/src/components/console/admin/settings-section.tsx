@@ -278,7 +278,7 @@ function SettingsForm({
           <SettingGroup title="Pratiche e conservazione">
             <ValueRow
               label="Minuti per pratica prima di Avanti"
-              hint="Misurati su una settimana normale: servono alle metriche per il tempo risparmiato. Facoltativo."
+              hint="Misurati su una settimana normale: Metriche e Rapporto li mostrano accanto ai tempi in console, come dato dichiarato. Facoltativo."
               error={errors.baselineMinutesPerCase}
             >
               {(p) => (

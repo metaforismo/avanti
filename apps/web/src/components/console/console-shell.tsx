@@ -32,7 +32,8 @@ import { apiFetch, onAuthFailure } from "@/lib/api";
 import { OperatorProvider } from "@/lib/console/operator-context";
 import { announceSignOut, onSignOutElsewhere } from "@/lib/console/session-broadcast";
 import { clearResourceCache, prefetchResource, useResource } from "@/lib/console/use-resource";
-import { NEXT_UP_PATH } from "@/lib/console/next-up";
+import { nextUpPath } from "@/lib/console/next-up";
+import { lastOfficePreference } from "@/lib/console/office-preference";
 import { queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { cn } from "@/lib/cn";
 import { PasswordForm } from "./admin/password-form";
@@ -135,8 +136,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const path = window.location.pathname;
     if (path === "/console") {
-      prefetchResource(queueApiPath(readQueueParams(new URLSearchParams(window.location.search))));
-      prefetchResource(NEXT_UP_PATH);
+      // The office is a guess until the operator is known: the queue's own choice, else the last
+      // one made on this browser. A wrong guess costs one request, never a wrong list.
+      const queue = readQueueParams(new URLSearchParams(window.location.search));
+      const office = queue.office || lastOfficePreference() || "";
+      prefetchResource(queueApiPath({ ...queue, office }));
+      prefetchResource(nextUpPath(office));
     }
     const dossier = /^\/console\/pratiche\/([^/]+)$/.exec(path);
     if (dossier)

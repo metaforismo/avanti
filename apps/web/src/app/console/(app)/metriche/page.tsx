@@ -12,7 +12,12 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DailyChart } from "@/components/console/daily-chart";
-import { formatMinutes, LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
+import {
+  CALENDAR_TIMES_NOTE,
+  formatMinutes,
+  LANGUAGE_IT,
+  PRACTICE_SHORT,
+} from "@/lib/console/labels";
 import { PANEL, PanelTitle } from "@/components/console/admin/panel";
 import { useOperator } from "@/lib/console/operator-context";
 import { useResource } from "@/lib/console/use-resource";
@@ -175,8 +180,14 @@ function MetricsSkeleton() {
       </p>
       <div className={cn(PANEL, "p-5 lg:col-span-2")}>
         <PanelTitle>Tempo per pratica</PanelTitle>
-        <Skeleton className="mt-4 h-[1.875rem] w-40" />
-        <Skeleton className="mt-3 h-4 w-72" />
+        <div className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
+          {[0, 1].map((i) => (
+            <div key={i}>
+              <Skeleton className="h-[1.875rem] w-24" />
+              <Skeleton className="mt-2 h-4 w-40" />
+            </div>
+          ))}
+        </div>
         <div className="mt-6 grid gap-4">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-5" />
@@ -198,30 +209,25 @@ function MetricsSkeleton() {
 }
 
 /**
- * The screen's answer: how long a case takes the desk now, against what the CAF declared it
- * took before. The saving is the difference of the two figures as shown, so they always agree.
+ * The screen's answer: how long the desk's review takes in the console, measured, beside the
+ * minutes the CAF declared for before Avanti. Never their difference: the review is calendar
+ * time with pauses, the declared figure is an estimate, and the pilot report says the same.
  */
 function TimePanel({ metrics, admin }: { metrics: Metrics; admin: boolean }) {
   const review = metrics.avgReviewMinutes === null ? null : Math.round(metrics.avgReviewMinutes);
   const baseline =
     metrics.baselineMinutesPerCase === null ? null : Math.round(metrics.baselineMinutesPerCase);
-  const saved = review !== null && baseline !== null ? baseline - review : null;
-
-  let headline: ReactNode;
-  let subline: ReactNode;
-  if (saved !== null && saved > 0) {
-    headline = <span className="text-ok">−{formatMinutes(saved)}</span>;
-    subline = "per pratica allo sportello, rispetto a prima di Avanti";
-  } else if (saved !== null) {
-    headline = formatMinutes(review);
-    subline = "di revisione per pratica: per ora non meno di prima di Avanti";
-  } else if (review !== null) {
-    headline = formatMinutes(review);
-    subline = "di revisione per pratica, in media";
-  } else {
-    headline = "—";
-    subline = "Nessuna revisione conclusa nel periodo";
-  }
+  const settingsLink = (label: string) =>
+    admin ? (
+      <Link
+        href="/console/impostazioni#baseline"
+        className="font-semibold text-stamp hover:underline"
+      >
+        {label}
+      </Link>
+    ) : (
+      label
+    );
 
   const rows = [
     { label: "Revisione dell'operatore", value: review, bar: "bg-stamp", strong: true },
@@ -238,8 +244,29 @@ function TimePanel({ metrics, admin }: { metrics: Metrics; admin: boolean }) {
   return (
     <section aria-labelledby="time-title" className={cn(PANEL, "flex flex-col p-5 lg:col-span-2")}>
       <PanelTitle id="time-title">Tempo per pratica</PanelTitle>
-      <p className="tabular mt-4 text-[1.875rem] leading-none font-semibold">{headline}</p>
-      <p className="mt-2 text-sm text-ink-2">{subline}</p>
+      <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
+        <div className="flex flex-col">
+          <dt className="order-2 mt-2 text-sm text-ink-2">
+            Revisione in console <span className="text-ink-3">· misurata</span>
+          </dt>
+          <dd className="tabular order-1 text-[1.875rem] leading-none font-semibold">
+            {formatMinutes(review)}
+          </dd>
+        </div>
+        <div className="flex flex-col">
+          <dt className="order-2 mt-2 text-sm text-ink-2">
+            Prima di Avanti <span className="text-ink-3">· dichiarato</span>
+          </dt>
+          <dd
+            className={cn(
+              "tabular order-1 text-[1.875rem] leading-none font-semibold text-ink-2",
+              baseline === null && "text-ink-3",
+            )}
+          >
+            {formatMinutes(baseline)}
+          </dd>
+        </div>
+      </dl>
       <ul className="my-4 grid min-h-32 flex-1 content-evenly gap-y-3">
         {rows.map((row) => (
           <li
@@ -271,36 +298,24 @@ function TimePanel({ metrics, admin }: { metrics: Metrics; admin: boolean }) {
           </li>
         ))}
       </ul>
-      {baseline === null ? (
-        <p className="mt-auto border-t border-line pt-4 text-[0.8125rem] text-ink-3">
-          Senza i minuti per pratica di prima non si calcola il risparmio.{" "}
-          {admin ? (
-            <Link
-              href="/console/impostazioni#baseline"
-              className="font-semibold text-stamp hover:underline"
-            >
-              Scrivi i minuti per pratica
-            </Link>
-          ) : (
-            "Li imposta un amministratore del CAF."
-          )}
-        </p>
-      ) : (
-        <p className="mt-auto border-t border-line pt-4 text-[0.8125rem] text-ink-3">
-          Medie delle pratiche del periodo. «Prima di Avanti» sono i minuti dichiarati dal CAF{" "}
-          {admin ? (
-            <Link
-              href="/console/impostazioni#baseline"
-              className="font-semibold text-stamp hover:underline"
-            >
-              nelle impostazioni
-            </Link>
-          ) : (
-            "nelle impostazioni"
-          )}
-          , non misurati.
-        </p>
-      )}
+      <p className="mt-auto border-t border-line pt-4 text-[0.8125rem] leading-snug text-ink-3">
+        {review === null && "Nessuna revisione conclusa nel periodo. "}
+        {CALENDAR_TIMES_NOTE}{" "}
+        {baseline === null ? (
+          <>
+            «Prima di Avanti» manca:{" "}
+            {admin
+              ? settingsLink("scrivi i minuti per pratica")
+              : "li imposta un amministratore del CAF"}
+            .
+          </>
+        ) : (
+          <>
+            «Prima di Avanti» sono i minuti dichiarati dal CAF {settingsLink("nelle impostazioni")},
+            non misurati.
+          </>
+        )}
+      </p>
     </section>
   );
 }
@@ -353,8 +368,9 @@ function CasesPanel({ metrics, report }: { metrics: Metrics; report: ReactNode }
       </dl>
       {/* The same counts differ on purpose in the report: say so where the counts are. */}
       <p className="mt-2 border-t border-line pt-4 text-[0.8125rem] leading-snug text-ink-3">
-        Il {report}, da condividere, nasconde i gruppi sotto 5 pratiche e conta gli invii fra le
-        pratiche avviate nel periodo: lì gli stessi dati possono comparire come «—» o più bassi.
+        Il {report}, da condividere, accorpa lingue e tipi sotto 5 pratiche in «altre», nasconde i
+        dati che li renderebbero ricavabili e conta gli invii fra le pratiche avviate nel periodo:
+        lì gli stessi dati possono comparire come «—» o più bassi.
       </p>
     </section>
   );

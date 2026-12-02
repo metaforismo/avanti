@@ -1,5 +1,4 @@
 import type { PilotReport } from "@avanti/contracts";
-import { LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
 
 const list = (names: string[], max = 3) =>
   names.length <= max
@@ -9,7 +8,8 @@ const list = (names: string[], max = 3) =>
 /**
  * Which small groups hide the report's totals, in the reader's words. The report never says how
  * small (only «<5»), but it does show which cells are small: naming them tells the manager what
- * the dash depends on. An office whose own figures are all publishable can be shown alone.
+ * the dash depends on. Languages and kinds of practice under 5 never hide a total: the API pools
+ * them into «altre». An office whose own figures are all publishable can be shown alone.
  */
 export function hiddenBecause(report: Pick<PilotReport, "offices" | "total">) {
   // `short` fits under a figure; `long` names every group, in the note below the figures.
@@ -26,36 +26,6 @@ export function hiddenBecause(report: Pick<PilotReport, "offices" | "total">) {
         : {
             short: `${smallOffices.length} sportelli hanno meno di 5 pratiche`,
             long: `gli sportelli ${list(smallOffices.map((g) => g.office!.name))} hanno meno di 5 pratiche avviate`,
-          },
-    );
-  const languages = report.total.byLanguage
-    .filter((row) => row.count === "<5")
-    .map((row) => LANGUAGE_IT[row.language].toLowerCase());
-  if (languages.length)
-    reasons.push(
-      languages.length === 1
-        ? {
-            short: `la lingua ${languages[0]} ha meno di 5 pratiche`,
-            long: `la lingua ${languages[0]} ha meno di 5 pratiche`,
-          }
-        : {
-            short: `${languages.length} lingue hanno meno di 5 pratiche`,
-            long: `${languages.length} lingue hanno meno di 5 pratiche ciascuna (${list(languages)})`,
-          },
-    );
-  const practices = report.total.byPractice
-    .filter((row) => row.count === "<5")
-    .map((row) => (row.practiceId ? PRACTICE_SHORT[row.practiceId] : "non classificate"));
-  if (practices.length)
-    reasons.push(
-      practices.length === 1
-        ? {
-            short: `${practices[0]} ha meno di 5 pratiche`,
-            long: `il tipo ${practices[0]} ha meno di 5 pratiche`,
-          }
-        : {
-            short: `${practices.length} tipi di pratica hanno meno di 5 pratiche`,
-            long: `${practices.length} tipi di pratica hanno meno di 5 pratiche (${list(practices)})`,
           },
     );
   const total = report.total;

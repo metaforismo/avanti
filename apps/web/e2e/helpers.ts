@@ -119,11 +119,16 @@ export async function finishInterview(page: Page, token: string) {
   throw new Error("Interview did not finish");
 }
 
-/** Opens a case at the demo office, optionally with a first story, without the UI. */
-export async function startCase(page: Page, story?: string, language: Language = "it") {
+/** Opens a case at a demo office (Centro unless said), optionally with a first story, without the UI. */
+export async function startCase(
+  page: Page,
+  story?: string,
+  language: Language = "it",
+  officeSlug = "demo-milano-centro",
+) {
   const started = await page.request.post("/api/intake", {
     headers: origin(),
-    data: { officeSlug: "demo-milano-centro", language, privacyAccepted: true },
+    data: { officeSlug, language, privacyAccepted: true },
   });
   const { token } = (await started.json()) as { token: string };
   if (story) {
@@ -154,9 +159,10 @@ export async function submittedCase(
     files = 2,
     language = "it",
     fileNames = [],
-  }: { files?: number; language?: Language; fileNames?: string[] } = {},
+    officeSlug,
+  }: { files?: number; language?: Language; fileNames?: string[]; officeSlug?: string } = {},
 ) {
-  const token = await startCase(page, "Devo fare l'ISEE, vivo da solo.", language);
+  const token = await startCase(page, "Devo fare l'ISEE, vivo da solo.", language, officeSlug);
   await finishInterview(page, token);
   const citizen = (await (await page.request.get(`/api/c/${token}`)).json()) as {
     id: string;

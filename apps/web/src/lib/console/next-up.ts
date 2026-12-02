@@ -4,16 +4,21 @@ import { queueApiPath } from "./queue-params";
 /**
  * «Avanti!»: the next number the desk calls. Only cases sent and taken by nobody, oldest first
  * (the API's `sort=waiting`), so the waits past the threshold are always on the first page.
+ * With an office chosen in the queue, only that office's: Loreto never calls whoever sits at
+ * Centro.
  */
-export const NEXT_UP_PATH = queueApiPath({
-  status: "submitted",
-  practice: "",
-  assignee: "none",
-  priority: "",
-  longestWaiting: true,
-  erasure: false,
-  q: "",
-});
+export function nextUpPath(office = ""): string {
+  return queueApiPath({
+    status: "submitted",
+    practice: "",
+    assignee: "none",
+    priority: "",
+    longestWaiting: true,
+    erasure: false,
+    q: "",
+    office,
+  });
+}
 
 export type NextUpReason = "overdue" | "near_ready" | "quick_review" | "oldest" | "only";
 export type NextUp = { item: CaseListItem; reason: NextUpReason };
