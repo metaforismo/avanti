@@ -521,8 +521,8 @@ export function evaluateDossier(input: DossierInput): { findings: Finding[]; pro
     finding("practice.provisional_year", "warning", null, null, { practiceYear: declarationYear });
     if (currentYear > 2027 || declarationYear !== 2027)
       finding("practice.outdated_catalog", "blocker");
-    // DPCM 159/2013 art. 10 (testo vigente): la DSU vale fino al 31 dicembre dell'anno di
-    // presentazione e usa redditi e patrimoni del secondo anno precedente la presentazione.
+    // Istruzioni DSU 2026 (MLPS), parte 1: la DSU vale dalla presentazione al 31 dicembre
+    // successivo e usa redditi e patrimoni del secondo anno precedente la presentazione.
     // Preparata a dicembre per l'anno dopo, se firmata subito sarebbe una DSU dell'anno in corso.
     if (currentYear < declarationYear)
       finding(
