@@ -1802,12 +1802,17 @@ it("an operator completes a member's fiscal code and surname for the DSU, never 
     "conflict",
   );
 
+  const [beforeEdit] = await db.select().from(cases).where(eq(cases.id, view.id));
   const response = await patch({
     taxCode: ` ${valid.toLowerCase().slice(0, 8)} ${valid.slice(8)}`,
   });
   expect(response.status).toBe(200);
   dossier = CaseDossier.parse(await response.json());
   expect(dossier.household.find((m) => m.id === applicant.id)?.taxCode).toBe(valid);
+  // Operator work: a near-ready evaluation of the citizen's content stays current.
+  const [afterEdit] = await db.select().from(cases).where(eq(cases.id, view.id));
+  expect(afterEdit?.contentVersion).toBe(beforeEdit?.contentVersion);
+  expect(afterEdit?.updatedAt).not.toBe(beforeEdit?.updatedAt);
   const quadroA = dossier.dsuSheet!.sections.find(
     (s) => s.quadro === "A" && s.memberId === applicant.id,
   )!;

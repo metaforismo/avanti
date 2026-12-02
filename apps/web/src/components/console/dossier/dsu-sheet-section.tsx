@@ -507,7 +507,8 @@ function MemberFieldEditor({
           // The operator copies from a card held in the other hand: big enough to check twice.
           className={cn(
             "h-8 min-w-0 flex-1 text-sm",
-            taxCode && "font-mono tracking-[0.08em] uppercase",
+            taxCode &&
+              "font-mono tracking-[0.08em] uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
           )}
         />
         <Button
