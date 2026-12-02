@@ -82,6 +82,11 @@ Premi **/** per andare subito alla ricerca (nome o codice pratica); **Esc** la s
 I filtri restano nell'indirizzo della pagina: puoi mandare a un collega il link a "le mie
 pratiche ISEE da revisionare".
 
+Se il CAF ha più sportelli, il filtro **Sportello** mostra solo le pratiche di quello scelto:
+lista, numeri delle schede e il prossimo numero di **Avanti!** (anche **Prossima pratica** nel
+fascicolo). Avanti lo ricorda per te su quel computer, così la mattina la coda si apre già sul tuo
+sportello; _Tutti gli sportelli_ torna alla coda intera. Con un solo sportello il filtro non c’è.
+
 ## Il fascicolo
 
 Si legge dall'alto in basso:
@@ -137,6 +142,9 @@ Se il numero non sembra completo, WhatsApp si apre sul solo testo e scegli tu la
   Il nuovo link resta nella finestra finché non lasci la pagina.
 - Quando la pratica è **pronta**, lo stesso pulsante prepara il messaggio «pratica pronta» con
   il link di prenotazione dello sportello, gli orari e il promemoria del documento d'identità.
+- Quando la pratica è **in compilazione** (il cittadino ha iniziato e non ha inviato), lo stesso
+  pulsante prepara un promemoria: quanti documenti mancano, oppure che restano alcune domande, e
+  di riprendere dal link salvato. Nessun promemoria parte da solo: lo invii tu, quando serve.
 - Nella scheda **Cittadino** a destra vedi «Avviso preparato su WhatsApp da …» o «Messaggio
   copiato da …», con quando: un collega che apre la pratica non lo avvisa due volte. Avanti
   registra solo che hai preparato l'avviso, non il testo, e non può sapere se l'hai inviato.
