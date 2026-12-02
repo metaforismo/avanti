@@ -41,6 +41,38 @@ function mentions(text: string, name: string) {
   );
 }
 
+/**
+ * Facts told together open each other's questions: the number of accounts opens each account's
+ * bank. They are taken in catalog order, each against the answers projected before it, so a bank
+ * named in the story is proposed with the count instead of asked later. `step` returns the
+ * projected answers, or null to drop the item; items whose question never opens are dropped.
+ */
+export function inCatalogOrder<T extends { questionId: string }>(
+  row: InterviewRow,
+  items: T[],
+  language: Language,
+  step: (
+    item: T,
+    question: Question,
+    answers: Record<string, AnswerValue>,
+  ) => Record<string, AnswerValue> | null,
+): Record<string, AnswerValue> {
+  let answers = row.answers;
+  const left = [...items];
+  for (;;) {
+    const open = openQuestions({ ...row, answers }, language);
+    let best = -1;
+    let position = Infinity;
+    left.forEach((item, index) => {
+      const at = open.findIndex((q) => q.id === item.questionId);
+      if (at >= 0 && at < position) [best, position] = [index, at];
+    });
+    if (best < 0) return answers;
+    const [item] = left.splice(best, 1);
+    answers = step(item!, open[position]!, answers) ?? answers;
+  }
+}
+
 export function validateProposals(
   row: InterviewRow,
   candidates: ConverseOutput["proposals"],
@@ -48,11 +80,14 @@ export function validateProposals(
   now: Date,
 ): Proposal[] {
   if (!row.practiceId) return [];
-  const open = openQuestions(row);
   const seen = new Set<string>();
-  return candidates.flatMap((candidate) => {
-    const question = open.find((q) => q.id === candidate.questionId);
-    if (!question || seen.has(question.id)) return [];
+  const proposals: Proposal[] = [];
+  const unique = candidates.filter((candidate) => {
+    if (seen.has(candidate.questionId)) return false;
+    seen.add(candidate.questionId);
+    return true;
+  });
+  inCatalogOrder(row, unique, row.language, (candidate, question, projected) => {
     try {
       // Validate against the current domain graph, never against a model-created schema.
       const known = MemberInput.array().safeParse(row.answers.members);
@@ -65,14 +100,15 @@ export function validateProposals(
             return id && knownMembers.some((m) => m.id === id) ? member : person;
           })
         : candidate.value;
-      const value = applyAnswer(
+      const next = applyAnswer(
         row.practiceId!,
-        row.answers,
+        projected,
         question.id,
         proposed,
         row.language,
         now,
-      )[question.id]!;
+      );
+      const value = next[question.id]!;
       if (question.kind === "members") {
         const members = MemberInput.array().parse(value);
         // Names/years must occur in citizen messages, not merely in the model's evidence.
@@ -92,47 +128,53 @@ export function validateProposals(
             );
           })
         )
-          return [];
+          return null;
       }
       const evidence = normalizeEvidence(candidate.evidence);
       const supported =
         evidence.length > 0 &&
         citizenTexts.some((text) => normalizeEvidence(text).includes(evidence));
-      seen.add(question.id);
-      return [
-        {
-          id: crypto.randomUUID(),
-          questionId: question.id,
-          questionText: question.prompt,
-          value,
-          display: readableAnswer(value, question, row.language),
-          evidence: shortEvidence(candidate.evidence),
-          confidence: supported ? candidate.confidence : Math.min(candidate.confidence, 0.3),
-        },
-      ];
+      proposals.push({
+        id: crypto.randomUUID(),
+        questionId: question.id,
+        questionText: question.prompt,
+        value,
+        display: readableAnswer(value, question, row.language),
+        evidence: shortEvidence(candidate.evidence),
+        confidence: supported ? candidate.confidence : Math.min(candidate.confidence, 0.3),
+      });
+      return next;
     } catch (error) {
-      if (error instanceof DomainValidationError) return [];
+      if (error instanceof DomainValidationError) return null;
       throw error;
     }
   });
+  return proposals;
 }
 export function pendingProposals(
   row: CaseRow,
   now: Date,
   language: Language = row.language,
 ): Proposal[] {
-  const open = openQuestions(row, language);
-  return row.conversationProposals.flatMap((p) => {
-    const q = open.find((q) => q.id === p.questionId);
-    if (!q || !row.practiceId) return [];
+  if (!row.practiceId) return [];
+  const practiceId = row.practiceId;
+  const pending = new Map<string, Proposal>();
+  inCatalogOrder(row, row.conversationProposals, language, (p, q, answers) => {
     try {
-      applyAnswer(row.practiceId, row.answers, q.id, p.value, language, now);
-      return [{ ...p, questionText: q.prompt, display: readableAnswer(p.value, q, language) }];
+      const next = applyAnswer(practiceId, answers, q.id, p.value, language, now);
+      pending.set(p.id, {
+        ...p,
+        questionText: q.prompt,
+        display: readableAnswer(p.value, q, language),
+      });
+      return next;
     } catch (error) {
-      if (error instanceof DomainValidationError) return [];
+      if (error instanceof DomainValidationError) return null;
       throw error;
     }
   });
+  // Stored order: the card keeps its lines where the citizen saw them.
+  return row.conversationProposals.flatMap((p) => pending.get(p.id) ?? []);
 }
 export function conversationState(
   row: CaseRow,

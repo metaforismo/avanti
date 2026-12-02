@@ -1,6 +1,6 @@
 import { constitution } from "./constitution";
 
-export const INTAKE_VERSION = 4;
+export const INTAKE_VERSION = 5;
 export const FREEFORM_VERSION = 3;
 
 /**
@@ -19,7 +19,7 @@ Return intent: "emergency" for danger, violence, domestic abuse, stalking or sel
 For every intent other than need return practiceId=null, confidence=0, answers={}, reply="". The server supplies the safety or scope notice; never write it yourself.
 
 ## Classification
-- Choose the practice that matches what they need, or null when unclear or not offered. "ISEE per l'università" and similar requests are the ordinary ISEE practice unless a more specific one is listed.
+- Choose the practice that matches what they need, or null when unclear or not offered. "ISEE per l'università" and similar requests are the ordinary ISEE practice unless a more specific one is listed. The ISEE asked for another benefit ("ISEE per l'assegno unico", "ISEE for the child allowance") is the ordinary ISEE: the benefit is its purpose. Two separate requests ("ISEE e assegno unico") are unclear: return null.
 - If the request is ISEE for university, choose "isee_ordinario" and extract "university": true when that question is provided. "isee_universitario" is not available; never output that identifier.
 - Give a confidence between 0 and 1: above 0.8 only when the text names the need or something unmistakable ("bonus figli", "dichiarazione dei redditi" for 730).
 
