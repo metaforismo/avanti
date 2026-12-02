@@ -33,13 +33,13 @@ test("on a phone the console menu covers the dossier's action bar and the page u
 
 test("the queue does not move when its data arrives", async ({ page }) => {
   await logIn(page, OPERATOR);
-  // Hold the lists a moment: the header, the ticket and the tabs are drawn without them first.
-  // Open erasure requests (another spec files some) add a notice on arrival by design: news,
-  // not a jump; they are left out of this measure.
+  // Hold the lists longer than the shell waits for them (1.5 s): the header, the ticket and the
+  // tabs are drawn without them first. Open erasure requests (another spec files some) then add
+  // a notice on arrival by design: news, not a jump; they are left out of this measure.
   await page.route(/\/api\/cases\?/, async (route) => {
     const response = await route.fetch();
     const json = { ...(await response.json()), erasureRequests: 0 };
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, 2500));
     await route.fulfill({ response, json });
   });
   await page.goto("/console");

@@ -66,16 +66,52 @@ const EARLY_TTL = 10_000;
 export function prefetchResource(path: string) {
   if (cache.has(path) || early.has(path)) return;
   const request = apiFetch(path);
-  // Claimed or not, a failure here is the screen's to report, not an unhandled rejection.
-  request.catch(() => undefined);
+  // In the cache as soon as it lands: a screen mounted after that draws it in its first frame,
+  // without a skeleton that the data would then push around.
+  request.then(
+    (data) => {
+      if (early.get(path)?.request === request) remember(path, data);
+    },
+    // Claimed or not, a failure here is the screen's to report, not an unhandled rejection.
+    () => undefined,
+  );
   early.set(path, { request, at: Date.now() });
 }
 
-function claimEarly<T>(path: string): Promise<T> | null {
+/**
+ * Resolves once every request started by `prefetchResource` has answered (or failed), or after
+ * `limit` ms: the console shell holds its first screen until then (see ConsoleShell).
+ */
+export function earlyRequestsSettled(limit: number): Promise<void> {
+  const pending = [...early.values()].map(({ request }) =>
+    request.then(
+      () => undefined,
+      () => undefined,
+    ),
+  );
+  if (pending.length === 0) return Promise.resolve();
+  return Promise.race([
+    Promise.all(pending).then(() => undefined),
+    new Promise<void>((resolve) => window.setTimeout(resolve, limit)),
+  ]);
+}
+
+/**
+ * The early request for `path`, if still fresh. It is forgotten once its answer is used, not
+ * when claimed: an effect cancelled before the answer (React runs them twice in development)
+ * must find it again rather than send the same request a second time.
+ */
+function claimEarly<T>(path: string): { request: Promise<T>; used: () => void } | null {
   const entry = early.get(path);
-  early.delete(path);
-  if (!entry || Date.now() - entry.at > EARLY_TTL) return null;
-  return entry.request as Promise<T>;
+  if (!entry) return null;
+  const used = () => {
+    if (early.get(path) === entry) early.delete(path);
+  };
+  if (Date.now() - entry.at > EARLY_TTL) {
+    used();
+    return null;
+  }
+  return { request: entry.request as Promise<T>, used };
 }
 
 /** Everything an operator's session leaves in this browser goes with it (logout, expiry, login). */
@@ -106,15 +142,19 @@ export function useResource<T>(path: string | null) {
   useEffect(() => {
     if (!path) return;
     let cancelled = false;
-    (claimEarly<T>(path) ?? apiFetch<T>(path))
+    // A reload asks the server again, never for the answer the shell got before the screen.
+    const claimed = version === 0 ? claimEarly<T>(path) : null;
+    (claimed?.request ?? apiFetch<T>(path))
       .then((data) => {
         if (cancelled) return;
+        claimed?.used();
         remember(path, data);
         shown.current = path;
         setLoaded({ path, version, data, error: null });
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        claimed?.used();
         const err =
           error instanceof ApiRequestError
             ? error

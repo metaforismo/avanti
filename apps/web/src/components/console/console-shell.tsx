@@ -31,7 +31,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { apiFetch, onAuthFailure } from "@/lib/api";
 import { OperatorProvider } from "@/lib/console/operator-context";
 import { announceSignOut, onSignOutElsewhere } from "@/lib/console/session-broadcast";
-import { clearResourceCache, prefetchResource, useResource } from "@/lib/console/use-resource";
+import {
+  clearResourceCache,
+  earlyRequestsSettled,
+  prefetchResource,
+  useResource,
+} from "@/lib/console/use-resource";
 import { NEXT_UP_PATH } from "@/lib/console/next-up";
 import { queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { cn } from "@/lib/cn";
@@ -118,6 +123,9 @@ const NAV: NavItem[] = [
   },
 ];
 
+/** How long the first screen waits for its own data after the session (see ConsoleShell). */
+const EARLY_WAIT_MS = 1500;
+
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const me = useResource<LoginResponse>("/api/auth/me");
   const router = useRouter();
@@ -132,6 +140,10 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
   // The page's own data is asked for together with the session, not after it: the pages mount
   // only once the session is known, which put a whole round trip in front of every first screen.
+  // The first screen also waits for that data (a moment more than the session, both in flight
+  // at once), up to EARLY_WAIT_MS: drawn with a skeleton instead, the queue jumped when a notice
+  // arrived with its list (CLS 0.09–0.12 at 1440 px).
+  const [early, setEarly] = useState(false);
   useEffect(() => {
     const path = window.location.pathname;
     if (path === "/console") {
@@ -141,6 +153,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     const dossier = /^\/console\/pratiche\/([^/]+)$/.exec(path);
     if (dossier)
       prefetchResource(`/api/cases/${encodeURIComponent(decodeURIComponent(dossier[1]!))}`);
+    let active = true;
+    void earlyRequestsSettled(EARLY_WAIT_MS).then(() => active && setEarly(true));
+    return () => {
+      active = false;
+    };
   }, []);
 
   // A write can fail because the session ended (idle timeout, operator deactivated, password
@@ -197,10 +214,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
-  if (me.status === "loading" || (me.status === "error" && !me.data)) {
+  const waiting = me.status === "loading" || (me.data !== null && !early);
+  if (waiting || (me.status === "error" && !me.data)) {
     return (
       <div className="grid min-h-dvh place-items-center text-ink-3">
-        {me.status === "loading" ? (
+        {waiting ? (
           <Spinner label="Caricamento della console" className="size-6" />
         ) : (
           <Notice
