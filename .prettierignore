@@ -10,3 +10,5 @@ packages/db/migrations/meta
 .worktrees
 .taste-skill
 .playwright-mcp
+# Generated data (packages/core/scripts/build-codici-catastali.mjs)
+packages/core/src/codici-catastali.data.ts
