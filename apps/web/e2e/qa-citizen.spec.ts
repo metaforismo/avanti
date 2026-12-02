@@ -350,9 +350,11 @@ test("con forced-colors la casella del consenso si vede", async ({ page }) => {
   await expect(box).toHaveCSS("border-top-style", "solid");
   expect(parseFloat(await box.evaluate((el) => getComputedStyle(el).borderTopWidth))).toBe(2);
   await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
-  expect(await box.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
-    await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
-  );
+  // Polled: the fill fades in over 150 ms.
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await expect
+    .poll(() => box.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .not.toBe(paper);
 });
 
 // P3: titolo e sottotitolo dell'ingresso non partono trasparenti né in ritardo.
