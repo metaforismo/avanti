@@ -17,6 +17,7 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -40,10 +41,6 @@ import {
 import { NEXT_UP_PATH } from "@/lib/console/next-up";
 import { queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { cn } from "@/lib/cn";
-import { PasswordForm } from "./admin/password-form";
-import { MfaSetupFlow } from "./mfa/setup-flow";
-import { MfaVerifyForm } from "./mfa/verify-form";
-import { NewCaseDialog } from "./new-case-dialog";
 import { isTyping, ShortcutsDialog } from "./shortcuts-dialog";
 import { CommandPalette, type PaletteHandle } from "./command-palette";
 import { initialsOf } from "@/lib/console/initials";
@@ -123,6 +120,24 @@ const NAV: NavItem[] = [
   },
 ];
 
+/*
+ * What most screens never show, in chunks of their own (25 KB gzip off every console page): the
+ * gates of a first sign-in (temporary password, two-step setup with its QR code library), loaded
+ * when one is needed, and «Nuova pratica», fetched once the console is idle so that opening it
+ * does not wait.
+ */
+const loadNewCase = () => import("./new-case-dialog");
+const NewCaseDialog = dynamic(() => loadNewCase().then((m) => m.NewCaseDialog), { ssr: false });
+const PasswordForm = dynamic(() => import("./admin/password-form").then((m) => m.PasswordForm), {
+  ssr: false,
+});
+const MfaSetupFlow = dynamic(() => import("./mfa/setup-flow").then((m) => m.MfaSetupFlow), {
+  ssr: false,
+});
+const MfaVerifyForm = dynamic(() => import("./mfa/verify-form").then((m) => m.MfaVerifyForm), {
+  ssr: false,
+});
+
 /** How long the first screen waits for its own data after the session (see ConsoleShell). */
 const EARLY_WAIT_MS = 1500;
 
@@ -175,6 +190,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       setExpired(true);
     });
   }, [reloadMe, shown]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const id = window.setTimeout(() => {
+      loadNewCase().catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [shown]);
 
   // «Esci» in another tab ended this session too: leave its data, as that tab did.
   useEffect(
