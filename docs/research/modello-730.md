@@ -3,6 +3,10 @@
 Fonti consultate il **5–6 ottobre 2026**; revisione del 6 ottobre. Fonti verificate: campagna **730/2026**, redditi 2025.
 Per la campagna 2027 l'anno d'imposta atteso è 2026; modello e istruzioni 2027 non
 verificati. La beta prepara documenti e non calcola imposte, detrazioni o rimborsi.
+Al ricontrollo del **2 dicembre 2026** l'Agenzia pubblica ancora solo modello e istruzioni
+730/2026: nessuna bozza 730/2027. Un 730/2027 preparato nel 2026 riguarda un anno
+d'imposta non ancora concluso; CU e precompilata con i redditi 2026 arrivano nel 2027.
+[AdE, modello e istruzioni 730/2026](https://www.agenziaentrate.gov.it/portale/730-2026/modello-e-istruzioni-cittadini).
 
 Chiedere anno/campagna, dipendente/pensionato/altro, numero di certificazioni,
 familiari a carico, immobili/locazioni, spese da valutare, eventuali attività o redditi
