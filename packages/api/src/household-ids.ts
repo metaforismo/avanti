@@ -39,7 +39,11 @@ export function storeMemberIds(
     }
     const id = match?.id ?? randomUUID();
     used.add(id);
-    return { ...input, id };
+    // The citizen's form does not show the fiscal code the CAF typed: a page loaded before it
+    // was added must not erase it.
+    return match?.taxCode && input.taxCode === undefined
+      ? { ...input, id, taxCode: match.taxCode }
+      : { ...input, id };
   });
   const removed = before.filter((member) => !used.has(member.id)).map((member) => member.id);
   const cleaned = Object.fromEntries(

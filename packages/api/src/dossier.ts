@@ -1,4 +1,4 @@
-import { RENEWAL_CONSENT_VERSIONS } from "@avanti/core";
+import { RENEWAL_CONSENT_VERSIONS, type DsuContext } from "@avanti/core";
 import { nearReadyView, type NearReadyViewData } from "./near-ready-view";
 import { conversationState } from "./conversation-state";
 import { copilotDossier } from "./copilot-context";
@@ -35,6 +35,7 @@ import {
   buildHousehold,
   buildChecklist,
   buildDsuSheet,
+  calendarDate,
   applyConfirmedPrefill,
   evaluateDossier,
   nextQuestion,
@@ -409,6 +410,18 @@ export async function citizenView(
     ),
   };
 }
+/** The cadastral table is large: load it on the first sheet that has a fiscal code. */
+let birthPlaces: Promise<DsuContext["birthPlace"]> | undefined;
+function birthPlaceLookup() {
+  birthPlaces ??= import("@avanti/core/codici-catastali").then(
+    (module) => module.lookupBirthPlace,
+    (error: unknown) => {
+      birthPlaces = undefined;
+      throw error;
+    },
+  );
+  return birthPlaces;
+}
 export async function dossierView(
   db: Database,
   row: CaseRow,
@@ -485,6 +498,13 @@ export async function dossierView(
       view.household,
       view.checklist,
       view.documents,
+      {
+        contact: row.contact,
+        today: calendarDate(now),
+        birthPlace: view.household.some((member) => member.taxCode)
+          ? await birthPlaceLookup()
+          : undefined,
+      },
     ),
     findings: view.findings,
     messages: view.messages,

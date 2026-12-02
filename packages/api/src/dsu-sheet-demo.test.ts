@@ -25,7 +25,7 @@ it("keeps the ready demo DSU proof aligned with the operator dossier", async () 
     const missing = sheet.sections
       .flatMap((section) => section.rows)
       .filter((field) => field.source.kind === "missing");
-    expect(missing).toHaveLength(29);
+    expect(missing).toHaveLength(28);
     expect(
       sheet.sections
         .flatMap((section) => section.rows)

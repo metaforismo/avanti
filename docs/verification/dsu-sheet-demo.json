@@ -353,9 +353,10 @@
         },
         {
           "label": "E-mail (facoltativa)",
-          "value": null,
+          "value": "persona9@example.invalid",
           "source": {
-            "kind": "missing"
+            "kind": "answer",
+            "questionId": "contact"
           }
         },
         {

@@ -54,7 +54,13 @@ questa pratica, usando ID deterministici per una verifica riproducibile.
 | **Totale** |        **73** |       **29** |
 
 Restano indirizzo abitazione, campi anagrafici/di contatto non raccolti e rapporti
-finanziari/mezzi non attribuiti alla madre. I 20 riferimenti documentali verificati
+finanziari/mezzi non attribuiti alla madre.
+
+**Dicembre 2026 (P3 parte A).** L'e-mail lasciata all'invio riempie FC1 del richiedente come
+risposta del cittadino (`questionId: "contact"`): FC1 scende a 17 righe `missing`, il totale
+a **28**. Con un codice fiscale digitato dall'operatore, data, luogo e sesso di nascita
+diventano righe `tax_code` (ricavate dal codice): il JSON di prova non ne ha, perché il seed
+non contiene codici fiscali. I 20 riferimenti documentali verificati
 rimangono tali. Il nuovo prospetto contiene 30 righe `Nessuno`.
 
 ## Riproduzione

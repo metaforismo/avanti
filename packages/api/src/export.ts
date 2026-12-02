@@ -351,7 +351,11 @@ export async function exportPdf(dossier: CaseDossier): Promise<Uint8Array> {
               ? `Documento${source.operatorConfirmed ? ", confermato da operatore" : ""}: ${document?.fileName ?? source.documentId} [${source.documentId}]; voce: ${source.checklistItemId}`
               : source.kind === "caf"
                 ? "A cura del CAF"
-                : `Dato mancante${source.checklistItemId ? `; voce: ${source.checklistItemId}` : ""}`;
+                : source.kind === "operator"
+                  ? "Inserito dall'operatore"
+                  : source.kind === "tax_code"
+                    ? "Ricavato dal codice fiscale, da verificare sul documento"
+                    : `Dato mancante${source.checklistItemId ? `; voce: ${source.checklistItemId}` : ""}`;
         printer.paragraph(`Fonte: ${sourceLabel}`, 8, mutedColor);
         if (row.note) printer.paragraph(row.note, 8, mutedColor);
       }
