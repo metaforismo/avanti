@@ -170,14 +170,34 @@ const messages = {
     "{file} পরীক্ষা করা যায়নি। CAF দেখবে। আরও পরিষ্কার একটি কপি আপলোড করতে পারেন।",
   ],
   "practice.provisional_year": [
-    "Preparazione 2027 basata sulle regole vigenti: il CAF deve verificare modello e istruzioni 2027 prima della presentazione.",
-    "Preparation for 2027 follows current rules. The CAF must check the 2027 form and instructions before filing.",
-    "La préparation 2027 suit les règles actuelles. Le CAF doit vérifier le formulaire et les consignes 2027 avant l’envoi.",
-    "La preparación 2027 sigue las reglas actuales. El CAF debe revisar el formulario e instrucciones 2027 antes de presentar.",
-    "Pregătirea pentru 2027 urmează regulile actuale. CAF trebuie să verifice formularul și instrucțiunile 2027 înainte de depunere.",
-    "Підготовка до 2027 року за чинними правилами. CAF має перевірити форму та інструкції 2027 року перед поданням.",
-    "تجهيز 2027 حسب القواعد الحالية. يجب أن يتحقق CAF من نموذج وتعليمات 2027 قبل التقديم.",
-    "২০২৭-এর প্রস্তুতি বর্তমান নিয়ম অনুযায়ী। জমা দেওয়ার আগে CAF ২০২৭-এর ফর্ম ও নির্দেশনা যাচাই করবে।",
+    "Preparazione {practiceYear} basata sulle regole vigenti: il CAF deve verificare modello e istruzioni {practiceYear} prima della presentazione.",
+    "Preparation for {practiceYear} follows current rules. The CAF must check the {practiceYear} form and instructions before filing.",
+    "La préparation {practiceYear} suit les règles actuelles. Le CAF doit vérifier le formulaire et les consignes {practiceYear} avant l’envoi.",
+    "La preparación {practiceYear} sigue las reglas actuales. El CAF debe revisar el formulario e instrucciones {practiceYear} antes de presentar.",
+    "Pregătirea pentru {practiceYear} urmează regulile actuale. CAF trebuie să verifice formularul și instrucțiunile {practiceYear} înainte de depunere.",
+    "Підготовка до {practiceYear} року за чинними правилами. CAF має перевірити форму та інструкції {practiceYear} року перед поданням.",
+    "تجهيز {practiceYear} حسب القواعد الحالية. يجب أن يتحقق CAF من نموذج وتعليمات {practiceYear} قبل التقديم.",
+    "{practiceYear}-এর প্রস্তুতি বর্তমান নিয়ম অনুযায়ী। জমা দেওয়ার আগে CAF {practiceYear}-এর ফর্ম ও নির্দেশনা যাচাই করবে।",
+  ],
+  "practice.isee_before_year": [
+    "Questa preparazione è per la DSU {practiceYear}, che si presenta dal 1° gennaio {practiceYear}. Una DSU presentata nel {currentYear} usa redditi e patrimoni del {currentReference} e vale solo fino al 31 dicembre {currentYear}: se ti serve prima, chiedi al CAF.",
+    "This preparation is for DSU {practiceYear}, which can be filed from 1 January {practiceYear}. A DSU filed in {currentYear} uses income and assets from {currentReference} and is valid only until 31 December {currentYear}. If you need it sooner, ask the CAF.",
+    "Cette préparation concerne la DSU {practiceYear}, à déposer à partir du 1er janvier {practiceYear}. Une DSU déposée en {currentYear} utilise les revenus et le patrimoine de {currentReference} et n’est valable que jusqu’au 31 décembre {currentYear}. Si vous en avez besoin avant, demandez au CAF.",
+    "Esta preparación es para la DSU {practiceYear}, que se presenta desde el 1 de enero de {practiceYear}. Una DSU presentada en {currentYear} usa ingresos y patrimonio de {currentReference} y vale solo hasta el 31 de diciembre de {currentYear}. Si la necesitas antes, consulta al CAF.",
+    "Această pregătire este pentru DSU {practiceYear}, care se depune de la 1 ianuarie {practiceYear}. O DSU depusă în {currentYear} folosește veniturile și bunurile din {currentReference} și este valabilă doar până la 31 decembrie {currentYear}. Dacă ai nevoie mai devreme, întreabă CAF.",
+    "Ця підготовка — для DSU {practiceYear}, яку подають з 1 січня {practiceYear} року. DSU, подана у {currentYear} році, враховує доходи й майно за {currentReference} рік і дійсна лише до 31 грудня {currentYear} року. Якщо потрібно раніше, зверніться до CAF.",
+    "هذا التجهيز خاص بـ DSU {practiceYear}، التي تُقدَّم ابتداءً من 1 يناير {practiceYear}. أما DSU المقدَّمة في {currentYear} فتعتمد على دخل وممتلكات سنة {currentReference} وتبقى سارية حتى 31 ديسمبر {currentYear} فقط. إن احتجت إليها قبل ذلك، اسأل CAF.",
+    "এই প্রস্তুতি DSU {practiceYear}-এর জন্য, যা ১ জানুয়ারি {practiceYear} থেকে জমা দেওয়া যায়। {currentYear}-এ জমা দেওয়া DSU {currentReference}-এর আয় ও সম্পদ ধরে এবং শুধু ৩১ ডিসেম্বর {currentYear} পর্যন্ত বৈধ থাকে। আগে দরকার হলে CAF-এ জিজ্ঞাসা করুন।",
+  ],
+  "practice.tax_before_year": [
+    "Questa preparazione è per il 730/{practiceYear} con i redditi {year}, anno non ancora concluso. La Certificazione Unica e il 730 precompilato arrivano nel {practiceYear}; contano anche le spese fatte fino al 31 dicembre {year}.",
+    "This preparation is for the 730/{practiceYear} with {year} income, and {year} is not over yet. The Certificazione Unica and the pre-filled 730 arrive in {practiceYear}; expenses paid up to 31 December {year} also count.",
+    "Cette préparation concerne le 730/{practiceYear} avec les revenus {year}, année pas encore terminée. La Certificazione Unica et le 730 prérempli arrivent en {practiceYear} ; les dépenses payées jusqu’au 31 décembre {year} comptent aussi.",
+    "Esta preparación es para el 730/{practiceYear} con los ingresos de {year}, un año que aún no ha terminado. La Certificazione Unica y el 730 precompilado llegan en {practiceYear}; también cuentan los gastos pagados hasta el 31 de diciembre de {year}.",
+    "Această pregătire este pentru 730/{practiceYear} cu veniturile din {year}, an care nu s-a încheiat încă. Certificazione Unica și 730 precompletat sosesc în {practiceYear}; contează și cheltuielile plătite până la 31 decembrie {year}.",
+    "Ця підготовка — для 730/{practiceYear} з доходами за {year} рік, який ще не закінчився. Certificazione Unica та попередньо заповнена 730 надійдуть у {practiceYear} році; враховуються й витрати, сплачені до 31 грудня {year} року.",
+    "هذا التجهيز خاص بنموذج 730/{practiceYear} عن دخل سنة {year}، وهي سنة لم تنتهِ بعد. تصل Certificazione Unica ونموذج 730 المعبأ مسبقًا في {practiceYear}؛ وتُحتسب أيضًا المصاريف المدفوعة حتى 31 ديسمبر {year}.",
+    "এই প্রস্তুতি {year}-এর আয়ের 730/{practiceYear}-এর জন্য; {year} এখনো শেষ হয়নি। Certificazione Unica ও আগে থেকে পূরণ করা 730 {practiceYear}-এ আসবে; ৩১ ডিসেম্বর {year} পর্যন্ত করা খরচও গণ্য হবে।",
   ],
   "practice.parent_review": [
     "Il CAF deve verificare il genitore non convivente: attrazione, componente aggiuntiva o esclusione dipendono dal caso.",
@@ -210,14 +230,14 @@ const messages = {
     "CAF হিসাবের দেশ ও বিদেশি সম্পদের নথি যাচাই করবে। ব্যাংক বা ওয়ালেটের নাম দেশ বা হিসাবের ধরন প্রমাণ করে না।",
   ],
   "practice.mortgage_review": [
-    "È stato indicato un mutuo sulla casa. Il CAF verifica proprietà, acquisto/costruzione e capitale residuo al 31 dicembre 2025; il racconto non conferma il residuo a quella data.",
-    "A home mortgage was mentioned. The CAF checks ownership, purchase/building purpose and outstanding principal on 31 December 2025; the story does not confirm the balance on that date.",
-    "Un prêt immobilier a été mentionné. Le CAF vérifie la propriété, l’achat/construction et le capital restant au 31 décembre 2025 ; le récit ne confirme pas le solde à cette date.",
-    "Se ha indicado una hipoteca. El CAF verifica propiedad, compra/construcción y capital pendiente al 31 de diciembre de 2025; el relato no confirma el saldo de esa fecha.",
-    "A fost indicat un credit ipotecar. CAF verifică proprietatea, achiziția/construcția și capitalul restant la 31 decembrie 2025; relatarea nu confirmă soldul de atunci.",
-    "Згадано іпотеку. CAF перевіряє власність, придбання/будівництво та залишок основної суми на 31 грудня 2025 року; розповідь не підтверджує залишок на цю дату.",
-    "ذُكر رهن على المنزل. يتحقق CAF من الملكية والشراء أو البناء وأصل الدين المتبقي في 31 ديسمبر 2025؛ القصة لا تؤكد الرصيد في ذلك التاريخ.",
-    "বাড়ির ঋণের কথা বলা হয়েছে। CAF মালিকানা, কেনা/নির্মাণ ও ৩১ ডিসেম্বর ২০২৫-এর বাকি মূলধন যাচাই করবে; বর্ণনা সেই তারিখের বকেয়া নিশ্চিত করে না।",
+    "È stato indicato un mutuo sulla casa. Il CAF verifica proprietà, acquisto/costruzione e capitale residuo al 31 dicembre {year}; il racconto non conferma il residuo a quella data.",
+    "A home mortgage was mentioned. The CAF checks ownership, purchase/building purpose and outstanding principal on 31 December {year}; the story does not confirm the balance on that date.",
+    "Un prêt immobilier a été mentionné. Le CAF vérifie la propriété, l’achat/construction et le capital restant au 31 décembre {year} ; le récit ne confirme pas le solde à cette date.",
+    "Se ha indicado una hipoteca. El CAF verifica propiedad, compra/construcción y capital pendiente al 31 de diciembre de {year}; el relato no confirma el saldo de esa fecha.",
+    "A fost indicat un credit ipotecar. CAF verifică proprietatea, achiziția/construcția și capitalul restant la 31 decembrie {year}; relatarea nu confirmă soldul de atunci.",
+    "Згадано іпотеку. CAF перевіряє власність, придбання/будівництво та залишок основної суми на 31 грудня {year} року; розповідь не підтверджує залишок на цю дату.",
+    "ذُكر رهن على المنزل. يتحقق CAF من الملكية والشراء أو البناء وأصل الدين المتبقي في 31 ديسمبر {year}؛ القصة لا تؤكد الرصيد في ذلك التاريخ.",
+    "বাড়ির ঋণের কথা বলা হয়েছে। CAF মালিকানা, কেনা/নির্মাণ ও ৩১ ডিসেম্বর {year}-এর বাকি মূলধন যাচাই করবে; বর্ণনা সেই তারিখের বকেয়া নিশ্চিত করে না।",
   ],
   "practice.full_dsu": [
     "Questa situazione può richiedere la DSU integrale. Il CAF verifica i moduli necessari.",
@@ -308,7 +328,11 @@ const operatorMessages = {
     "{file}: controlla a vista intestatario, anno, scadenza e pagine: il controllo automatico non sostituisce la verifica.",
   "document.failed": "{file}: controlla a vista il documento; l’analisi automatica non è riuscita.",
   "practice.provisional_year":
-    "Verifica modello e istruzioni 2027 prima della presentazione: la preparazione usa le regole vigenti.",
+    "Verifica modello e istruzioni {practiceYear} prima della presentazione: la preparazione usa le regole vigenti.",
+  "practice.isee_before_year":
+    "DSU {practiceYear} preparata nel {currentYear}: se viene presentata prima del 1° gennaio {practiceYear} servono redditi {currentReference} e patrimoni al 31/12/{currentReference}, e l’attestazione scade il 31/12/{currentYear}. Ricostruisci la checklist prima di usarla.",
+  "practice.tax_before_year":
+    "730/{practiceYear} preparato nel {year}: CU e precompilata con i redditi {year} non sono ancora disponibili. Richiedi CU e spese di fine anno nel {practiceYear}.",
   "practice.parent_review":
     "Valuta attrazione, componente aggiuntiva o esclusione del genitore non convivente: dipendono dal caso.",
   "practice.university_review":
@@ -316,7 +340,7 @@ const operatorMessages = {
   "practice.foreign_institution_review":
     "Verifica paese e tipo del rapporto, poi i documenti per patrimoni esteri: il nome della banca o del wallet non li prova.",
   "practice.mortgage_review":
-    "Verifica proprietà, acquisto/costruzione e capitale residuo al 31/12/2025: il racconto sul mutuo non conferma il residuo a quella data.",
+    "Verifica proprietà, acquisto/costruzione e capitale residuo al 31/12/{year}: il racconto sul mutuo non conferma il residuo a quella data.",
   "practice.full_dsu":
     "Verifica i moduli della DSU integrale necessari: la situazione può richiederli.",
   "practice.savings_exclusion":
@@ -330,6 +354,18 @@ const operatorMessages = {
   "practice.outdated_catalog":
     "Aggiorna anno e regole prima di usare il fascicolo: il catalogo è fermo al 2027.",
 } as const satisfies Record<FindingCode, string>;
+
+/**
+ * General reminders that hold for every case of the campaign (annual rules not yet published,
+ * a case prepared before its year starts): they never make a case look inconsistent.
+ */
+export const REMINDER_FINDING_CODES: readonly string[] = [
+  "practice.provisional_year",
+  "practice.isee_before_year",
+  "practice.tax_before_year",
+];
+export const isReminderFinding = (codeOrId: string) =>
+  REMINDER_FINDING_CODES.some((code) => codeOrId === code || codeOrId.startsWith(`${code}:`));
 
 export type DossierInput = {
   practiceId: PracticeId | null;
@@ -480,9 +516,27 @@ export function evaluateDossier(input: DossierInput): { findings: Finding[]; pro
   }));
   const documentsDone = documentCounts(shown, documents).ready;
   if (practiceId === "isee_ordinario" || practiceId === "modello_730") {
-    finding("practice.provisional_year", "warning");
-    if (calendarYear(now) > 2027 || practiceYear(answers) !== 2027)
+    const declarationYear = practiceYear(answers);
+    const currentYear = calendarYear(now);
+    finding("practice.provisional_year", "warning", null, null, { practiceYear: declarationYear });
+    if (currentYear > 2027 || declarationYear !== 2027)
       finding("practice.outdated_catalog", "blocker");
+    // DPCM 159/2013 art. 10 (testo vigente): la DSU vale fino al 31 dicembre dell'anno di
+    // presentazione e usa redditi e patrimoni del secondo anno precedente la presentazione.
+    // Preparata a dicembre per l'anno dopo, se firmata subito sarebbe una DSU dell'anno in corso.
+    if (currentYear < declarationYear)
+      finding(
+        practiceId === "isee_ordinario" ? "practice.isee_before_year" : "practice.tax_before_year",
+        "warning",
+        null,
+        null,
+        {
+          practiceYear: declarationYear,
+          currentYear,
+          currentReference: currentYear - 2,
+          year: referenceYearFor(practiceId, answers) ?? "",
+        },
+      );
   }
   if (practiceId === "isee_ordinario") {
     if (answers.household_exceptions === true) finding("practice.household_review", "warning");
@@ -490,7 +544,10 @@ export function evaluateDossier(input: DossierInput): { findings: Finding[]; pro
     if (answers.university === true) finding("practice.university_review", "warning");
     if (answers.foreign_institution_review === true)
       finding("practice.foreign_institution_review", "warning");
-    if (answers.mortgage_review === true) finding("practice.mortgage_review", "warning");
+    if (answers.mortgage_review === true)
+      finding("practice.mortgage_review", "warning", null, null, {
+        year: referenceYearFor(practiceId, answers) ?? "",
+      });
     if (
       answers.disability === true ||
       answers.university === true ||

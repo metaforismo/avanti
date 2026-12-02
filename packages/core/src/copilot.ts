@@ -6,6 +6,7 @@ import type {
   DsuSheet,
   Evidence,
 } from "@avanti/contracts";
+import { isReminderFinding } from "./evaluation";
 import { requestLabel } from "./request-labels";
 
 export type CopilotDossier = Pick<
@@ -61,7 +62,7 @@ export function deterministicConsistency(d: CopilotDossier): ConsistencyIssue[] 
       id: f.id,
       severity:
         f.severity === "ok" ||
-        f.code === "practice.provisional_year" ||
+        isReminderFinding(f.code) ||
         (f.code === "document.unchecked" &&
           d.documents.some(
             (doc) =>
