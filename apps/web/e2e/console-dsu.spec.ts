@@ -26,7 +26,7 @@ test("the DSU sheet is filled from the fiscal code typed once, and from the cont
   await expect(sheet.getByRole("button", { name: "Copia E-mail (facoltativa)" })).toBeVisible();
 
   // A wrong last character never leaves the browser and fills nothing.
-  const field = applicant.getByLabel("Codice fiscale di Persona Esempio 9");
+  const field = applicant.getByRole("textbox", { name: "Codice fiscale di Persona Esempio 9" });
   const patches: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "PATCH" && /\/members\//.test(request.url()))
@@ -56,7 +56,7 @@ test("the DSU sheet is filled from the fiscal code typed once, and from the cont
   await expect(applicant.getByRole("button", { name: /^Apri / })).toHaveCount(0);
 
   const mother = quadroA("Madre Esempio 9");
-  await mother.getByLabel("Codice fiscale di Madre Esempio 9").fill(MOTHER);
+  await mother.getByRole("textbox", { name: "Codice fiscale di Madre Esempio 9" }).fill(MOTHER);
   await mother.getByRole("button", { name: "Salva" }).click();
   await expect(mother.getByText("10/08/1960", { exact: true })).toBeVisible();
   await expect(mother.getByText("TORINO (TO)", { exact: true })).toBeVisible();
@@ -66,7 +66,20 @@ test("the DSU sheet is filled from the fiscal code typed once, and from the cont
   await applicant
     .getByRole("button", { name: "Modifica codice fiscale di Persona Esempio 9" })
     .click();
-  await expect(applicant.getByLabel("Codice fiscale di Persona Esempio 9")).toHaveValue(APPLICANT);
+  await expect(
+    applicant.getByRole("textbox", { name: "Codice fiscale di Persona Esempio 9" }),
+  ).toHaveValue(APPLICANT);
   await applicant.getByRole("button", { name: "Annulla" }).click();
   await expect(applicant.getByText(APPLICANT, { exact: true })).toBeVisible();
+
+  // An emptied field removes the code: the seed is left as it was for the other specs.
+  for (const [quadro, name] of [
+    [applicant, "Persona Esempio 9"],
+    [mother, "Madre Esempio 9"],
+  ] as const) {
+    await quadro.getByRole("button", { name: `Modifica codice fiscale di ${name}` }).click();
+    await quadro.getByRole("textbox", { name: `Codice fiscale di ${name}` }).fill("");
+    await quadro.getByRole("button", { name: "Salva" }).click();
+    await expect(quadro.getByText("ricavato dal codice fiscale")).toHaveCount(0);
+  }
 });

@@ -300,7 +300,7 @@ function SheetRow({
           <>
             <span className={cn("size-2 shrink-0 rounded-full", TONES[toneOf(row)])} aria-hidden />
             <span className="min-w-0 flex-1 font-semibold text-ink tabular-nums">
-              {row.value}
+              <span className="block">{row.value}</span>
               {row.source.kind === "document" ? (
                 <span className="mt-0.5 block text-[0.8125rem] font-normal text-ink-3">
                   Letto dal documento, confermato
