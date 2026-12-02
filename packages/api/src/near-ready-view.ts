@@ -1,7 +1,7 @@
 import { currentNearReadyProfile } from "./near-ready-profile";
 import { and, desc, eq } from "drizzle-orm";
 import { nearReadyBlindReviews, nearReadyEvaluations, settings, type Database } from "@avanti/db";
-import type { NearReady } from "@avanti/contracts";
+import type { CaseStatus, NearReady } from "@avanti/contracts";
 import {
   NEAR_READY_RULES_VERSION,
   nearReadyConditionText,
@@ -31,6 +31,20 @@ export async function latestNearReady(db: Database, caseId: string) {
     .limit(1);
   return row;
 }
+/**
+ * The blind question is only honest before anyone decides: on a case already ready, closed or
+ * waiting for the citizen the answer is not blind and would skew the precision in the report.
+ * It goes to the assigned operator, or to whoever is about to take the first action.
+ */
+export function blindQuestionAllowed(
+  row: { status: CaseStatus; assigneeId: string | null },
+  operatorId?: string,
+) {
+  return (
+    (row.status === "submitted" || row.status === "in_review") &&
+    (row.assigneeId === null || row.assigneeId === operatorId)
+  );
+}
 export type NearReadyViewData = {
   evaluation: typeof nearReadyEvaluations.$inferSelect;
   policy: typeof settings.$inferSelect | null;
@@ -38,7 +52,13 @@ export type NearReadyViewData = {
 };
 export async function nearReadyView(
   db: Database,
-  row: { id: string; organizationId: string; contentVersion: string },
+  row: {
+    id: string;
+    organizationId: string;
+    contentVersion: string;
+    status: CaseStatus;
+    assigneeId: string | null;
+  },
   operatorId?: string,
   profile?: string,
   now?: Date,
@@ -79,9 +99,11 @@ export async function nearReadyView(
     evaluation.state === "withdrawn" ||
     new Date(evaluation.caseVersion).toISOString() !== version ||
     !currentNearReadyProfile(evaluation.snapshot, profile, now);
+  const askable = blindQuestionAllowed(row, operatorId);
   // A blind review of a superseded evaluation would be refused: offer a recheck instead,
-  // still without revealing the old result.
-  const blindReviewRequired = hidden && !stale;
+  // still without revealing the old result. Where the question is not asked, nothing shows.
+  const blindReviewRequired = hidden && !stale && askable;
+  const silent = hidden && !askable;
   const reasons =
     policy.mode === "off"
       ? ["mode_off" as const]
@@ -93,7 +115,7 @@ export async function nearReadyView(
   return {
     evaluationId: hidden ? null : evaluation.id,
     state: hidden
-      ? blindReviewRequired
+      ? blindReviewRequired || silent
         ? "shadow"
         : "withdrawn"
       : policy.mode === "off" || policy.suspendedAt
@@ -130,12 +152,13 @@ export async function nearReadyView(
             ),
           ]
         : [],
-    exclusions: blindReviewRequired
-      ? []
-      : (hidden ? (["stale_version"] as const) : reasons).map((code) => ({
-          code,
-          text: nearReadyReasonText[code],
-        })),
+    exclusions:
+      blindReviewRequired || silent
+        ? []
+        : (hidden ? (["stale_version"] as const) : reasons).map((code) => ({
+            code,
+            text: nearReadyReasonText[code],
+          })),
     blindReviewRequired,
   };
 }

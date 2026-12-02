@@ -49,7 +49,12 @@ import { observeAi } from "./operational-telemetry";
 import { aiBudget } from "./ai-usage";
 import { ApiFailure } from "./security";
 import { nearReadyProfile, currentNearReadyProfile } from "./near-ready-profile";
-import { latestNearReady, nearReadyPolicy, nearReadyView } from "./near-ready-view";
+import {
+  blindQuestionAllowed,
+  latestNearReady,
+  nearReadyPolicy,
+  nearReadyView,
+} from "./near-ready-view";
 import { administer } from "./routes/administration";
 import { nearReadyPilot } from "./near-ready-metrics";
 const conflict = () =>
@@ -545,6 +550,12 @@ export function mountNearReady(app: App, s: Services) {
       await lockOperatorAccess(tx, c, s);
       const row = await caseById(tx, parse(Id, c.req.param("id")), actor.organizationId, true);
       assertCaseVersion(row, input.expectedUpdatedAt);
+      if (!blindQuestionAllowed(row, actor.id))
+        throw new ApiFailure(
+          "conflict",
+          409,
+          "Il giudizio prima di guardare si chiede solo sulle pratiche da revisionare, a chi le segue.",
+        );
       const evaluation = await latestNearReady(tx, row.id);
       if (!evaluation || iso(evaluation.caseVersion) !== iso(row.contentVersion)) throw conflict();
       const [exposed] = await tx
