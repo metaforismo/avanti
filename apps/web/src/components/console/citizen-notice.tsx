@@ -223,7 +223,7 @@ function NoticeBody({
     return () => {
       live = false;
     };
-  }, [dossier.id, attempt]);
+  }, [dossier.id, dossier.language, attempt]);
 
   async function newLink() {
     setLinkStep("pending");
