@@ -90,6 +90,15 @@ per l’estrazione AI. Le lingue coperte sono italiano (`it`), inglese (`en`), f
 La classificazione resta basata sulle parole chiave del catalogo; i lessici dei fatti
 seguono la lingua scelta dal cittadino.
 
+«ISEE per l’assegno unico» (e lo stesso con le parole di scopo delle otto lingue,
+`ISEE_PURPOSE_PATTERNS`) è l’ISEE ordinario: la prestazione è lo scopo, non una seconda
+pratica. Due richieste coordinate («ISEE e assegno unico») restano una scelta; dopo il tocco
+sul pulsante l’API rilegge il racconto per la pratica scelta e lo propone da confermare.
+Le proposte si validano nell’ordine del catalogo, ciascuna sulle risposte proiettate dalle
+precedenti: il numero dei conti apre banca e tipo di ciascuno, che quindi non si richiedono.
+Confermato il numero di persone, i ruoli raccontati entrano in `household_roles` e l’elenco
+del nucleo parte con quei ruoli.
+
 Il testo viene normalizzato in NFC, senza distinzione fra maiuscole e minuscole;
 si tollerano accenti latini omessi, apostrofi tipografici, vocalizzazione araba e cifre
 arabe/bengalesi. I segni bengalesi restano intatti. Le clausole si separano su
