@@ -172,6 +172,54 @@ describe("noticeText", () => {
   });
 });
 
+describe("reminder to finish a case («In compilazione»)", () => {
+  const started = (overrides: Partial<CitizenHandoff> = {}) =>
+    handoff({
+      status: "intake",
+      language: "ar",
+      items: [
+        item({ status: "missing" }),
+        item({ status: "missing" }),
+        item({ status: "missing" }),
+        item({ status: "missing", required: false }),
+      ],
+      ...overrides,
+    });
+
+  it("names how many documents are left, in Arabic and Italian, and nothing personal", () => {
+    // Values come inside bidi isolates, so a Latin number keeps its place in an Arabic line.
+    const text = plain(noticeText(started(), "resume")).replace(/[\u2066-\u2069]/g, "");
+    expect(text).toContain("عدد الوثائق المتبقية للرفع: 3.");
+    expect(text).toContain("Documenti ancora da caricare: 3.");
+    expect(text).toContain("AV-2027-000042");
+    expect(text).toContain("Riprendi dal link che hai salvato");
+    expect(text).not.toMatch(/Amina|Banca Segreta|Saldo/);
+    expect(noticeText(started(), "resume").split("\n")[0]!.startsWith(RLM)).toBe(true);
+  });
+
+  it("gives no count while the interview is open: the list can still grow", () => {
+    const text = plain(noticeText(started({ interviewComplete: false }), "resume"));
+    expect(text).toContain("Mancano ancora alcune domande");
+    expect(text).not.toContain("Documenti ancora da caricare");
+  });
+
+  it("with every document in, only the sending is left", () => {
+    const text = plain(noticeText(started({ language: "it", items: [] }), "resume"));
+    expect(text).toContain("Manca solo l’invio.");
+    expect(text.split("\n\n")).toHaveLength(1);
+  });
+
+  it("puts a new link at the end, with its sentence in both languages", () => {
+    const text = plain(noticeText(started(), "resume", "https://avanti.example/pratica/x"));
+    expect(text).not.toContain("Riprendi dal link che hai salvato");
+    expect(
+      text.endsWith(
+        "Riprendi da questo nuovo link (quello vecchio non funziona più):\nhttps://avanti.example/pratica/x",
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("handoff messages", () => {
   const keys = Object.keys(HANDOFF_MESSAGES.it).sort();
   const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -238,8 +286,19 @@ describe("noticeKind and lastNotice", () => {
   it("asks only while the citizen has something to do or the file is ready", () => {
     expect(noticeKind("needs_citizen")).toBe("request");
     expect(noticeKind("ready")).toBe("ready");
+    expect(noticeKind("intake")).toBe("resume");
+    // Sent: the desk has the case, the reminder is not today's message.
+    expect(noticeKind("submitted")).toBeNull();
     expect(noticeKind("in_review")).toBeNull();
-    expect(noticeKind("intake")).toBeNull();
+    expect(noticeKind("closed")).toBeNull();
+  });
+
+  it("counts a reminder from the case's creation on", () => {
+    const timeline = [
+      event("case.created", "2027-01-10T09:00:00.000Z", null),
+      event("citizen.notice_whatsapp", "2027-01-13T09:00:00.000Z"),
+    ];
+    expect(lastNotice(timeline, "resume")).toMatchObject({ channel: "whatsapp", by: "Giulia" });
   });
 
   it("finds the latest notice after the current request only", () => {

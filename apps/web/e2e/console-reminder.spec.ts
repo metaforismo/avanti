@@ -24,18 +24,21 @@ test("a citizen who started and never sent gets a reminder in Arabic, prepared b
   await logIn(page, OPERATOR);
   await page.goto(`/console/pratiche/${citizen.id}`);
   await expect(page.getByRole("heading", { name: "Documenti", exact: true })).toBeVisible();
-  await expect(page.getByText("Non l’ha ancora inviata: nessun promemoria parte da solo.")).toBeVisible();
+  await expect(
+    page.getByText("Non l’ha ancora inviata: nessun promemoria parte da solo."),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Avvisa il cittadino" }).click();
 
   const notice = page.getByRole("dialog", { name: "Avvisa il cittadino" });
   const preview = notice.getByRole("region", { name: "Anteprima del messaggio" });
   await expect(preview.locator('p[lang="ar"]')).toContainText(citizen.reference);
+  // The count sits in a bidi isolate inside the Arabic line.
   await expect(preview.locator('p[lang="ar"]')).toContainText(
-    `عدد الوثائق المتبقية للرفع: ${missing}.`,
+    new RegExp(`عدد الوثائق المتبقية للرفع: \\W*${missing}\\W*\\.`),
   );
   await expect(preview.locator('p[lang="it"]')).toContainText("non è ancora stata inviata");
   await expect(preview.locator('p[lang="it"]')).toContainText(
-    `Documenti ancora da caricare: ${missing}.`,
+    new RegExp(`Documenti ancora da caricare: \\W*${missing}\\W*\\.`),
   );
 
   const recorded = page.waitForResponse(
