@@ -68,17 +68,20 @@ export function ProposalsCard({
                 {/* bdi, not dir=auto on the line: a bare number would align it to the left in RTL. */}
                 <p className="text-[1.0625rem] font-semibold break-words">
                   <bdi>{isDropped ? <s>{proposal.display}</s> : proposal.display}</bdi>
+                  {accounts.length > 0 && (
+                    <span className="text-[0.9375rem] font-normal text-ink-2">
+                      {" · "}
+                      {accountSummaries(accounts, m).map((summary, index) => (
+                        <span key={summary.key}>
+                          {index > 0 && ", "}
+                          <bdi className="font-semibold text-ink">{summary.bank}</bdi>
+                          {summary.type && ` (${summary.type})`}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </p>
-                {accounts.length > 0 && (
-                  <ul className="mt-0.5 grid gap-0.5 text-[0.9375rem] text-ink-2">
-                    {accountSummaries(accounts).map((summary) => (
-                      <li key={summary.key} className="break-words">
-                        <bdi className="font-semibold text-ink">{summary.bank}</bdi>
-                        {summary.type && <span> · {summary.type}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+
                 {/* The citizen's words on their own line, in their own direction: inline in an
                     Arabic sentence an Italian quote broke across the label. */}
                 {showEvidence(proposal) && (
@@ -150,12 +153,20 @@ function foldAccounts(proposals: Proposal[]) {
   };
 }
 
-function accountSummaries(details: Proposal[]) {
+function accountSummaries(details: Proposal[], m: Widen<CitizenMessages>) {
   const byIndex = new Map<string, { bank?: string; type?: string }>();
   for (const p of details) {
     const [, field, index] = ACCOUNT_DETAIL.exec(p.questionId)!;
     const entry = byIndex.get(index!) ?? {};
-    entry[field as "bank" | "type"] = p.display;
+    // The type in two words: the long option label is for the question, not for a recap.
+    entry[field as "bank" | "type"] =
+      field !== "type"
+        ? p.display
+        : p.value === "deposit" || p.value === "investment"
+          ? m.conversation.accountTypes[p.value]
+          : p.value === "other"
+            ? m.conversation.accountTypes.unknown
+            : p.display;
     byIndex.set(index!, entry);
   }
   return [...byIndex.entries()]

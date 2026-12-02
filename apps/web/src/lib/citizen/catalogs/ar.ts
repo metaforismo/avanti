@@ -33,6 +33,7 @@ export const ar: M = {
     understoodTitle: "هذا ما فهمته",
     understoodHint: "يصبح إجابة فقط عندما تؤكده.",
     confirmAll: "نعم، صحيح",
+    accountTypes: { deposit: "حساب أو بطاقة", investment: "استثمارات", unknown: "غير ذلك" },
     confirmOne: "تأكيد",
     fix: "تصحيح",
     drop: "غير صحيح",

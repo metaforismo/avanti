@@ -33,6 +33,7 @@ export const es: M = {
     understoodTitle: "Esto es lo que he entendido",
     understoodHint: "Se convierte en respuesta solo cuando lo confirmas.",
     confirmAll: "Sí, es correcto",
+    accountTypes: { deposit: "cuenta o tarjeta", investment: "inversiones", unknown: "otro" },
     confirmOne: "Confirmar",
     fix: "Corregir",
     drop: "No es correcto",

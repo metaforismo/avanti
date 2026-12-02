@@ -41,6 +41,7 @@ export const it = {
     understoodTitle: "Ho capito così",
     understoodHint: "Diventa una risposta solo quando confermi.",
     confirmAll: "Sì, è giusto",
+    accountTypes: { deposit: "conto o carta", investment: "investimenti", unknown: "altro" },
     confirmOne: "Conferma",
     fix: "Correggi",
     drop: "Non è giusto",

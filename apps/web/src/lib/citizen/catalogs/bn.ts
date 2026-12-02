@@ -33,6 +33,7 @@ export const bn: M = {
     understoodTitle: "আমি যা বুঝেছি",
     understoodHint: "আপনি নিশ্চিত করলে তবেই এটি উত্তর হবে।",
     confirmAll: "হ্যাঁ, ঠিক আছে",
+    accountTypes: { deposit: "হিসাব বা কার্ড", investment: "বিনিয়োগ", unknown: "অন্য" },
     confirmOne: "নিশ্চিত করুন",
     fix: "সংশোধন করুন",
     drop: "ঠিক নয়",

@@ -33,6 +33,7 @@ export const uk: M = {
     understoodTitle: "Ось що я зрозумів",
     understoodHint: "Це стане відповіддю лише після Вашого підтвердження.",
     confirmAll: "Так, правильно",
+    accountTypes: { deposit: "рахунок чи картка", investment: "інвестиції", unknown: "інше" },
     confirmOne: "Підтвердити",
     fix: "Виправити",
     drop: "Неправильно",

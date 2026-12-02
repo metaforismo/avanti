@@ -33,6 +33,7 @@ export const ro: M = {
     understoodTitle: "Asta am înțeles",
     understoodHint: "Devine răspuns doar când confirmi.",
     confirmAll: "Da, e corect",
+    accountTypes: { deposit: "cont sau card", investment: "investiții", unknown: "altul" },
     confirmOne: "Confirmă",
     fix: "Corectează",
     drop: "Nu e corect",
