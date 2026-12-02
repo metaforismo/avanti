@@ -93,30 +93,81 @@ test("a held sign-in pressed with a button of another form is still sent once", 
   expect(logins).toHaveLength(1);
 });
 
+/**
+ * Runs `change` on the held form right after React takes it over (the moment `<Form>` marks it
+ * ready), before the replay. Changing the DOM before hydration instead would make React's
+ * hydration fail and regenerate the page: a test-made error in the log, and a new form that
+ * never held anything.
+ */
+async function onFormReady(page: Page, change: "disable" | "remove") {
+  await page.evaluate((change) => {
+    const form = document.querySelector<HTMLFormElement>("form[data-early-submit]")!;
+    let ready = false;
+    Object.defineProperty(form, "avantiFormReady", {
+      configurable: true,
+      get: () => ready || undefined,
+      set: (value: boolean) => {
+        ready = value;
+        if (change === "remove") form.remove();
+        else form.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled = true;
+      },
+    });
+  }, change);
+}
+
 test("a held sign-in whose button was disabled meanwhile is not sent", async ({ page }) => {
+  const errors = collectErrors(page);
   const release = await heldLoginPage(page);
   await page.getByRole("button", { name: "Accedi" }).click();
-  await page.getByRole("button", { name: "Accedi" }).evaluate((button: HTMLButtonElement) => {
-    button.disabled = true;
-  });
+  await onFormReady(page, "disable");
   const logins = countLogins(page);
   release();
   await formReady(page);
   expect(logins).toHaveLength(0);
+  expect(errors).toEqual([]);
 });
 
 test("a held sign-in whose form left the page is dropped without an error", async ({ page }) => {
-  const errors: Error[] = [];
-  page.on("pageerror", (error) => errors.push(error));
+  const errors = collectErrors(page);
   const release = await heldLoginPage(page);
   await page.getByRole("button", { name: "Accedi" }).click();
-  await page.evaluate(() => document.querySelector("form[data-early-submit]")!.remove());
+  await onFormReady(page, "remove");
   const logins = countLogins(page);
   release();
-  // React draws the form again from scratch: the held submission belonged to the old one.
-  await formReady(page);
+  await page.waitForFunction(() => !document.querySelector("form[data-early-submit]"));
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(logins).toHaveLength(0);
-  // Removing the form makes React's hydration fail, as it should: nothing else may throw (a
-  // requestSubmit on the detached form would).
-  expect(errors.filter((error) => !/Hydration failed/.test(error.message))).toEqual([]);
+  // A requestSubmit on the detached form would throw.
+  expect(errors).toEqual([]);
+});
+
+/** Errors and React warnings the page logs, hydration mismatches included. */
+function collectErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") errors.push(message.text());
+  });
+  return errors;
+}
+
+test("the sign-in page hydrates without a mismatch, also after a held submission", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto("/console/accedi?motivo=sessione&next=%2Fconsole%2Fmetriche");
+  await formReady(page);
+  await page.goto("/console/accedi");
+  await formReady(page);
+  // Pressed before the scripts arrive: held by the inline listener, sent once React is there.
+  const release = await heldLoginPage(page);
+  await page.getByLabel("Password", { exact: true }).fill("password-sbagliata");
+  await page.getByRole("button", { name: "Accedi" }).click();
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/auth/login"));
+  release();
+  await sent;
+  await formReady(page);
+  expect(
+    errors.filter((text) => /hydrat|did not match|didn't match|script tag/i.test(text)),
+  ).toEqual([]);
 });
