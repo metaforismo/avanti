@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PilotReport, PilotReportQuery } from "@avanti/contracts";
 import { PDFDocument } from "pdf-lib";
-import { calculatePilotReport, pilotReportRange, type PilotCase } from "./pilot-report";
-import { pilotReportCsv, pilotReportPdf } from "./pilot-report-export";
+import type { Language } from "@avanti/contracts";
+import { calculatePilotReport, pilotReportRange, pooledKeys, type PilotCase } from "./pilot-report";
+import { pilotReportCsv, pilotReportPdf, pooledRest } from "./pilot-report-export";
 import type { MetricEvent } from "./operator-metrics";
 
 const now = new Date("2027-11-01T12:00:00Z");
@@ -47,7 +48,7 @@ it("a single case never exposes its count, times, completeness, identifiers or e
   ]);
   expect(r.total.starts).toBe("<5");
   expect(r.total.deliveries).toBe("<5");
-  expect(r.total.byLanguage).toEqual([{ language: "it", count: "<5" }]);
+  expect(r.total.byLanguage).toEqual([{ language: "it", count: null }]);
   expect(r.total.times.every((t) => t.sample === "<5" && t.value === null)).toBe(true);
   expect(r.total.completeness.value).toBeNull();
   expect(JSON.stringify(r)).not.toMatch(/private-case|durationMinutes|tokenHash|answers|contact/);
@@ -120,15 +121,18 @@ it("counts requests after submission once per case, uses recorded last review du
   expect(r.total.completeness).toMatchObject({ sample: 15, missing: 5, value: 1 });
   expect(r.total.times[1]).toMatchObject({ sample: 5, value: 7 });
 });
-it("suppresses complementary distribution cells, totals across offices, ratios and weighted times", () => {
+it("pools a small language with the smallest visible one, and suppresses totals across offices", () => {
   const data = rows(10);
   data[0]!.language = "ar";
   data[0]!.practiceId = null;
   const r = report(data);
-  expect(r.offices[0]!.byLanguage).toContainEqual({ language: "ar", count: "<5" });
-  expect(r.offices[0]!.byLanguage).toContainEqual({ language: "it", count: null });
-  expect(r.total.starts).toBeNull();
-  expect(r.total.times[0]?.value).toBeNull();
+  // Showing «it 9» next to 10 starts would give «ar 1»: both go into «altre» and the total stays.
+  expect(r.offices[0]!.byLanguage).toEqual([
+    { language: "ar", count: null },
+    { language: "it", count: null },
+  ]);
+  expect(r.total.starts).toBe(10);
+  expect(r.total.times[0]?.value).toBe(12);
   const second = { id: "small", name: "Piccolo" };
   const across = calculatePilotReport(
     q,
@@ -168,6 +172,155 @@ it("does not decide for future or unfinished periods, nor include future records
     calculatePilotReport(q, rows(50), [], [office], 30, new Date("2026-12-01T00:00:00Z")).total
       .starts,
   ).toBe(0);
+});
+
+describe("lingue sotto 5 accorpate in «altre» (P7)", () => {
+  const withLanguages = (officeId: string, counts: Partial<Record<Language, number>>) =>
+    Object.entries(counts).flatMap(([language, n]) =>
+      rows(n!).map((r, i) => ({
+        ...r,
+        id: `${officeId}-${language}-${i}`,
+        officeId,
+        language: language as Language,
+      })),
+    );
+  const visible = (cells: { count: unknown }[]) =>
+    cells.reduce((sum, c) => sum + (typeof c.count === "number" ? c.count : 0), 0);
+
+  it("60 avvii, 3 in ucraino e 2 in bengalese: totale visibile e «altre lingue» 5", () => {
+    const r = report(withLanguages(office.id, { it: 30, ar: 25, uk: 3, bn: 2 }));
+    expect(r.total.starts).toBe(60);
+    expect(r.total.deliveries).toBe(60);
+    expect(r.total.byLanguage).toEqual([
+      { language: "ar", count: 25 },
+      { language: "bn", count: null },
+      { language: "it", count: 30 },
+      { language: "uk", count: null },
+    ]);
+    expect((r.total.starts as number) - visible(r.total.byLanguage)).toBe(5);
+    expect(JSON.stringify(r)).not.toContain('"<5"');
+  });
+  it("il CSV scrive il conteggio di «altre lingue» accanto alle righe visibili", () => {
+    const r = report(withLanguages(office.id, { it: 30, ar: 25, uk: 3, bn: 2 }));
+    const csv = pilotReportCsv(r);
+    expect(csv).toContain('"Totale","","byLanguage.altre","5 (bn, uk)"');
+    expect(csv).toContain('"Sportello","Sportello centro","byLanguage.altre","5 (bn, uk)"');
+    expect(csv).not.toContain("byPractice.altre");
+    expect(pooledRest(r.total.starts, r.total.byLanguage)?.count).toBe(5);
+    expect(pooledRest(null, r.total.byLanguage)).toBeNull();
+  });
+  it("una sola lingua piccola porta con sé la lingua visibile più piccola", () => {
+    const r = report(withLanguages(office.id, { it: 40, ar: 12, fr: 7, uk: 1 }));
+    expect(r.total.byLanguage).toEqual([
+      { language: "ar", count: 12 },
+      { language: "fr", count: null },
+      { language: "it", count: 40 },
+      { language: "uk", count: null },
+    ]);
+    expect(r.total.starts).toBe(60);
+  });
+  it("lo stesso insieme accorpato in ogni sportello e nel totale", () => {
+    expect(
+      [
+        ...pooledKeys([
+          ["it", "it", "uk"],
+          ["it", "uk", "uk", "uk", "uk", "uk", "bn", "bn", "bn", "bn", "bn"],
+        ]),
+      ].sort(),
+    ).toEqual(["it", "uk"]);
+  });
+
+  /**
+   * Every value the published report allows for the hidden cells, by brute force: each office's
+   * «altre» (starts minus visible rows) split among its listed hidden languages (each at least 1),
+   * constrained by the visible cells of the total. A true count of 1–4 must never be the only one.
+   */
+  function assertNothingDerivable(cases: PilotCase[], offices: { id: string; name: string }[]) {
+    const r = calculatePilotReport(q, cases, [], offices, 30, now);
+    for (const g of [r.total, ...r.offices]) {
+      for (const cell of [...g.byLanguage, ...g.byPractice])
+        if (typeof cell.count === "number") expect(cell.count === 0 || cell.count >= 5).toBe(true);
+      if (typeof g.starts === "number") {
+        const rest = g.starts - visible(g.byLanguage);
+        expect(rest === 0 || rest >= 5).toBe(true);
+      }
+    }
+    const truth = (officeId: string | null, language: Language) =>
+      cases.filter((c) => (officeId === null || c.officeId === officeId) && c.language === language)
+        .length;
+    const split = (total: number, parts: number): number[][] =>
+      parts === 0
+        ? total === 0
+          ? [[]]
+          : []
+        : Array.from({ length: total }, (_, i) => i + 1).flatMap((first) =>
+            split(total - first, parts - 1).map((rest) => [first, ...rest]),
+          );
+    const perOffice = r.offices.map((g) => {
+      const hidden = g.byLanguage.filter((c) => c.count === null).map((c) => c.language);
+      expect(typeof g.starts).toBe("number");
+      const rest = (g.starts as number) - visible(g.byLanguage);
+      return split(rest, hidden.length).map((values) =>
+        Object.fromEntries(hidden.map((language, i) => [language, values[i]!])),
+      );
+    });
+    const solutions = perOffice.reduce<Record<string, number>[][]>(
+      (acc, options) => acc.flatMap((prefix) => options.map((o) => [...prefix, o])),
+      [[]],
+    );
+    const consistent = solutions.filter((solution) =>
+      r.total.byLanguage.every(
+        (cell) =>
+          cell.count === null ||
+          cell.count ===
+            r.offices.reduce((sum, g, i) => {
+              const own = g.byLanguage.find((c) => c.language === cell.language);
+              const value = own?.count ?? solution[i]![cell.language] ?? 0;
+              return sum + (typeof value === "number" ? value : 0);
+            }, 0),
+      ),
+    );
+    expect(consistent.length).toBeGreaterThan(0);
+    r.offices.forEach((g, i) => {
+      for (const cell of g.byLanguage.filter((c) => c.count === null)) {
+        const real = truth(g.office!.id, cell.language);
+        const possible = new Set(consistent.map((s) => s[i]![cell.language]));
+        if (real < 5) expect(possible.size, `${g.office!.id} ${cell.language}`).toBeGreaterThan(1);
+      }
+    });
+    for (const cell of r.total.byLanguage.filter((c) => c.count === null)) {
+      const real = truth(null, cell.language);
+      const possible = new Set(
+        consistent.map((s) => s.reduce((sum, o) => sum + (o[cell.language] ?? 0), 0)),
+      );
+      if (real < 5) expect(possible.size, `totale ${cell.language}`).toBeGreaterThan(1);
+    }
+    return r;
+  }
+
+  it("con due sportelli, ogni ripartizione di 3 ucraino e 2 bengalese non rende ricavabile nessuna cella", () => {
+    const second = { id: "loreto", name: "Loreto" };
+    let visibleTotals = 0;
+    for (let uk = 0; uk <= 3; uk++)
+      for (let bn = 0; bn <= 2; bn++) {
+        const cases = [
+          ...withLanguages(office.id, { it: 20, ar: 6, uk, bn }),
+          ...withLanguages(second.id, { it: 18, en: 7, uk: 3 - uk, bn: 2 - bn }),
+        ];
+        const r = assertNothingDerivable(cases, [office, second]);
+        if (r.total.starts === cases.length) visibleTotals++;
+      }
+    // Every split keeps the total: no office has a count under 5 left once languages are pooled.
+    expect(visibleTotals).toBe(12);
+  });
+  it.each([
+    [{ it: 50, uk: 3, bn: 2 }],
+    [{ it: 50, uk: 4, ar: 6 }],
+    [{ it: 51, uk: 1, bn: 1, ar: 1, fr: 1, en: 5 }],
+    [{ it: 5, uk: 4 }],
+  ])("uno sportello: %j", (counts) => {
+    assertNothingDerivable(withLanguages(office.id, counts), [office]);
+  });
 });
 
 describe("inclusive Rome dates and daylight saving", () => {
