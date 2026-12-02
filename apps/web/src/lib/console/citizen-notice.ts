@@ -98,7 +98,9 @@ export function noticeText(handoff: CitizenHandoff, kind: NoticeKind, link?: str
       ),
     );
   }
-  return blocks.join("\n\n");
+  // The app's strings write ’ (DESIGN.md), but this leaves by SMS too: ’ is not in the GSM
+  // 7-bit alphabet and one would make the whole SMS UCS-2, 70 characters per part instead of 160.
+  return blocks.join("\n\n").replace(/(\p{L})’(?=\p{L})/gu, "$1'");
 }
 
 /**

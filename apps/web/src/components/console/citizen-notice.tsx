@@ -92,8 +92,8 @@ export function CitizenNoticeStatus({
         ) : !dossier.citizen.email ? (
           <p className="text-sm text-warn" role="status">
             {kind === "request"
-              ? "Non ha lasciato l'email: nessun avviso automatico della richiesta."
-              : "Non ha lasciato l'email: nessun avviso automatico che è pronta."}
+              ? "Non ha lasciato l’email: nessun avviso automatico della richiesta."
+              : "Non ha lasciato l’email: nessun avviso automatico che è pronta."}
           </p>
         ) : null)}
       {kind && (
@@ -162,8 +162,8 @@ export function CitizenNoticeDialog({
       title="Avvisa il cittadino"
       description={
         dossier.language === "it"
-          ? "Il messaggio parte dal tuo WhatsApp o dal tuo telefono. Avanti registra solo che l'hai preparato."
-          : `Messaggio in ${language} e in italiano. Parte dal tuo WhatsApp o dal tuo telefono; Avanti registra solo che l'hai preparato.`
+          ? "Il messaggio parte dal tuo WhatsApp o dal tuo telefono. Avanti registra solo che l’hai preparato."
+          : `Messaggio in ${language} e in italiano. Parte dal tuo WhatsApp o dal tuo telefono; Avanti registra solo che l’hai preparato.`
       }
     >
       {open && (
@@ -261,8 +261,8 @@ function NoticeBody({
   if (!kind)
     return (
       <Notice tone="info">
-        La pratica non aspetta niente dal cittadino: l&apos;avviso serve quando chiedi
-        un&apos;integrazione o quando la pratica è pronta.
+        La pratica non aspetta niente dal cittadino: l’avviso serve quando chiedi un’integrazione o
+        quando la pratica è pronta.
       </Notice>
     );
 

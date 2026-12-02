@@ -51,7 +51,7 @@ test("starting from the office QR does not read the new case again in the browse
 }) => {
   const reads = caseReads(page, () => page.url().split("/pratica/")[1]!);
   await page.goto("/s/demo-milano-centro");
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
   await page.waitForURL(/\/pratica\//);
   await expect(page.getByLabel("Cosa devi fare?")).toBeVisible();
@@ -160,7 +160,7 @@ test("trying again after a failed first load shows that it is loading, then the 
     await route.fallback();
   });
   await page.goto("/s/demo-milano-centro");
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
   await page.waitForURL(/\/pratica\//);
   const retry = page.getByRole("button", { name: "Riprova" });

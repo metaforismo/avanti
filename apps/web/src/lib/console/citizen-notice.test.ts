@@ -153,7 +153,9 @@ describe("noticeText", () => {
     expect(text).toContain("Fă-ți programarea aici: https://prenota.example.it/centro");
     expect(text).toContain("Prenota l'appuntamento qui: https://prenota.example.it/centro");
     expect(text).toContain("Sede Centro · Via Roma 1, Milano\nLun-Ven 9-13");
+    // From the citizen catalog, written with ’: plain again for the SMS (GSM 7-bit).
     expect(text).toContain("documento d'identità");
+    expect(text).not.toContain("’");
     expect(text).not.toContain("Act de identitate");
   });
 

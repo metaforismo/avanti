@@ -246,7 +246,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return (
       <Gate
         title="Verifica in due passaggi"
-        intro="Apri l'app di autenticazione sul telefono e scrivi il codice di Avanti."
+        intro="Apri l’app di autenticazione sul telefono e scrivi il codice di Avanti."
       >
         <MfaVerifyForm onVerified={me.setData} onCancel={() => void signOut(router)} />
       </Gate>
@@ -273,7 +273,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return (
       <Gate
         title="Attiva la verifica in due passaggi"
-        intro={`${operator.organization.name} la richiede per entrare nella console: oltre alla password servirà un codice dall'app sul tuo telefono.`}
+        intro={`${operator.organization.name} la richiede per entrare nella console: oltre alla password servirà un codice dall’app sul tuo telefono.`}
         wide
         onSignOut={() => void signOut(router)}
       >
@@ -428,7 +428,7 @@ function SessionExpired() {
         <p className="min-w-0 flex-1 basis-72 text-body-sm">
           <strong className="font-semibold">La sessione è scaduta.</strong> Finché non accedi di
           nuovo, Avanti non può salvare. Se hai scritto qualcosa che non risulta salvato, copialo;
-          dopo l&apos;accesso tornerai su questa pagina.
+          dopo l’accesso tornerai su questa pagina.
         </p>
         <Button size="sm" className="ms-auto" onClick={login}>
           Accedi di nuovo

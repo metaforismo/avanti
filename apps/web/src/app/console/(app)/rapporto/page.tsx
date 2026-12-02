@@ -116,7 +116,7 @@ function explanation(threshold: PilotThreshold) {
     case "net_minutes_saved":
       return "Si misura con il cronometro durante il pilota. Avanti registra tempi di calendario, che comprendono pause e attese.";
     case "completeness_gain_pp":
-      return "Serve il confronto con le pratiche complete al primo appuntamento prima di Avanti, verificate dall'operatore.";
+      return "Serve il confronto con le pratiche complete al primo appuntamento prima di Avanti, verificate dall’operatore.";
     case "delivery_rate":
       return "Servono almeno 50 pratiche avviate e un periodo già concluso.";
   }
@@ -590,7 +590,7 @@ function Totals({
             }
           />
           <Tile
-            label="Revisione dell'operatore"
+            label="Revisione dell’operatore"
             value={formatMinutes(review?.value ?? null)}
             note={
               review?.value == null

@@ -13,7 +13,7 @@ export function normalizeCode(raw: string, kind: CodeKind) {
 
 export function codeError(code: string, kind: CodeKind) {
   if (kind === "totp")
-    return /^\d{6}$/.test(code) ? undefined : "Scrivi le 6 cifre che vedi nell'app.";
+    return /^\d{6}$/.test(code) ? undefined : "Scrivi le 6 cifre che vedi nell’app.";
   return /^[a-f\d]{8}(-[a-f\d]{8}){3}$/.test(code)
     ? undefined
     : "Il codice di recupero ha 32 caratteri, come quello che hai salvato.";
@@ -32,7 +32,7 @@ export function CodeField({
 }) {
   return (
     <Field
-      label={label ?? (kind === "totp" ? "Codice dell'app" : "Codice di recupero")}
+      label={label ?? (kind === "totp" ? "Codice dell’app" : "Codice di recupero")}
       hint={
         kind === "totp"
           ? "Cambia ogni 30 secondi: usa quello che vedi adesso."

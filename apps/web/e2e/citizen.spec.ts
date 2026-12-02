@@ -26,8 +26,8 @@ test("a citizen goes from the office QR to a submitted dossier", async ({ page }
   await expect(page.getByText(/assistente automatico/)).toBeVisible();
 
   await page.getByRole("button", { name: "Inizia" }).click();
-  await expect(page.getByText("Per iniziare devi accettare l'informativa.")).toBeVisible();
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await expect(page.getByText(/Per iniziare devi accettare l[’']informativa\./)).toBeVisible();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
   await page.waitForURL(/\/pratica\//);
   const token = page.url().split("/pratica/")[1]!;
@@ -65,7 +65,7 @@ test("a citizen goes from the office QR to a submitted dossier", async ({ page }
   await expect(page.getByRole("heading", { name: "Controlla e invia" })).toBeVisible();
   await page.getByLabel("Cognome").fill("Esempio");
   await page.getByRole("button", { name: "Invia allo sportello" }).click();
-  await expect(page.getByText("Scrivi almeno un telefono o un'email.")).toBeVisible();
+  await expect(page.getByText(/Scrivi almeno un telefono o un[’']email\./)).toBeVisible();
 
   await page.getByLabel("Telefono").fill("3330000000");
   // Next year's renewal reminder is opt-in.

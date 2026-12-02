@@ -440,7 +440,7 @@ test("an administrator adds the booking link and a note to an office", async ({ 
   await link.fill("http://prenota.example.it");
   await form.getByRole("button", { name: "Salva modifiche" }).click();
   await expect(
-    form.getByText("Incolla l'indirizzo completo, che inizia con https://"),
+    form.getByText(/Incolla l[’']indirizzo completo, che inizia con https:\/\//),
   ).toBeVisible();
 
   await link.fill("https://prenota.example.it/loreto");
@@ -466,7 +466,7 @@ test("changing someone's access asks first, naming the person", async ({ page })
   const actions = row.getByRole("button", { name: /^Azioni per / });
   await actions.click();
   await page.getByRole("menuitem", { name: "Disattiva" }).click();
-  const confirm = page.getByRole("dialog", { name: "Disattivare l'operatore?" });
+  const confirm = page.getByRole("dialog", { name: /Disattivare l[’']operatore\?/ });
   await expect(confirm).toContainText("viene disconnesso subito");
   await confirm.getByRole("button", { name: "Annulla" }).click();
   await expect(confirm).toBeHidden();

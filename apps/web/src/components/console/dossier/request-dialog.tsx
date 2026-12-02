@@ -112,7 +112,7 @@ function RequestForm({
     !reply
       ? null
       : reply.draft.engine === "ai"
-        ? "Bozza scritta dall'AI: controllala prima di inviare."
+        ? "Bozza scritta dall’AI: controllala prima di inviare."
         : "AI non disponibile: scrivi tu la risposta.",
   );
   const [drafting, setDrafting] = useState(false);
@@ -131,7 +131,7 @@ function RequestForm({
       onEdited();
       setNotice(
         draft.engine === "ai"
-          ? "Bozza scritta dall'AI: controllala prima di inviare."
+          ? "Bozza scritta dall’AI: controllala prima di inviare."
           : "AI non disponibile: bozza standard dalle voci selezionate.",
       );
       requestAnimationFrame(() => textarea.current?.focus());
@@ -293,7 +293,7 @@ function RequestForm({
               onClick={() => void draftWithAi()}
             >
               <Sparkles className="size-4 text-stamp" aria-hidden />
-              Bozza con l&apos;AI
+              Bozza con l’AI
             </Button>
             <span className="text-[0.8125rem] text-ink-3">
               Scrive il messaggio dalle voci selezionate: rileggilo prima di inviare.

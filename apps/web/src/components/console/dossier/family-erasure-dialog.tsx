@@ -59,7 +59,7 @@ export function FamilyErasureDialog({
         onOpenChange(next);
       }}
       title="Cancellare tutta la famiglia?"
-      description="Per una richiesta di cancellazione dell'interessato: elimina questa pratica e tutte quelle collegate alla stessa famiglia, con documenti, messaggi e link."
+      description="Per una richiesta di cancellazione dell’interessato: elimina questa pratica e tutte quelle collegate alla stessa famiglia, con documenti, messaggi e link."
       returnFocusTo={returnFocusTo}
     >
       <div className="grid gap-4">

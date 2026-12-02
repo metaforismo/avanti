@@ -75,7 +75,7 @@ export function MfaVerifyForm({
         >
           {kind === "totp"
             ? "Non hai il telefono? Usa un codice di recupero"
-            : "Usa il codice dell'app"}
+            : "Usa il codice dell’app"}
         </button>
         <button
           type="button"

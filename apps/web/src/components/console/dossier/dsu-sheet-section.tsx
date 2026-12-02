@@ -44,7 +44,7 @@ export function DsuSheetSection({
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold">Prospetto DSU</span>
           <span className="block text-sm text-ink-3">
-            I dati nell&apos;ordine del modello, pronti da copiare nel gestionale.
+            I dati nell’ordine del modello, pronti da copiare nel gestionale.
           </span>
         </span>
         <ChevronDown
@@ -85,7 +85,7 @@ function SheetBody({ dossier, actions }: { dossier: CaseDossier; actions: Dossie
   if (!dossier.dsuSheet) {
     return (
       <p className="border-t border-line px-5 py-4 text-ink-2">
-        Il prospetto è disponibile per l&apos;ISEE ordinario quando la pratica è classificata.
+        Il prospetto è disponibile per l’ISEE ordinario quando la pratica è classificata.
       </p>
     );
   }
@@ -124,8 +124,8 @@ function SheetBody({ dossier, actions }: { dossier: CaseDossier; actions: Dossie
       {proposals.length > 0 && (
         <Notice tone="info" icon={Sparkles}>
           {proposals.length === 1
-            ? "L'AI ha letto un importo nei documenti."
-            : `L'AI ha letto ${proposals.length} importi nei documenti.`}{" "}
+            ? "L’AI ha letto un importo nei documenti."
+            : `L’AI ha letto ${proposals.length} importi nei documenti.`}{" "}
           Controllali sul file e conferma: solo i valori confermati entrano nel prospetto.
         </Notice>
       )}
@@ -311,7 +311,7 @@ function PrefillProposal({
         <span className="console-reading font-semibold text-ink tabular-nums">{value}</span>
         <span className="inline-flex items-center gap-1 text-[0.8125rem] text-stamp">
           <Sparkles className="size-3" aria-hidden />
-          letto dall&apos;AI, da confermare
+          letto dall’AI, da confermare
         </span>
       </p>
       <p className="mt-0.5 text-[0.8125rem] text-ink-2">

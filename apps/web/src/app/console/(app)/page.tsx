@@ -726,7 +726,7 @@ function SelectAll({
               ? "Deseleziona la pratica"
               : "Deseleziona tutte le pratiche"
             : count === 1
-              ? "Seleziona l'unica pratica visibile"
+              ? "Seleziona l’unica pratica visibile"
               : `Seleziona tutte le ${count} pratiche visibili`
         }
         className="size-4.5 accent-stamp"

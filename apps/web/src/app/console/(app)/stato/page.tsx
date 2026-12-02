@@ -33,7 +33,7 @@ const LEVEL: Record<
   },
   problem: {
     label: "Problema",
-    headline: "C'è un problema",
+    headline: "C’è un problema",
     icon: AlertOctagon,
     tone: "text-danger",
   },
@@ -49,20 +49,20 @@ const CODES: Record<SystemStatusCode, string> = {
   no_observations:
     "Nessuna attività nelle ultime 24 ore: è normale finché i cittadini non iniziano a usarla.",
   ai_fallback:
-    "L'AI non risponde e si usano le regole: le pratiche procedono, i documenti vanno controllati a vista.",
-  ai_errors: "Errori recenti dell'AI: alcune analisi sono passate alle regole.",
+    "L’AI non risponde e si usano le regole: le pratiche procedono, i documenti vanno controllati a vista.",
+  ai_errors: "Errori recenti dell’AI: alcune analisi sono passate alle regole.",
   never_run:
     "Non ancora eseguita: parte da sola una volta al giorno. Se dopo un giorno è ancora così, contatta il supporto.",
   running: "In corso adesso.",
   stale: "Non eseguita da troppo tempo: documenti bloccati e pulizie possono accumularsi.",
-  failed: "L'ultima esecuzione non è riuscita; riproverà da sola.",
-  backlog: "C'è dell'arretrato.",
+  failed: "L’ultima esecuzione non è riuscita; riproverà da sola.",
+  backlog: "C’è dell’arretrato.",
   recent_errors: "Ci sono stati errori nelle ultime 24 ore.",
   not_supported: "Non disponibile.",
   email_simulated:
     "Nessun servizio di invio attivo: gli avvisi via email non arrivano a nessuno. Per attivarli contatta il supporto di Avanti.",
   email_backlog:
-    "Alcuni avvisi aspettano da più di un'ora: il servizio di invio potrebbe essere lento.",
+    "Alcuni avvisi aspettano da più di un’ora: il servizio di invio potrebbe essere lento.",
   email_failed:
     "Alcuni avvisi non sono partiti dopo 5 tentativi. Se continua, contatta il supporto di Avanti.",
 };
@@ -228,7 +228,7 @@ function StatusBody({ data }: { data: SystemStatus }) {
       <div className="flex flex-col gap-4">
         {data.usage && <UsageCard usage={data.usage} />}
         <section aria-labelledby="counters-title" className={cn(PANEL, "p-5")}>
-          <PanelTitle id="counters-title">Da tenere d&apos;occhio</PanelTitle>
+          <PanelTitle id="counters-title">Da tenere d’occhio</PanelTitle>
           <Counters>
             <Counter
               label="Documenti in analisi da più di 10 minuti"
@@ -469,7 +469,7 @@ function AiChart({ hourly }: { hourly: NonNullable<SystemStatus["components"]["a
         </div>
       )}
       <table className="sr-only">
-        <caption>Chiamate all&apos;AI per ora nelle ultime 24 ore</caption>
+        <caption>Chiamate all’AI per ora nelle ultime 24 ore</caption>
         <thead>
           <tr>
             <th scope="col">Ora</th>
@@ -567,7 +567,7 @@ function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
       )}
       <p className="mt-2 text-[0.8125rem] leading-snug text-ink-3">
         Conta il primo invio di ogni fascicolo nel mese; integrazioni e reinvii sono inclusi. Un
-        fascicolo cancellato dopo l&apos;invio resta contato: per questo può superare «Inviate allo
+        fascicolo cancellato dopo l’invio resta contato: per questo può superare «Inviate allo
         sportello» di{" "}
         <Link href="/console/metriche" className="font-semibold text-stamp hover:underline">
           Metriche

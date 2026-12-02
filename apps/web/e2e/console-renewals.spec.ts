@@ -54,9 +54,9 @@ test("the desk withdraws a family's renewal reminder from the dossier", async ({
   );
   await openCase(page, id);
   await page.getByRole("button", { name: /Altro/ }).click();
-  await page.getByRole("menuitem", { name: "Revoca l'avviso di rinnovo…" }).click();
-  const ask = page.getByRole("dialog", { name: "Revocare l'avviso di rinnovo?" });
-  await ask.getByRole("button", { name: "Revoca l'avviso" }).click();
+  await page.getByRole("menuitem", { name: /Revoca l[’']avviso di rinnovo…/ }).click();
+  const ask = page.getByRole("dialog", { name: /Revocare l[’']avviso di rinnovo\?/ });
+  await ask.getByRole("button", { name: /Revoca l[’']avviso/ }).click();
   await expect(ask).toHaveCount(0);
   await expect(page.getByText(/Avviso di rinnovo revocato/)).toBeVisible();
 });

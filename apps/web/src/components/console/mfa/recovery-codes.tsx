@@ -73,7 +73,7 @@ export function RecoveryCodes({
           labels={{
             copy: "Copia",
             copied: "Copiati",
-            failed: "Copia non riuscita: selezionali dall'elenco o scarica il file.",
+            failed: "Copia non riuscita: selezionali dall’elenco o scarica il file.",
           }}
         />
         <Button type="button" variant="secondary" onClick={download}>

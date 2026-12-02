@@ -115,7 +115,7 @@ test("eliminare un documento già eliminato altrove non dichiara il link non val
   }
   // La seconda scheda riceve 404 per il documento: la pratica però esiste ancora.
   await expect(other.getByRole("heading", { name: "Link non valido" })).toHaveCount(0);
-  await expect(other.getByText(/Questo elemento non c'è più/)).toBeVisible();
+  await expect(other.getByText(/Questo elemento non c[’']è più/)).toBeVisible();
   await expect(other.getByRole("button", { name: "Elimina: doppio.png" })).toHaveCount(0);
   // The case is still remembered on this phone.
   expect(await other.evaluate(() => JSON.stringify(localStorage))).toContain(token);
@@ -179,7 +179,7 @@ test("lo stesso file caricato due volte sulla stessa voce non viene duplicato", 
     documents: { fileName: string }[];
   };
   expect(data.documents.filter((d) => d.fileName === "stesso.png")).toHaveLength(1);
-  await expect(page.getByText("Questo file c'era già")).toBeVisible();
+  await expect(page.getByText(/Questo file c[’']era già/)).toBeVisible();
 });
 
 // QA-09: l'errore del foglio «I tuoi dati» resta lì quando lo si chiude e riapre.
@@ -349,7 +349,7 @@ test("con forced-colors la casella del consenso si vede", async ({ page }) => {
   const box = page.locator("#consent + span");
   await expect(box).toHaveCSS("border-top-style", "solid");
   expect(parseFloat(await box.evaluate((el) => getComputedStyle(el).borderTopWidth))).toBe(2);
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   expect(await box.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
     await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
   );

@@ -49,12 +49,12 @@ const RISKY: Record<
     description:
       "Fallo solo se hai riconosciuto la persona: per esempio ha perso il telefono e i codici di recupero.",
     effect:
-      "entrerà con la sola password e, se il CAF la richiede, dovrà riattivarla subito. L'azione finisce nel registro attività.",
+      "entrerà con la sola password e, se il CAF la richiede, dovrà riattivarla subito. L’azione finisce nel registro attività.",
     action: "Azzera verifica",
     danger: true,
   },
   deactivate: {
-    title: "Disattivare l'operatore?",
+    title: "Disattivare l’operatore?",
     description: "Le sue pratiche restano, assegnate come prima.",
     effect: "viene disconnesso subito e non può più accedere finché non lo riattivi.",
     action: "Disattiva",
@@ -511,7 +511,7 @@ function AddOperatorForm({
     const role = data.get("role") === "admin" ? "admin" : "operator";
     const next: typeof errors = {};
     if (name.length < 2) next.name = "Scrivi nome e cognome.";
-    if (!isEmail(email)) next.email = "Controlla l'email.";
+    if (!isEmail(email)) next.email = "Controlla l’email.";
     setErrors(next);
     if (focusFirstError(event.currentTarget, next)) return;
     setPending(true);
