@@ -92,7 +92,7 @@ export const es: M = {
   start: {
     pageTitle: "Prepara tu trámite",
     title: "Preparemos juntos tu trámite",
-    lead: "Responde a unas preguntas y sube tus documentos desde el móvil. Cuando llegues a la ventanilla, todo estará listo.",
+    lead: "Responde a las preguntas y sube tus documentos desde el móvil. Cuando llegues a la ventanilla, todo estará listo.",
     chooseLanguage: "¿Qué idioma prefieres?",
     privacy:
       "Tus respuestas y tus documentos solo sirven para preparar el trámite y se envían a {org}.",
@@ -107,9 +107,16 @@ export const es: M = {
     officeNotFoundHint:
       "Puede que el enlace esté incompleto: vuelve a escanear el código QR o pide un enlace nuevo en la ventanilla.",
     noAccount: "No hace falta registrarse.",
-    time: "Unos 10 minutos. Puedes parar y seguir cuando quieras.",
+    time: "El tiempo depende de tu familia. Puedes parar y seguir cuando quieras.",
     aiNotice:
       "Te guía un asistente automático basado en inteligencia artificial. Un operador del CAF lo revisa todo antes de hacer el trámite.",
+    keepHandy: "Ten a mano",
+    keepHandyItems: [
+      "Documento de identidad",
+      "Tarjetas sanitarias (tessera sanitaria) de la familia",
+      "CU u otros ingresos",
+      "Extractos o app del banco",
+    ],
   },
   need: {
     title: "¿Qué necesitas hacer?",

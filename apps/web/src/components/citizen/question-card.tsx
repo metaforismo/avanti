@@ -287,6 +287,9 @@ function ChoiceList({
   );
 }
 
+/** The «Nessuno» option of a members question (`NOBODY` in @avanti/core). */
+const NOBODY = "none";
+
 function MultiChoice({
   question,
   m,
@@ -340,10 +343,13 @@ function MultiChoice({
                 checked={checked}
                 onChange={(e) => {
                   onInvalid(null);
+                  // «Nessuno» and a person exclude each other: picking one clears the other.
                   setValues((list) =>
-                    e.target.checked
-                      ? [...list, option.value]
-                      : list.filter((v) => v !== option.value),
+                    !e.target.checked
+                      ? list.filter((v) => v !== option.value)
+                      : option.value === NOBODY
+                        ? [NOBODY]
+                        : [...list.filter((v) => v !== NOBODY), option.value],
                   );
                 }}
                 className="peer sr-only"

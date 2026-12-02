@@ -90,7 +90,7 @@ export const en: M = {
   start: {
     pageTitle: "Prepare your application",
     title: "Let's prepare your application together",
-    lead: "Answer a few questions and upload your documents from your phone. When you get to the desk, everything is ready.",
+    lead: "Answer the questions and upload your documents from your phone. When you get to the desk, everything is ready.",
     chooseLanguage: "Which language do you prefer?",
     privacy:
       "Your answers and documents are only used to prepare your application and are sent to {org}.",
@@ -105,9 +105,16 @@ export const en: M = {
     officeNotFoundHint:
       "The link may be incomplete: scan the QR code again or ask the desk for a new link.",
     noAccount: "No sign-up needed.",
-    time: "About 10 minutes. You can stop and come back whenever you like.",
+    time: "How long it takes depends on your family. You can stop and come back whenever you like.",
     aiNotice:
       "You'll be guided by an automated assistant that uses artificial intelligence. A CAF operator checks everything before handling your application.",
+    keepHandy: "What to keep at hand",
+    keepHandyItems: [
+      "Identity document",
+      "Health cards (tessera sanitaria) of your family",
+      "CU or other income papers",
+      "Bank statements or banking app",
+    ],
   },
   need: {
     title: "What do you need to do?",
