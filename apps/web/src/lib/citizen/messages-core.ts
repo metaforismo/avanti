@@ -41,6 +41,7 @@ export const it = {
     understoodTitle: "Ho capito così",
     understoodHint: "Diventa una risposta solo quando confermi.",
     confirmAll: "Sì, è giusto",
+    accountTypes: { deposit: "conto o carta", investment: "investimenti", unknown: "altro" },
     confirmOne: "Conferma",
     fix: "Correggi",
     drop: "Non è giusto",
@@ -99,7 +100,7 @@ export const it = {
   start: {
     pageTitle: "Prepara la tua pratica",
     title: "Prepariamo insieme la tua pratica",
-    lead: "Rispondi a poche domande e carica i documenti dal telefono. Quando arrivi allo sportello è già tutto pronto.",
+    lead: "Rispondi alle domande e carica i documenti dal telefono. Quando arrivi allo sportello è già tutto pronto.",
     chooseLanguage: "In che lingua preferisci?",
     privacy:
       "Le tue risposte e i tuoi documenti servono solo a preparare la pratica e vengono inviati a {org}.",
@@ -114,9 +115,16 @@ export const it = {
     officeNotFoundHint:
       "Il link potrebbe essere incompleto: inquadra di nuovo il QR code o chiedi allo sportello un nuovo link.",
     noAccount: "Non serve registrarsi.",
-    time: "Circa 10 minuti, puoi interrompere e riprendere quando vuoi.",
+    time: "Il tempo dipende dalla famiglia: puoi interrompere e riprendere quando vuoi.",
     aiNotice:
       "Ti guida un assistente automatico basato su intelligenza artificiale. Un operatore del CAF controlla tutto prima di fare la pratica.",
+    keepHandy: "Cosa tenere a portata di mano",
+    keepHandyItems: [
+      "Documento d’identità",
+      "Tessere sanitarie della famiglia",
+      "CU o altri redditi",
+      "Estratti conto o app della banca",
+    ],
   },
   need: {
     title: "Cosa devi fare?",

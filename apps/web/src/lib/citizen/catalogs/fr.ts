@@ -33,6 +33,7 @@ export const fr: M = {
     understoodTitle: "Voici ce que j'ai compris",
     understoodHint: "Cela devient une réponse seulement quand vous confirmez.",
     confirmAll: "Oui, c'est juste",
+    accountTypes: { deposit: "compte ou carte", investment: "placements", unknown: "autre" },
     confirmOne: "Confirmer",
     fix: "Corriger",
     drop: "Ce n'est pas juste",
@@ -93,7 +94,7 @@ export const fr: M = {
   start: {
     pageTitle: "Préparez votre demande",
     title: "Préparons ensemble votre demande",
-    lead: "Répondez à quelques questions et envoyez vos documents depuis votre téléphone. Quand vous arrivez au guichet, tout est prêt.",
+    lead: "Répondez aux questions et envoyez vos documents depuis votre téléphone. Quand vous arrivez au guichet, tout est prêt.",
     chooseLanguage: "Quelle langue préférez-vous ?",
     privacy:
       "Vos réponses et vos documents servent seulement à préparer votre demande et sont envoyés à {org}.",
@@ -108,9 +109,16 @@ export const fr: M = {
     officeNotFoundHint:
       "Le lien est peut-être incomplet : scannez à nouveau le QR code ou demandez un nouveau lien au guichet.",
     noAccount: "Pas besoin de créer un compte.",
-    time: "Environ 10 minutes. Vous pouvez vous arrêter et reprendre quand vous voulez.",
+    time: "La durée dépend de votre famille. Vous pouvez vous arrêter et reprendre quand vous voulez.",
     aiNotice:
       "Un assistant automatique qui utilise l'intelligence artificielle vous guide. Un agent du CAF vérifie tout avant de traiter votre demande.",
+    keepHandy: "À garder sous la main",
+    keepHandyItems: [
+      "Pièce d’identité",
+      "Cartes de santé (tessera sanitaria) de la famille",
+      "CU ou autres revenus",
+      "Relevés ou application de la banque",
+    ],
   },
   need: {
     title: "Qu'est-ce que vous devez faire ?",

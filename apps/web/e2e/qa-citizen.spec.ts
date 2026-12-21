@@ -358,7 +358,7 @@ test("con forced-colors la casella del consenso si vede", async ({ page }) => {
 // P3: titolo e sottotitolo dell'ingresso non partono trasparenti né in ritardo.
 test("il titolo dell'ingresso non aspetta una dissolvenza", async ({ page }) => {
   await page.goto("/s/demo-milano-centro");
-  for (const text of ["Prepariamo insieme la tua pratica", "Rispondi a poche domande"]) {
+  for (const text of ["Prepariamo insieme la tua pratica", "Rispondi alle domande e carica"]) {
     const node = page.getByText(text).first();
     await expect(node).toBeVisible();
     expect(await node.evaluate((el) => getComputedStyle(el).animationDelay)).toBe("0s");

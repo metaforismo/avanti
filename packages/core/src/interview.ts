@@ -5,9 +5,10 @@ import {
   type PracticeId,
   type Question,
 } from "@avanti/contracts";
-import { catalog, getQuestions, questionDefinitions, type Answers } from "./catalog";
+import { NOBODY, catalog, getQuestions, questionDefinitions, type Answers } from "./catalog";
+import { obviousAccountType } from "./extraction";
 import { t } from "./i18n";
-import { normalizedName, knownHouseholdRoles } from "./household";
+import { buildHousehold, normalizedName, knownHouseholdRoles } from "./household";
 import { renewalPending } from "./renewal";
 import { calendarDate, calendarYear } from "./calendar";
 
@@ -100,7 +101,9 @@ export function applyAnswer(
         value.every((entry) => typeof entry === "string" && options.has(entry)) &&
         new Set<unknown>(value).size === value.length &&
         value.length >= (definition.min ?? (definition.required ? 1 : 0)) &&
-        value.length <= (definition.max ?? 50);
+        value.length <= (definition.max ?? 50) &&
+        // «Nessuno» excludes every person.
+        (!value.some((entry) => entry === NOBODY) || value.length === 1);
       break;
     case "date":
       valid = typeof value === "string" && validDate(value);
@@ -139,10 +142,26 @@ export function applyAnswer(
   const changed =
     Object.hasOwn(answers, questionId) &&
     JSON.stringify(answers[questionId]) !== JSON.stringify(value);
+  const typeIndex = /^account_bank_(\d+)$/.exec(questionId)?.[1];
+  const derived: Answers =
+    questionId === "income_members" && Array.isArray(value)
+      ? Object.fromEntries(
+          buildHousehold(answers).map((member) => [
+            `income_present_${member.id}`,
+            (value as string[]).includes(member.id),
+          ]),
+        )
+      : typeIndex !== undefined &&
+          typeof value === "string" &&
+          !Object.hasOwn(answers, `account_type_${typeIndex}`) &&
+          obviousAccountType(value)
+        ? { [`account_type_${typeIndex}`]: obviousAccountType(value)! }
+        : {};
   return {
     ...(changed && questionId !== "members"
       ? editAnswer(practiceId, answers, questionId)
       : answers),
+    ...derived,
     [questionId]: value,
     ...(questionId === "members" && renewalPending(answers)
       ? { renewal_household_confirmed: true }
@@ -177,7 +196,14 @@ export function editAnswer(practiceId: PracticeId, answers: Answers, questionId:
       }
     }
   }
-  return Object.fromEntries(Object.entries(answers).filter(([id]) => !invalidated.has(id)));
+  return Object.fromEntries(
+    Object.entries(answers).filter(
+      ([id]) =>
+        !invalidated.has(id) &&
+        // Each person's answer came from the household one: asked again, it is answered again.
+        !(invalidated.has("income_members") && id.startsWith("income_present_")),
+    ),
+  );
 }
 
 export function skipQuestion(

@@ -6,7 +6,7 @@ import { assertTurnText } from "./conversation-routes";
 import { validateProposals, mergeProposals, pendingProposals } from "./conversation-state";
 import { intakeEmergency, localIntakeIntent, readableAnswer } from "@avanti/core";
 import { scheduleCopilot, refreshConsistency } from "./copilot";
-import { and, eq, gt, like } from "drizzle-orm";
+import { and, asc, eq, gt, like } from "drizzle-orm";
 import { observeAi } from "./operational-telemetry";
 import {
   cases,
@@ -196,6 +196,26 @@ function uploadChecklistItem(
   return candidates.length === 1 ? candidates[0] : undefined;
 }
 
+/** What the citizen wrote in the conversation, oldest first, within the length of one story. */
+async function toldStory(db: Database, caseId: string): Promise<string> {
+  const rows = await db
+    .select({ text: messages.text })
+    .from(messages)
+    .where(
+      and(eq(messages.caseId, caseId), eq(messages.role, "citizen"), eq(messages.kind, "message")),
+    )
+    .orderBy(asc(messages.createdAt))
+    .limit(20);
+  let story = "";
+  for (const { text } of rows) {
+    const next = story ? `${story}\n${text}` : text;
+    if (next.length > STORY_MAX) break;
+    story = next;
+  }
+  return story;
+}
+const STORY_MAX = 2000;
+
 export function mountCitizenRoutes(app: App, s: Services) {
   app.post("/intake", async (c) => {
     const input = await body(c, StartIntakeRequest);
@@ -246,8 +266,12 @@ export function mountCitizenRoutes(app: App, s: Services) {
     const previous = await retry(s.db);
     if (previous) return turnResponse(await currentCitizenLink(s.db, initial, s.clock()), previous);
     mutableCitizen(initial);
+    const rereading =
+      input.type === "choose_practice" && input.practiceId !== initial.practiceId
+        ? await toldStory(s.db, initial.id)
+        : "";
     const [aiSettings] =
-      input.type === "text"
+      input.type === "text" || rereading
         ? await s.db
             .select({ enabled: settings.aiCitizenAssistant })
             .from(settings)
@@ -273,6 +297,25 @@ export function mountCitizenRoutes(app: App, s: Services) {
         aiSettings?.enabled === false || localSafety
           ? await work()
           : await observeAi(s, initial, work);
+    }
+    // A choice after an unclear story («ISEE per l'assegno unico» before P1, or two needs in one
+    // message): the story is read again for the chosen practice, so what the citizen already told
+    // comes back as proposals to confirm instead of questions asked from the start.
+    let reread: import("./ai").IntakeProposal | null = null;
+    if (input.type === "choose_practice" && rereading) {
+      const practiceId = input.practiceId;
+      const intelligence = aiSettings?.enabled === false ? localCitizenIntelligence : s.ai;
+      const work = () =>
+        intelligence.intake(
+          rereading,
+          initial.language,
+          practiceId,
+          getQuestions(practiceId, {}, initial.language),
+          s.clock(),
+        );
+      const result =
+        aiSettings?.enabled === false ? await work() : await observeAi(s, initial, work);
+      if (!result.intent || result.intent === "need") reread = result;
     }
     const result = await s.db.transaction(async (tx) => {
       const current = await currentCitizenLink(tx, initial, s.clock(), true);
@@ -319,21 +362,24 @@ export function mountCitizenRoutes(app: App, s: Services) {
       }
       const { practiceId, answers, unavailablePractice } = applyTurn(current, input, proposal, now);
       const candidate = { ...current, practiceId, answers };
+      const story = proposal && input.type === "text" && !unavailablePractice ? proposal : null;
+      const told = reread && current.updatedAt === initial.updatedAt ? reread : story;
+      const evidence = input.type === "text" ? input.text : rereading;
       const initialProposals =
-        proposal && input.type === "text" && !unavailablePractice
+        told && evidence
           ? validateProposals(
               candidate,
               Object.entries(
-                proposal.practiceId === "isee_universitario"
-                  ? { ...proposal.answers, university: true }
-                  : proposal.answers,
+                told.practiceId === "isee_universitario"
+                  ? { ...told.answers, university: true }
+                  : told.answers,
               ).map(([questionId, value]) => ({
                 questionId,
                 value,
-                confidence: Math.min(proposal.confidence, 0.7),
-                evidence: input.text,
+                confidence: Math.min(told.confidence, 0.7),
+                evidence,
               })),
-              [input.text],
+              [evidence],
               now,
             )
           : [];
@@ -347,6 +393,7 @@ export function mountCitizenRoutes(app: App, s: Services) {
             initialProposals,
           ),
           ...(proposal ? { conversationEngine: proposal.engine } : {}),
+          ...(reread && initialProposals.length ? { conversationEngine: reread.engine } : {}),
           practiceId,
           citizenRequestId: null,
           answers,
@@ -392,6 +439,15 @@ export function mountCitizenRoutes(app: App, s: Services) {
             },
           ]);
       }
+      if (input.type === "choose_practice" && initialProposals.length)
+        await appendConversationTurns(tx, current.id, now, [
+          {
+            role: "assistant",
+            text: t(current.language, "checkProposals"),
+            kind: "message",
+            questionId: null,
+          },
+        ]);
       if (input.type === "text") {
         [turnId = null] = await appendConversationTurns(tx, current.id, now, [
           { role: "citizen", text: input.text, kind: "message", questionId: null },

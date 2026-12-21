@@ -58,10 +58,17 @@ it("treats a story that names two practices as a need, not as off-topic", async 
   const runtime = new AiRuntime(loadAiConfig());
   const result = await runtime.runTask(intakeTask, {
     ...input,
-    text: "ISEE per l'assegno unico, vivo con mia moglie e due figli",
+    text: "ISEE e assegno unico, vivo con mia moglie e due figli",
   });
   expect(result.output.intent).toBe("need");
   expect(result.output.practiceId).toBeNull();
+  // The ISEE asked for the benefit is the ISEE, with the story's household (P1).
+  const purpose = await runtime.runTask(intakeTask, {
+    ...input,
+    text: "ISEE per l'assegno unico, vivo con mia moglie e due figli",
+  });
+  expect(purpose.output.practiceId).toBe("isee_ordinario");
+  expect(purpose.output.answers.household_count).toBe(4);
   const chat = await runtime.runTask(intakeTask, { ...input, text: "Che tempo fa domani?" });
   expect(chat.output.intent).toBe("off_topic");
 });
