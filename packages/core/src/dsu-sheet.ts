@@ -389,7 +389,7 @@ export function buildDsuSheet(
         type === "investment"
           ? ["investment", "investment"]
           : hasAccountCertificate(answers)
-            ? ["account_certificate", "account_certificate"]
+            ? ["bank_certificate", "bank_certificate"]
             : ["account_balance", "account_average"];
       const bank = answers[`account_bank_${index}`];
       section(

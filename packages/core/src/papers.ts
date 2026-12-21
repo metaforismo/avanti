@@ -37,7 +37,7 @@ const source: Record<RequirementId, "home" | "request"> = {
   income: "request",
   exempt_income: "request",
   foreign_income: "request",
-  account_certificate: "request",
+  bank_certificate: "request",
   account_balance: "request",
   account_average: "request",
   investment: "request",
@@ -95,13 +95,13 @@ export type Placement = {
 /** Below this an AI reading is a hint for the order of the choices, not something to propose. */
 export const PLACEMENT_CONFIDENCE = 0.6;
 
-const bankPapers = ["account_certificate", "account_balance", "account_average"];
+const bankPapers = ["bank_certificate", "account_balance", "account_average"];
 const matches = (item: ChecklistItem, detected: string) =>
   item.requirementId === detected ||
   // One certificate has both values: read as either, it is still that sheet.
   (bankPapers.includes(detected) &&
-    (item.requirementId === "account_certificate" ||
-      (detected === "account_certificate" && bankPapers.includes(item.requirementId))));
+    (item.requirementId === "bank_certificate" ||
+      (detected === "bank_certificate" && bankPapers.includes(item.requirementId))));
 
 type PlacedDocument = Pick<
   DocumentSummary,

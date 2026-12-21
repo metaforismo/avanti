@@ -230,8 +230,8 @@ export const requirements = {
     "income",
     "income",
   ),
-  account_certificate: r(
-    "account_certificate",
+  bank_certificate: r(
+    "bank_certificate",
     "patrimonio_mobiliare",
     [
       "Attestazione della banca o delle Poste per l’ISEE, dati {year}",
@@ -631,15 +631,15 @@ export function samePaper(a: string | null | undefined, b: string | null | undef
   if (!a || !b) return false;
   return (
     a === b ||
-    (a === "account_certificate" && accountPapers.includes(b)) ||
-    (b === "account_certificate" && accountPapers.includes(a))
+    (a === "bank_certificate" && accountPapers.includes(b)) ||
+    (b === "bank_certificate" && accountPapers.includes(a))
   );
 }
 
 /** What a reading may recognise in this case: one name for the bank paper, never both. */
 export function readableRequirements(accountCertificate: boolean): string[] {
   return Object.keys(requirements).filter((id) =>
-    accountCertificate ? !accountPapers.includes(id) : id !== "account_certificate",
+    accountCertificate ? !accountPapers.includes(id) : id !== "bank_certificate",
   );
 }
 
@@ -803,7 +803,7 @@ const documentDetails: Record<
     "وثائق القرابة والإعالة المتوفرة كاملة. يتحقق patronato من الحالة.",
     "থাকা পারিবারিক সম্পর্ক ও ভরণপোষণের সম্পূর্ণ নথি। patronato আপনার ক্ষেত্রে যাচাই করবে।",
   ],
-  account_certificate: [
+  bank_certificate: [
     "Un foglio solo con intestatario, numero del conto, saldo al 31 dicembre {year} e giacenza media {year}. Se li hai in due file, aggiungili tutti e due qui.",
     "One sheet with the owner, account number, balance on 31 December {year} and average balance (giacenza media) for {year}. If you have them in two files, add both here.",
     "Une seule feuille avec titulaire, numéro de compte, solde au 31 décembre {year} et solde moyen (giacenza media) {year}. En deux fichiers ? Ajoutez les deux ici.",

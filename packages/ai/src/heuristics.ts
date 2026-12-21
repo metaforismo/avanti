@@ -10,11 +10,15 @@ export const translationNotice: Record<Language, string> = {
   bn: "CAF আরও তথ্য চায়। মূল বার্তাটি পড়ুন বা সেবা কাউন্টারে যোগাযোগ করুন।",
 };
 export function heuristicAnalysis(fileName: string, requirements: string[]): DocumentAnalysis {
-  const name = fileName.toLowerCase().replace(/[_-]/g, " ");
+  const name = fileName
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "") // «identità» and «identita» are the same name
+    .toLowerCase()
+    .replace(/[_-]/g, " ");
   // The bank paper first: «certificazione ISEE banca» would otherwise read as an income
   // certificate. A case has either the single certificate or the two older items.
   const aliases: Record<string, string[]> = {
-    account_certificate: ["saldo", "giacenza", "balance", "average", "attestazione banca"],
+    bank_certificate: ["saldo", "giacenza", "balance", "average", "attestazione banca"],
     identity: ["identita", "identity", "passport", "passaporto"],
     tax_code: ["codice fiscale", "tessera sanitaria"],
     account_balance: ["saldo", "balance"],
@@ -26,7 +30,7 @@ export function heuristicAnalysis(fileName: string, requirements: string[]): Doc
   };
   const bankPaper = /\b(banca|banco|bank|posta|poste|conto)\b/.test(name) && /\bisee\b/.test(name);
   const detected =
-    (bankPaper && requirements.includes("account_certificate") ? "account_certificate" : null) ??
+    (bankPaper && requirements.includes("bank_certificate") ? "bank_certificate" : null) ??
     requirements.find(
       (id) =>
         name.includes(id.replace(/_/g, " ")) ||

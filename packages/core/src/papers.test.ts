@@ -53,7 +53,7 @@ const list = [
   item("tax_code", "m1", "m1"),
   item("tax_code", "m2", "m2"),
   item("rent"),
-  item("account_certificate", "account_0_m1", "m1"),
+  item("bank_certificate", "account_0_m1", "m1"),
 ];
 const place = (
   read: DocumentAnalysis | null,
@@ -106,19 +106,19 @@ describe("where an uploaded file goes", () => {
     ).toMatchObject({ itemId: "rent:case", reason: "name" });
   });
 
-  it.each(["account_balance", "account_average", "account_certificate"])(
+  it.each(["account_balance", "account_average", "bank_certificate"])(
     "sends a bank paper read as %s to the single certificate",
     (detectedRequirementId) => {
       expect(place(analysis({ detectedRequirementId })).itemId).toBe(
-        "account_certificate:account_0_m1",
+        "bank_certificate:account_0_m1",
       );
     },
   );
 
   it("asks which account when the same person has two", () => {
-    const two = [...list, item("account_certificate", "account_1_m1", "m1")];
+    const two = [...list, item("bank_certificate", "account_1_m1", "m1")];
     const result = place(
-      analysis({ detectedRequirementId: "account_certificate", ownerName: "Maria Rossi" }),
+      analysis({ detectedRequirementId: "bank_certificate", ownerName: "Maria Rossi" }),
       two,
     );
     expect(result.itemId).toBeNull();
@@ -156,7 +156,7 @@ describe("the order of the papers", () => {
       plan.map(({ group, kinds }) => [group, kinds.map((kind) => kind.requirementId)]),
     ).toEqual([
       ["home", ["identity", "tax_code", "rent"]],
-      ["request", ["income", "account_certificate"]],
+      ["request", ["income", "bank_certificate"]],
       ["later", ["identity"]],
     ]);
     expect(plan[0]!.kinds[1]!.items).toHaveLength(2);

@@ -108,7 +108,7 @@ test("confirming again after a lost reply does not leave the card stuck", async 
 
 test("photos with a misleading type are uploaded as what they are", async ({ page }) => {
   await openDocuments(page);
-  const input = page.locator('input[type="file"][multiple]').last();
+  const input = page.locator('[aria-labelledby="add-together"] input[multiple]');
   // iPhone HEIF, a PNG renamed .jpg by a chat app, a PDF declared by an old phone as x-pdf.
   const files = [
     {
@@ -138,7 +138,7 @@ test("an upload that stalls on a dead Wi-Fi can be retried", async ({ page }) =>
     route.request().method() === "POST" && ++attempts === 1 ? undefined : route.fallback(),
   );
   await page
-    .locator('input[type="file"][multiple]')
+    .locator('li[id^="item-"] input[type="file"][multiple]')
     .first()
     .setInputFiles({ name: "documento.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByText("Caricamento in corso…")).toBeVisible();

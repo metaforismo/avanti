@@ -1,0 +1,307 @@
+"use client";
+
+import { ChevronRight, Layers } from "lucide-react";
+import { useState } from "react";
+import type { ChecklistItem, CitizenCase, DocumentSummary } from "@avanti/contracts";
+import { placeDocument, type Placement } from "@avanti/core/papers";
+import { ownerSuffix } from "@avanti/core/request-labels";
+import { Button } from "@/components/ui/button";
+import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
+import type { CitizenCaseApi } from "@/lib/citizen/use-citizen-case";
+import { readinessOf } from "@/lib/citizen/view";
+import { cn } from "@/lib/cn";
+import { Bidi } from "./bidi";
+import { ItemLabel } from "./item-label";
+import { Sheet } from "./sheet";
+
+type M = Widen<CitizenMessages>;
+type Props = {
+  doc: DocumentSummary;
+  data: CitizenCase;
+  api: CitizenCaseApi;
+  m: M;
+  /** The citizen has said where the document goes. */
+  onPlaced: (items: ChecklistItem[]) => void;
+};
+
+/** Up to this many likely answers fit under the file; more are a list to open. */
+const INLINE_CHOICES = 4;
+
+const placementOf = (doc: DocumentSummary, data: CitizenCase) =>
+  placeDocument(doc, data.checklist, data.documents, data.household);
+
+const itemsOf = (ids: readonly string[], data: CitizenCase) =>
+  ids.flatMap((id) => data.checklist.find((item) => item.id === id) ?? []);
+
+function usePlace({ doc, data, api, onPlaced }: Omit<Props, "m">) {
+  return async (ids: string[]) => {
+    const items = itemsOf(ids, data);
+    if (await api.placeDocument(doc, ids)) onPlaced(items);
+  };
+}
+
+/**
+ * Where a file added with the others goes. Avanti only suggests: until the citizen answers, the
+ * file counts for nothing and nothing here looks done (no tick, no green).
+ */
+export function PlacementPrompt(props: Props) {
+  const { doc, data, api, m } = props;
+  const [choosing, setChoosing] = useState(false);
+  const place = usePlace(props);
+  const busy = api.pending === `reassign:${doc.id}`;
+  const placement = placementOf(doc, data);
+  const proposed = itemsOf(placement.itemId ? [placement.itemId] : [], data)[0];
+  const likely = itemsOf(placement.likely, data);
+  const reading = doc.status === "processing";
+
+  const sheet = (
+    <PlacementSheet
+      {...props}
+      placement={placement}
+      open={choosing}
+      onOpenChange={setChoosing}
+      onPlace={place}
+    />
+  );
+  if (reading)
+    // The reading takes a few seconds; who knows the answer does not have to wait for it.
+    return (
+      <>
+        <Button
+          size="touch"
+          variant="ghost"
+          className="-ms-2 mt-1 px-2 text-stamp"
+          onClick={() => setChoosing(true)}
+        >
+          {m.docs.chooseFromList}
+        </Button>
+        {sheet}
+      </>
+    );
+  if (proposed && placement.reason)
+    return (
+      <div className="mt-3">
+        <p className="text-sm text-ink-2">
+          {
+            { read: m.docs.seemsRead, name: m.docs.seemsName, last: m.docs.seemsLast }[
+              placement.reason
+            ]
+          }
+        </p>
+        <p className="mt-0.5 text-[1.0625rem] leading-snug font-semibold">
+          <ItemLabel item={proposed} />
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          <Button
+            size="touch"
+            variant="tinted"
+            loading={busy}
+            className="min-h-12 flex-auto rounded-(--radius-touch)"
+            onClick={() => void place([proposed.id])}
+          >
+            {m.docs.yesThis}
+          </Button>
+          <Button
+            size="touch"
+            variant="secondary"
+            disabled={busy}
+            className="min-h-12 flex-auto rounded-(--radius-touch)"
+            onClick={() => setChoosing(true)}
+          >
+            {m.docs.notThis}
+          </Button>
+        </div>
+        {sheet}
+      </div>
+    );
+  const inline = likely.length <= INLINE_CHOICES ? likely : [];
+  // The paper is known and several people have it: the question is only whose it is.
+  const whose =
+    inline.length > 1 && inline.every((i) => i.memberId && i.title === inline[0]!.title);
+  return (
+    <div className="mt-3">
+      <p className="font-semibold">{whose ? m.docs.whoseIsIt : m.docs.whatIsIt}</p>
+      {whose && (
+        <p className="text-sm text-ink-2">
+          <Bidi text={inline[0]!.title} />
+        </p>
+      )}
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
+        {inline.map((item) => (
+          <Choice key={item.id} disabled={busy} onClick={() => void place([item.id])}>
+            {whose ? <span dir="auto">{item.memberName}</span> : <ItemLabel item={item} />}
+          </Choice>
+        ))}
+        <Button
+          size="touch"
+          variant={inline.length ? "ghost" : "tinted"}
+          disabled={busy}
+          className="min-h-12 rounded-(--radius-touch)"
+          onClick={() => setChoosing(true)}
+        >
+          {m.docs.chooseFromList}
+        </Button>
+      </div>
+      {sheet}
+    </div>
+  );
+}
+
+/** «Sposta» on a document already on an item: the same list, for a file that landed wrong. */
+export function MoveDocument(props: Props) {
+  const { doc, data, m } = props;
+  const [open, setOpen] = useState(false);
+  const place = usePlace(props);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`${m.docs.move}: ${doc.fileName}`}
+        // 44 px to the finger, one word to the eye.
+        className="relative font-semibold text-stamp after:absolute after:-inset-x-3 after:-inset-y-3"
+      >
+        {m.docs.move}
+      </button>
+      {open && (
+        <PlacementSheet
+          {...props}
+          placement={placementOf(doc, data)}
+          open={open}
+          onOpenChange={setOpen}
+          onPlace={place}
+        />
+      )}
+    </>
+  );
+}
+
+function PlacementSheet({
+  doc,
+  data,
+  m,
+  placement,
+  open,
+  onOpenChange,
+  onPlace,
+}: Props & {
+  placement: Placement;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPlace: (ids: string[]) => Promise<void>;
+}) {
+  const [several, setSeveral] = useState(false);
+  const current = doc.checklistItemId;
+  const [picked, setPicked] = useState<string[]>(current ? [current] : []);
+  const items = itemsOf([...placement.likely, ...placement.others], data).filter(
+    (item) => several || item.id !== current,
+  );
+  const todo = items.filter((item) => readinessOf(item, data) === "todo");
+  const done = items.filter((item) => readinessOf(item, data) !== "todo");
+  const close = (next: boolean) => {
+    onOpenChange(next);
+    if (!next) {
+      setSeveral(false);
+      setPicked(current ? [current] : []);
+    }
+  };
+  const answer = (ids: string[]) => {
+    close(false);
+    void onPlace(ids);
+  };
+  const choice = (item: ChecklistItem) =>
+    several ? (
+      <label
+        key={item.id}
+        className="flex min-h-14 cursor-pointer items-center gap-3 rounded-(--radius-touch) px-4 py-2.5 font-semibold ring-1 ring-line-strong ring-inset has-checked:bg-stamp-wash has-checked:ring-stamp has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-stamp"
+      >
+        <input
+          type="checkbox"
+          checked={picked.includes(item.id)}
+          onChange={(event) =>
+            setPicked((ids) =>
+              event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id),
+            )
+          }
+          className="size-5 shrink-0 accent-stamp"
+        />
+        <ItemLabel item={item} />
+      </label>
+    ) : (
+      <Choice key={item.id} onClick={() => answer([item.id])}>
+        <ItemLabel item={item} />
+      </Choice>
+    );
+  const group = (title: string, list: ChecklistItem[]) =>
+    list.length > 0 && (
+      <section className="mt-5 first:mt-0">
+        <h3 className="mb-2 text-sm font-semibold text-ink-2">{title}</h3>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">{list.map(choice)}</div>
+      </section>
+    );
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={close}
+      title={m.docs.whatIsIt}
+      description={doc.fileName}
+      closeLabel={m.common.close}
+    >
+      {several && <p className="mb-4 text-ink-2">{m.docs.severalHint}</p>}
+      {group(m.docs.stillMissing, todo)}
+      {group(m.docs.alreadyAdded, done)}
+      {several ? (
+        <div className="sticky bottom-0 -mx-6 mt-5 bg-surface px-6 pt-3">
+          <Button
+            size="lg"
+            className="min-h-14 w-full rounded-(--radius-touch)"
+            disabled={picked.length === 0}
+            // The item the file is already on stays first: it is not moved, only copied.
+            onClick={() => answer(picked)}
+          >
+            {m.docs.confirmPlaces}
+          </Button>
+        </div>
+      ) : (
+        <Button
+          size="touch"
+          variant="ghost"
+          className="mt-4 w-full text-stamp"
+          onClick={() => setSeveral(true)}
+        >
+          <Layers className="size-4" aria-hidden />
+          {m.docs.several}
+        </Button>
+      )}
+    </Sheet>
+  );
+}
+
+function Choice({
+  children,
+  disabled,
+  onClick,
+}: {
+  children: React.ReactNode;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex min-h-14 w-full items-center gap-3 rounded-(--radius-touch) bg-surface px-4 py-2.5 text-start font-semibold ring-1 ring-line-strong transition-[transform,background-color] duration-150 ease-(--ease-out) ring-inset",
+        "hover:bg-sunk active:scale-[0.98] disabled:opacity-45",
+      )}
+    >
+      <span className="min-w-0 flex-1">{children}</span>
+      <ChevronRight className="size-5 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
+    </button>
+  );
+}
+
+/** «Tessera sanitaria · Luca», for the line that says where a document went. */
+export const placeLabel = (item: ChecklistItem) =>
+  [item.title, ownerSuffix(item)].filter(Boolean).join(" · ");

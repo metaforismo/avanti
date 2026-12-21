@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   CitizenCase,
+  DocumentSummary,
   ErrorCode,
   IntakeTurn,
   IntakeTurnResponse,
@@ -21,6 +22,7 @@ import { casePath } from "./case-path";
 import { loadCatalog } from "./catalog-loader";
 import { createLimiter } from "./limiter";
 import { prepareUpload } from "./prepare-upload";
+import { clearUnsent, noteUnsent } from "./unsent-files";
 
 export type LoadState =
   | { kind: "loading" }
@@ -55,6 +57,9 @@ export type PendingUpload = {
   /** The photo as the citizen took it, to show it while it goes up; null for PDFs and HEIC. */
   previewUrl: string | null;
 };
+
+/** A file whose exact bytes were already on the case: nothing was added (QA-08). */
+export type DuplicateUpload = { id: string; fileName: string; checklistItemId: string | null };
 
 function errorCode(error: unknown): ErrorCode | "network" {
   if (error instanceof ApiRequestError) return error.status === 0 ? "network" : error.code;
@@ -141,11 +146,9 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
   // Kept apart from actionError: the language menu is in the header, on every step, and the
   // «Fatto» page shows no action errors. A failed switch must never pass in silence.
   const [languageError, setLanguageError] = useState<ActionError | null>(null);
-  // The last upload sent nothing new: these exact bytes were already there. Shown where the
-  // citizen picked the file (the item, or «any document» for null).
-  const [duplicateUpload, setDuplicateUpload] = useState<{ checklistItemId: string | null } | null>(
-    null,
-  );
+  // Files of the last pick that sent nothing new, shown where they were picked (the item, or
+  // «all together» for null).
+  const [duplicates, setDuplicates] = useState<DuplicateUpload[]>([]);
   const [uploads, setUploads] = useState<PendingUpload[]>([]);
   // Assistant replies only answer free text; after a tapped answer they would be stale.
   const [lastTurn, setLastTurn] = useState<IntakeTurn["type"] | null>(null);
@@ -418,7 +421,6 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
     ) => {
       const id = crypto.randomUUID();
       version.current += 1;
-      setDuplicateUpload(null);
       uploadFiles.current.set(id, { file, checklistItemId, key, prepared });
       // HEIC is not drawn by most browsers: it would show a broken image.
       const previewUrl =
@@ -463,7 +465,8 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
           uploadFiles.current.delete(id);
           forgetPreview(id);
           // 200 instead of 201: the same bytes were already on this item, nothing was added.
-          if (status === 200) setDuplicateUpload({ checklistItemId });
+          if (status === 200)
+            setDuplicates((list) => [...list, { id, fileName: file.name, checklistItemId }]);
           apply(data);
         } catch (error) {
           const code = errorCode(error);
@@ -480,6 +483,42 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
       });
     },
     [apply, base, confirmLink, load, forgetPreview],
+  );
+
+  /** The files of one pick, or one photo; what the previous pick had to say is over. */
+  const uploadAll = useCallback(
+    (files: readonly File[], checklistItemId: string | null) => {
+      setDuplicates([]);
+      for (const file of files) void upload(file, checklistItemId);
+    },
+    [upload],
+  );
+
+  /**
+   * Puts a document on the items the citizen chose. One photo can hold two papers, and one
+   * certificate can cover two accounts: the first item takes the document, each other one gets a
+   * copy of the same file (stored once per item, so the desk can verify them one by one).
+   */
+  const placeDocument = useCallback(
+    async (document: DocumentSummary, itemIds: readonly string[]) => {
+      const [first, ...others] = itemIds;
+      if (!first) return false;
+      // Already there: only copies are asked for, and moving it onto itself would undo what the
+      // desk decided on that item.
+      if (document.checklistItemId !== first && !(await reassign(document.id, first))) return false;
+      if (!others.length) return true;
+      const copied = await run(`reassign:${document.id}`, async () => {
+        const response = await fetch(`${base}/documents/${document.id}/file`).catch(() => null);
+        if (!response?.ok) throw new ApiRequestError(0, "internal", "network");
+        const file = new File([await response.blob()], document.fileName, {
+          type: document.mimeType,
+        });
+        for (const itemId of others) void upload(file, itemId, newIdempotencyKey(), true);
+        return true;
+      });
+      return copied === true;
+    },
+    [base, reassign, run, upload],
   );
 
   const dismissUpload = useCallback(
@@ -501,6 +540,21 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
     [dismissUpload, upload],
   );
 
+  // Closing the page now would lose these files: the browser asks first where it can, and where
+  // it can't (phones) the next visit says how many did not arrive.
+  const unsent = uploads.filter((u) => !u.error || u.error === "network").length;
+  const caseId = state.kind === "ready" ? state.data.id : null;
+  useEffect(() => {
+    if (caseId && unsent) noteUnsent(caseId, unsent);
+    if (!caseId || !unsent) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
+      clearUnsent(caseId);
+    };
+  }, [caseId, unsent]);
+
   return {
     state,
     pending,
@@ -508,8 +562,8 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
     clearActionError: () => setActionError(null),
     languageError,
     clearLanguageError: () => setLanguageError(null),
-    duplicateUpload,
-    clearDuplicateUpload: () => setDuplicateUpload(null),
+    duplicates,
+    clearDuplicates: () => setDuplicates([]),
     uploads,
     lastTurn,
     unavailablePractice,
@@ -517,11 +571,11 @@ export function useCitizenCase(token: string, initial: InitialCase = null) {
     retryLoad,
     turn,
     setLanguage,
-    reassign,
+    placeDocument,
     removeDocument,
     keepDocument,
     submit,
-    upload,
+    uploadAll,
     retryUpload,
     dismissUpload,
   };

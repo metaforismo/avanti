@@ -65,12 +65,24 @@ describe("one certificate per account (P12)", () => {
   it("asks a new case one paper per account, whatever the account type", () => {
     const items = bank({ ...answers, ...newCaseAnswers() });
     expect(items.map((item) => item.id)).toEqual([
-      "account_certificate:account_0_m1",
-      "account_certificate:account_1_m1",
+      "bank_certificate:account_0_m1",
+      "bank_certificate:account_1_m1",
     ]);
     expect(items[0]!.title).toBe(
       "Attestazione della banca o delle Poste per l’ISEE, dati 2025 · UniCredit",
     );
+  });
+
+  it("keeps item ids within the contract's 64 characters with a generated member id", () => {
+    const id = "123e4567-e89b-42d3-a456-426614174000";
+    const items = buildChecklist(
+      "isee_ordinario",
+      { ...answers, ...newCaseAnswers(), accounts_count: 20, account_owner_19: id },
+      [{ ...household[0]!, id }],
+      "it",
+    );
+    expect(Math.max(...items.map((item) => item.id.length))).toBeLessThanOrEqual(64);
+    expect(items.some((item) => item.id.endsWith(`account_19_${id}`))).toBe(true);
   });
 
   it("leaves a dossier opened with the older catalog exactly as it was", () => {
@@ -83,7 +95,7 @@ describe("one certificate per account (P12)", () => {
   });
 
   it.each([
-    ["new", newCaseAnswers(), "account_certificate", "account_certificate"],
+    ["new", newCaseAnswers(), "bank_certificate", "bank_certificate"],
     ["old", {}, "account_balance", "account_average"],
   ] as const)(
     "points both DSU fields to a paper of the %s shape",
@@ -92,7 +104,7 @@ describe("one certificate per account (P12)", () => {
       const checklist = buildChecklist("isee_ordinario", input, household, "it").map((item) => ({
         ...item,
         status: "verified" as const,
-        documentIds: item.requirementId.startsWith("account_") ? [`doc-${item.id}`] : [],
+        documentIds: item.group === "patrimonio_mobiliare" ? [`doc-${item.id}`] : [],
       }));
       const documents = checklist.flatMap((item) =>
         item.documentIds.map((id) => ({ ...document(item.id, item.requirementId), id })),
@@ -118,13 +130,13 @@ describe("one certificate per account (P12)", () => {
         answers: input,
         household,
         checklist,
-        documents: [document("account_certificate:account_0_m1", detected)],
+        documents: [document("bank_certificate:account_0_m1", detected)],
         language: "it",
         now,
       })
         .findings.filter((finding) => finding.documentId)
         .map((finding) => finding.code);
-    for (const detected of ["account_balance", "account_average", "account_certificate"])
+    for (const detected of ["account_balance", "account_average", "bank_certificate"])
       expect(codes(detected)).not.toContain("document.other_practice");
     expect(codes("income")).toContain("document.other_practice");
   });
@@ -133,7 +145,7 @@ describe("one certificate per account (P12)", () => {
     expect(samePaper("account_balance", "account_average")).toBe(false);
     expect(samePaper(null, null)).toBe(false);
     expect(readableRequirements(true)).not.toContain("account_balance");
-    expect(readableRequirements(false)).not.toContain("account_certificate");
+    expect(readableRequirements(false)).not.toContain("bank_certificate");
   });
 });
 

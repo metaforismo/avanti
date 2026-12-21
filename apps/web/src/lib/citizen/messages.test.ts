@@ -41,6 +41,8 @@ const INVARIANT: Record<(typeof LANGUAGES)[number], readonly string[]> = {
     "docs.progress",
     "docs.missing",
     "docs.pages",
+    "docs.sort",
+    "docs.lost",
     "done.bringMore",
     "docs.inCheck",
     "docs.allUploaded",

@@ -298,9 +298,7 @@ export async function seedDemo(
       ? options.buildChecklist(answers, household)
       : buildChecklist("isee_ordinario", answers, household, "it");
     const complete = [1, 4, 5, 8].includes(position);
-    const selected = complete
-      ? checklist
-      : checklist.slice(0, 3);
+    const selected = complete ? checklist : checklist.slice(0, 3);
     const caseDirectory = join(options.uploadsDir, id);
     await mkdir(caseDirectory, { recursive: true, mode: 0o700 });
     const documentRows: Array<typeof documents.$inferInsert> = [];
@@ -320,7 +318,7 @@ export async function seedDemo(
           ownerName: item.memberName,
           referenceYear: [
             "income",
-            "account_certificate",
+            "bank_certificate",
             "property",
             "mortgage",
             "self_employed",

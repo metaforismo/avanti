@@ -95,7 +95,7 @@ export function buildChecklist(
           : "";
       if (answers[`account_type_${index}`] === "investment")
         add("investment", key, member, true, label);
-      else if (hasAccountCertificate(answers)) add("account_certificate", key, member, true, label);
+      else if (hasAccountCertificate(answers)) add("bank_certificate", key, member, true, label);
       else {
         add("account_balance", key, member, true, label);
         if (answers[`account_type_${index}`] !== "other")

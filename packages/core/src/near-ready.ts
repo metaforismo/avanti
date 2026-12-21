@@ -72,7 +72,7 @@ export type NearReadySlot = {
 export function nearReadySlots(d: CaseDossier): NearReadySlot[] {
   const amounts: Record<string, [string, string][]> = {
     income: [["income_amount", "Reddito riportato nel documento"]],
-    account_certificate: [
+    bank_certificate: [
       ["balance", "Saldo al 31 dicembre"],
       ["average", "Giacenza media"],
     ],

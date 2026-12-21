@@ -170,7 +170,7 @@ test("lo stesso file caricato due volte sulla stessa voce non viene duplicato", 
   for (let i = 0; i < 2; i++) {
     const sent = page.waitForResponse((r) => r.url().endsWith("/documents") && r.ok());
     await page
-      .locator("input[type=file][multiple]")
+      .locator('li[id^="item-"] input[type="file"][multiple]')
       .first()
       .setInputFiles({ name: "stesso.png", mimeType: "image/png", buffer: PNG });
     await sent;

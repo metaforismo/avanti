@@ -339,10 +339,10 @@ export async function createReusedCase(
         doc.memberId === applicant.id || input.citizenVisibleDocumentIds.includes(doc.id),
     };
   });
-  // The older catalog had the same bank sheet twice, for balance and average: one is enough here.
+  // The same bytes twice for one purpose (the older catalog had the bank's sheet once for the
+  // balance and once for the average) are one paper here.
   const unique = copies.filter(
     (copy, index) =>
-      copy.checklistItemId === null ||
       copies.findIndex(
         (other) => other.sha256 === copy.sha256 && other.checklistItemId === copy.checklistItemId,
       ) === index,

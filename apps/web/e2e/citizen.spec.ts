@@ -43,7 +43,7 @@ test("a citizen goes from the office QR to a submitted dossier", async ({ page }
   // The file is handed to the input directly, not through a tap that would wait.
   await citizenReady(page);
 
-  const firstFileInput = page.locator('input[type="file"][multiple]').first();
+  const firstFileInput = page.locator('li[id^="item-"] input[type="file"][multiple]').first();
   await firstFileInput.setInputFiles({
     name: "documento.png",
     mimeType: "image/png",
@@ -222,7 +222,7 @@ test("a failed upload can be retried without choosing the photo again", async ({
     route.request().method() === "POST" && ++attempts === 1 ? route.abort() : route.fallback(),
   );
   await page
-    .locator('input[type="file"][multiple]')
+    .locator('li[id^="item-"] input[type="file"][multiple]')
     .first()
     .setInputFiles({
       name: "documento.png",

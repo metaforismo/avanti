@@ -136,12 +136,12 @@ nell'anno, carte, quote e dati esteri vanno verificati. Avanti ha istanze numera
 | ------------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------- |
 | Nessun/almeno un rapporto finanziario             | D                           | `accounts_count = 0`: riga `Nessuno` per componente, dichiarazione da confermare al CAF |
 | Tipo rapporto, sez. I                             | P/D                         | `account_type_<n>` raggruppa depositi/investimenti/altro: non determina 01/03/09; `caf` |
-| Identificativo rapporto, sez. I                   | P/D                         | `account_balance`, documento non estratto                                               |
-| CF operatore finanziario, sez. I                  | P/D                         | `account_balance`; `account_bank_<n>` è solo nome dell'istituto                         |
-| Saldo al 31 dicembre                              | P/D                         | `account_balance`, nessun valore estratto                                               |
-| Giacenza media annua                              | P/D                         | `account_average` per depositi, nessun valore estratto                                  |
-| Data inizio se aperto nell'anno                   | P/D                         | `account_balance`, non estratta                                                         |
-| Data fine se chiuso nell'anno                     | P/D                         | `account_balance`, non estratta                                                         |
+| Identificativo rapporto, sez. I                   | P/D                         | `bank_certificate`, documento non estratto                                              |
+| CF operatore finanziario, sez. I                  | P/D                         | `bank_certificate`; `account_bank_<n>` è solo nome dell'istituto                        |
+| Saldo al 31 dicembre                              | P/D                         | `bank_certificate`, nessun valore estratto                                              |
+| Giacenza media annua                              | P/D                         | `bank_certificate`, lo stesso foglio, nessun valore estratto                            |
+| Data inizio se aperto nell'anno                   | P/D                         | `bank_certificate`, non estratta                                                        |
+| Data fine se chiuso nell'anno                     | P/D                         | `bank_certificate`, non estratta                                                        |
 | Totale saldo A                                    | CAF su dati D/P             | No somma; `caf`                                                                         |
 | Totale giacenza B                                 | CAF su dati D/P             | No somma; `caf`                                                                         |
 | Differenza A-B                                    | CAF su dati D/P             | No calcolo; `caf`                                                                       |
@@ -156,6 +156,9 @@ nell'anno, carte, quote e dati esteri vanno verificati. Avanti ha istanze numera
 | Data inizio, sez. II                              | P/D                         | Documento `investment`                                                                  |
 | Data fine, sez. II                                | P/D                         | Documento `investment`                                                                  |
 | Altre forme: partecipazioni/patrimonio d'impresa  | D (alcune non precompilate) | Documento `business` per membri selezionati, classificazione/valore CAF                 |
+
+Le pratiche del catalogo `2027-preparation.1` hanno due voci, `account_balance` e
+`account_average`: il prospetto le legge ancora.
 
 I gruppi sono supporto Avanti, non codici del modello. `other` non identifica una
 sezione DSU: il CAF deve classificare il rapporto e richiedere anche la giacenza
