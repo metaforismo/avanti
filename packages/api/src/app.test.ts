@@ -1850,6 +1850,11 @@ it("an operator completes a member's fiscal code and surname for the DSU, never 
   expect(JSON.stringify(logs)).not.toContain(valid.slice(0, 11));
   const [stored] = await db.select().from(cases).where(eq(cases.id, view.id));
   expect(JSON.stringify(stored?.answers)).toContain(valid);
+  // The citizen link never shows codes typed by the CAF (nor the surname marker).
+  const citizen = await (await request(`/api/c/${intake.token}`)).text();
+  expect(citizen).not.toContain(valid);
+  expect(citizen).not.toContain("operator_lastname_");
+  expect(citizen).toContain("Bianchi");
 
   await db.update(cases).set({ status: "closed" }).where(eq(cases.id, view.id));
   const [closed] = await db.select().from(cases).where(eq(cases.id, view.id));

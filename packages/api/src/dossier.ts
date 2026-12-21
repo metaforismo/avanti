@@ -24,6 +24,7 @@ import {
   AssistantTurn,
   type CaseDossier,
   type CitizenCase,
+  type MemberInput,
   type DocumentSummary,
   type Language,
 } from "@avanti/contracts";
@@ -36,6 +37,7 @@ import {
   buildChecklist,
   buildDsuSheet,
   calendarDate,
+  operatorLastNameKey,
   applyConfirmedPrefill,
   evaluateDossier,
   nextQuestion,
@@ -293,6 +295,25 @@ export async function loadViewData(
   return { organization, office, storedDocs, reviews, chat };
 }
 
+/**
+ * What the CAF added for the DSU (fiscal codes, the marker of a surname it typed) stays out of
+ * the link: whoever holds it does not read relatives' codes, and storeMemberIds keeps them.
+ */
+function citizenAnswers(answers: CaseRow["answers"]): CaseRow["answers"] {
+  const visible: CaseRow["answers"] = {};
+  for (const [key, value] of Object.entries(answers)) {
+    if (key.startsWith(operatorLastNameKey(""))) continue;
+    visible[key] =
+      key === "members" && Array.isArray(value)
+        ? (value as MemberInput[]).map((member) => {
+            if (!member || typeof member !== "object") return member;
+            const { taxCode: _taxCode, ...rest } = member;
+            return rest;
+          })
+        : value;
+  }
+  return visible;
+}
 export async function citizenView(
   db: Database,
   row: CaseRow,
@@ -331,7 +352,7 @@ export async function citizenView(
     office: office ? officeView(office) : null,
     progress: evaluation.progress,
     nextQuestion: question,
-    answers: row.answers,
+    answers: operatorView ? row.answers : citizenAnswers(row.answers),
     answered: renewalPending(row.answers)
       ? []
       : answeredQuestions(
@@ -343,7 +364,9 @@ export async function citizenView(
     contact: CitizenContact.safeParse(row.contact).success
       ? CitizenContact.parse(row.contact)
       : null,
-    household,
+    household: operatorView
+      ? household
+      : household.map(({ taxCode: _taxCode, ...member }) => member),
     checklist,
     documents: docViews,
     renewal: row.renewalYear

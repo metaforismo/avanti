@@ -502,8 +502,12 @@ export function mountOperatorRoutes(app: App, s: Services) {
       if (current.status === "closed")
         throw new ApiFailure("conflict", 409, "La pratica è chiusa: riaprila per modificarla.");
       const household = buildHousehold(current.answers);
-      const position = household.findIndex((member) => member.id === memberId);
       const stored = Array.isArray(current.answers.members) ? current.answers.members : [];
+      // buildHousehold skips entries that no longer parse: map its ids back to stored positions.
+      let valid = -1;
+      const position = stored.findIndex(
+        (entry) => MemberInput.safeParse(entry).success && household[++valid]?.id === memberId,
+      );
       const original = MemberInput.safeParse(stored[position]);
       if (position < 0 || !original.success) throw notFound();
       const now = s.clock();

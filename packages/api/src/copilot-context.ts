@@ -36,7 +36,8 @@ export function copilotDossier(d: CaseDossier): CopilotDossier {
   const count = d.answers.find((a) => a.questionId === "accounts_count")?.answer;
   return {
     practice: d.practice,
-    household: d.household.map((m) => ({
+    // The fiscal code is for the DSU sheet only: it never reaches a model.
+    household: d.household.map(({ taxCode: _taxCode, ...m }) => ({
       ...m,
       firstName: clean(m.firstName),
       lastName: m.lastName ? clean(m.lastName) : undefined,
