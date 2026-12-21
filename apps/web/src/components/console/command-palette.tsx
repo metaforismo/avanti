@@ -22,7 +22,8 @@ import { useReturnFocus } from "@/components/ui/return-focus";
 import { apiFetch } from "@/lib/api";
 import { CASE_STATUS, PRACTICE_SHORT, type Tone } from "@/lib/console/labels";
 import { Pill } from "@/components/ui/pill";
-import { NEXT_UP_PATH, waitLong } from "@/lib/console/next-up";
+import { nextUpPath, waitLong } from "@/lib/console/next-up";
+import { readOfficePreference } from "@/lib/console/office-preference";
 import { QUEUE_SEARCH_MAX, queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { useRecentCases } from "@/lib/console/recent-cases";
 import { peekResource } from "@/lib/console/use-resource";
@@ -32,7 +33,8 @@ import { cn } from "@/lib/cn";
 export type PaletteHandle = { open: () => void };
 
 /** The submitted tab as the queue shows it by default: its cached copy feeds «Da revisionare». */
-const REVIEW_PATH = queueApiPath(readQueueParams(new URLSearchParams()));
+const reviewPath = (office: string) =>
+  queueApiPath({ ...readQueueParams(new URLSearchParams()), office });
 const TO_REVIEW = 5;
 
 export type PaletteLink = { href: Route; label: string; icon: LucideIcon };
@@ -72,8 +74,10 @@ export function CommandPalette({
   const [toReview, setToReview] = useState<CaseListResponse["items"]>([]);
   const show = () => {
     focus.remember();
+    const office = readOfficePreference(operatorId) ?? "";
     const cached =
-      peekResource<CaseListResponse>(REVIEW_PATH) ?? peekResource<CaseListResponse>(NEXT_UP_PATH);
+      peekResource<CaseListResponse>(reviewPath(office)) ??
+      peekResource<CaseListResponse>(nextUpPath(office));
     setToReview((cached?.items ?? []).filter((c) => c.status === "submitted").slice(0, TO_REVIEW));
     setOpen(true);
   };

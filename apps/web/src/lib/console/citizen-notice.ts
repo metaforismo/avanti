@@ -11,11 +11,20 @@ import { HANDOFF_MESSAGES } from "@/lib/citizen/handoff-messages";
 import { format, messagesFor, plural } from "@/lib/citizen/messages";
 import { officePlace } from "@/lib/office-place";
 
-export type NoticeKind = "request" | "ready";
+export type NoticeKind = "request" | "ready" | "resume";
 
-/** Only two moments need the citizen to act: something is asked, or the file is ready. */
+/**
+ * Three moments need the citizen to act: something is asked, the file is ready, or they started
+ * and never sent it (P9: «In compilazione» is the fullest tab of a Monday).
+ */
 export function noticeKind(status: CaseStatus): NoticeKind | null {
-  return status === "needs_citizen" ? "request" : status === "ready" ? "ready" : null;
+  return status === "needs_citizen"
+    ? "request"
+    : status === "ready"
+      ? "ready"
+      : status === "intake"
+        ? "resume"
+        : null;
 }
 
 /**
@@ -63,6 +72,14 @@ function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, wi
         );
     }
     if (!withLink) lines.push(m.savedLink);
+  } else if (kind === "resume") {
+    lines.push(format(m.resumeIntro, vars));
+    // While the interview is open the list can still grow: no count that would turn out wrong.
+    const documents = handoff.items.filter((item) => item.required).length;
+    if (!handoff.interviewComplete) lines.push(m.resumeQuestions);
+    else if (documents > 0) lines.push(format(m.resumeDocuments, { n: documents }));
+    else lines.push(m.resumeSend);
+    if (!withLink) lines.push(m.resumeSavedLink);
   } else {
     lines.push(format(m.readyIntro, vars));
     if (handoff.office?.bookingUrl) lines.push(`${m.book} ${handoff.office.bookingUrl}`);
@@ -91,7 +108,8 @@ export function noticeText(handoff: CitizenHandoff, kind: NoticeKind, link?: str
     );
   }
   if (link) {
-    const key = kind === "request" ? "newLink" : "readyNewLink";
+    const key =
+      kind === "request" ? "newLink" : kind === "ready" ? "readyNewLink" : "resumeNewLink";
     blocks.push(
       [...languages.map((language) => mark(language) + HANDOFF_MESSAGES[language][key]), link].join(
         "\n",
@@ -134,6 +152,7 @@ const NOTICE_CHANNELS: Record<string, Exclude<CitizenHandoffChannel, "print">> =
 const STARTS: Record<NoticeKind, ReadonlySet<string>> = {
   request: new Set(["case.requested", "case.needs_citizen"]),
   ready: new Set(["case.ready"]),
+  resume: new Set(["case.created"]),
 };
 
 /**

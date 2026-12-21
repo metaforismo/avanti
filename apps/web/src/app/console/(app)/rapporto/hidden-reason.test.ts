@@ -39,23 +39,16 @@ describe("hiddenBecause", () => {
     expect(result.alone).toEqual([{ id: "milano-centro", name: "Milano Centro" }]);
   });
 
-  it("names the languages under five, and offers no office whose own cells are small", () => {
-    const languages = (["ar", "bn", "en", "es", "fr"] as const).map((language) => ({
+  it("pooled languages are no reason: only small offices and counts hide a total", () => {
+    const languages = (["ar", "bn", "it"] as const).map((language) => ({
       language,
-      count: "<5" as const,
+      count: language === "it" ? 40 : null,
     }));
     const result = hiddenBecause({
-      total: group(null, null, { byLanguage: languages }),
-      offices: [
-        group("Milano Centro", null, { byLanguage: languages }),
-        group("Milano Loreto", null),
-      ],
+      total: group(null, 50, { byLanguage: languages }),
+      offices: [group("Milano Centro", 50, { byLanguage: languages })],
     });
-    expect(result.reasons.map((r) => r.long)).toEqual([
-      "5 lingue hanno meno di 5 pratiche ciascuna (arabo, bengalese, inglese e altre 2)",
-    ]);
-    expect(result.reasons[0]!.short).toBe("5 lingue hanno meno di 5 pratiche");
-    expect(result.alone).toEqual([]);
+    expect(result.reasons).toEqual([]);
   });
 
   it("a single office report has no office to blame and none to offer", () => {

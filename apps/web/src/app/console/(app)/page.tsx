@@ -47,6 +47,11 @@ import { queueIsIdle } from "@/lib/console/first-steps";
 import { useMediaQuery } from "@/lib/console/use-media-query";
 import { waitLong, waitShort } from "@/lib/console/next-up";
 import { useOperator } from "@/lib/console/operator-context";
+import {
+  readOfficePreference,
+  resolveOffice,
+  saveOfficePreference,
+} from "@/lib/console/office-preference";
 import { rememberQueue } from "@/lib/console/recent-cases";
 import {
   QUEUE_SEARCH_MAX,
@@ -76,9 +81,22 @@ function Queue() {
     longestWaiting,
     erasure,
     q: initialSearch,
+    office: linkedOffice,
   } = readQueueParams(params);
   const operator = useOperator();
   const admin = operator.role === "admin";
+  // The office: the link's, else this operator's last choice on this browser (P8). Read once on
+  // arrival; from then on the address bar holds it like every other filter.
+  const [preferredOffice, setPreferredOffice] = useState(() => readOfficePreference(operator.id));
+  const rememberOffice = (value: string) => {
+    saveOfficePreference(operator.id, value);
+    setPreferredOffice(value);
+  };
+  const office = resolveOffice({
+    linked: params.has("sportello") ? linkedOffice : null,
+    preferred: preferredOffice,
+    offices: operator.offices,
+  });
   // Set by the dossier after a permanent deletion, which leaves nothing else to show.
   const deleted = params.get("eliminata");
   // Only a count: anything else typed into the URL is not ours to show.
@@ -109,6 +127,7 @@ function Queue() {
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
+    if (key === "sportello") rememberOffice(value);
     next.delete("eliminata");
     next.delete("famiglia");
     // Choosing a status tab leaves the erasure requests for the ordinary queue.
@@ -128,9 +147,19 @@ function Queue() {
         longestWaiting,
         erasure,
         q: deferredSearch,
+        office,
       }),
-    [status, practice, assignee, priority, deferredSearch, longestWaiting, erasure],
+    [status, practice, assignee, priority, deferredSearch, longestWaiting, erasure, office],
   );
+  // A remembered office goes into the address bar, so «Prossima pratica» and a copied link
+  // keep it. The list asked for it already: nothing is fetched again.
+  useEffect(() => {
+    if (office && !params.has("sportello")) {
+      const next = new URLSearchParams(params);
+      next.set("sportello", office);
+      router.replace(`/console?${next.toString()}` as Route, { scroll: false });
+    }
+  }, [office, params, router]);
 
   const list = useResource<CaseListResponse>(query);
   const [extra, setExtra] = useState<{
@@ -174,7 +203,7 @@ function Queue() {
   const items = uniqueById([...(list.data?.items ?? []), ...(appended?.items ?? [])]);
   const nextCursor = appended ? appended.cursor : (list.data?.nextCursor ?? null);
   const counts = list.data?.counts;
-  const filtered = Boolean(practice || assignee || priority || deferredSearch);
+  const filtered = Boolean(office || practice || assignee || priority || deferredSearch);
   const visibleById = new Map(items.map((item) => [item.id, item]));
   const selected = [...selectedIds].flatMap((id) => visibleById.get(id) ?? []);
   const selectable = items.slice(0, ASSIGN_CASES_MAX);
@@ -216,7 +245,7 @@ function Queue() {
       status={status}
       filtered={filtered}
       search={deferredSearch}
-      narrowed={Boolean(practice || assignee || priority)}
+      narrowed={Boolean(office || practice || assignee || priority)}
       elsewhere={Object.values(counts ?? {}).some((n) => n > 0)}
       onClearSearch={() => {
         setSearch("");
@@ -225,6 +254,7 @@ function Queue() {
       }}
       onClearFilters={() => {
         setSearch("");
+        if (office) rememberOffice("");
         router.replace(
           (status === "submitted" ? "/console" : `/console?stato=${status}`) as Route,
           { scroll: false },
@@ -253,9 +283,25 @@ function Queue() {
     }
   }
 
-  const activeFilters = [practice, assignee, priority].filter(Boolean).length;
+  const activeFilters = [office, practice, assignee, priority].filter(Boolean).length;
+  const officeFilter = operator.offices.length > 1;
   const filterFields = (
     <>
+      {officeFilter && (
+        <Select
+          value={office}
+          onChange={(e) => setParam("sportello", e.target.value)}
+          aria-label="Filtra per sportello"
+          compact
+        >
+          <option value="">Tutti gli sportelli</option>
+          {operator.offices.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.name}
+            </option>
+          ))}
+        </Select>
+      )}
       <Select
         value={practice}
         onChange={(e) => setParam("pratica", e.target.value)}
@@ -419,7 +465,15 @@ function Queue() {
       )}
 
       {!erasure && (
-        <NextUpStrip submittedTotal={counts && !filtered ? (counts.submitted ?? 0) : null} />
+        <NextUpStrip
+          officeId={office}
+          // Both lists are of the same office, so the count still tells «all taken» from «none».
+          submittedTotal={
+            counts && !(practice || assignee || priority || deferredSearch)
+              ? (counts.submitted ?? 0)
+              : null
+          }
+        />
       )}
 
       {/* The status tabs on one rule, the active one underlined in ink. On a phone the tabs wrap
@@ -523,7 +577,7 @@ function Queue() {
         <div
           className={cn(
             "grid gap-2 max-md:hidden [&_select]:h-8 [&_select]:text-sm",
-            sortControl ? "flex-[0_1_46rem] sm:grid-cols-4" : "flex-[0_1_34.5rem] sm:grid-cols-3",
+            FILTER_ROW[(officeFilter ? 1 : 0) + (sortControl ? 1 : 0)],
           )}
         >
           {filterFields}
@@ -558,7 +612,9 @@ function Queue() {
               className="flex-1"
               onClick={() => {
                 const next = new URLSearchParams(params);
-                for (const key of ["pratica", "assegnatario", "priorita"]) next.delete(key);
+                for (const key of ["sportello", "pratica", "assegnatario", "priorita"])
+                  next.delete(key);
+                if (office) rememberOffice("");
                 router.replace(`/console?${next.toString()}` as Route, { scroll: false });
               }}
             >
@@ -699,6 +755,13 @@ function Queue() {
 }
 
 const EMPTY: ReadonlySet<string> = new Set();
+// The filter row by how many selects it holds (three, plus the office and the sort when shown):
+// about 11.5rem each, so the row keeps its proportions as it grows.
+const FILTER_ROW = [
+  "flex-[0_1_34.5rem] sm:grid-cols-3",
+  "flex-[0_1_46rem] sm:grid-cols-4",
+  "flex-[0_1_57.5rem] sm:grid-cols-5",
+] as const;
 
 function SelectAll({
   checked,

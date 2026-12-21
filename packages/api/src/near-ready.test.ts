@@ -533,6 +533,46 @@ it("shadow non rivela esito, motivi o campi prima del giudizio cieco di ogni ope
     CaseListResponse.parse(await (await request("/cases?ai=near_ready")).json()).items,
   ).toHaveLength(0);
 });
+it("ombra: nessuna domanda cieca su pratiche già decise o seguite da un collega", async () => {
+  await db
+    .update(settings)
+    .set({ nearReadyMode: "shadow" })
+    .where(eq(settings.organizationId, "org"));
+  await evaluate();
+  const blind = async (auth = token) =>
+    request(
+      "/cases/case/near-ready/blind-review",
+      "POST",
+      { expectedUpdatedAt: (await current()).updatedAt, ready: true, reason: "other" },
+      auth,
+    );
+  const dossier = async (auth = token) =>
+    CaseDossier.parse(await (await request("/cases/case", "GET", undefined, auth)).json())
+      .nearReady;
+  // Assigned to a colleague: the admin consulting it is not asked, and cannot answer.
+  await db.update(cases).set({ assigneeId: "operator" }).where(eq(cases.id, "case"));
+  expect(await dossier()).toMatchObject({ blindReviewRequired: false, result: null });
+  expect((await blind()).status).toBe(409);
+  expect(await dossier(second)).toMatchObject({ blindReviewRequired: true });
+  for (const status of ["ready", "closed", "needs_citizen"] as const) {
+    await db.update(cases).set({ status, assigneeId: null }).where(eq(cases.id, "case"));
+    expect(await dossier()).toMatchObject({
+      state: "shadow",
+      blindReviewRequired: false,
+      result: null,
+      evaluationId: null,
+    });
+    expect((await blind()).status).toBe(409);
+  }
+  expect(await db.select().from(nearReadyBlindReviews)).toEqual([]);
+  // Opening a decided case is not an exposure: back in review, the question is still blind.
+  expect(
+    await db.select().from(nearReadyEvents).where(eq(nearReadyEvents.action, "viewed")),
+  ).toEqual([]);
+  await db.update(cases).set({ status: "in_review" }).where(eq(cases.id, "case"));
+  expect(await dossier()).toMatchObject({ blindReviewRequired: true });
+  expect((await blind()).status).toBe(200);
+});
 it("off non chiama AI; senza AI non suggerisce mai, nemmeno al refresh", async () => {
   const spy = vi.fn(baselineReply);
   reply = spy;
@@ -1267,6 +1307,10 @@ it("ombra: l'integrazione registra l'esito senza togliere il giudizio cieco; nul
   expect((await patchCase({ status: "in_review" })).status).toBe(200);
   expect((await askIntegration(["identity:person"])).status).toBe(200);
   expect(await finals()).toMatchObject([{ ready: false, reason: "integration_requested" }]);
+  // Waiting for the citizen nothing is to be decided: no question until the case is back in review.
+  const waiting = CaseDossier.parse(await (await request("/cases/case")).json());
+  expect(waiting.nearReady).toMatchObject({ blindReviewRequired: false, result: null });
+  expect((await patchCase({ status: "in_review" })).status).toBe(200);
   const dossier = CaseDossier.parse(await (await request("/cases/case")).json());
   expect(dossier.nearReady).toMatchObject({ blindReviewRequired: true, result: null });
   const blind = await request("/cases/case/near-ready/blind-review", "POST", {

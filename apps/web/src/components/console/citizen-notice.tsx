@@ -89,11 +89,13 @@ export function CitizenNoticeStatus({
             {CHANNEL_IT[told.channel]}
             {told.by ? ` da ${told.by}` : ""}, {timeAgo(told.at)}.
           </p>
-        ) : !dossier.citizen.email ? (
+        ) : !dossier.citizen.email || kind === "resume" ? (
           <p className="text-sm text-warn" role="status">
             {kind === "request"
               ? "Non ha lasciato l'email: nessun avviso automatico della richiesta."
-              : "Non ha lasciato l'email: nessun avviso automatico che è pronta."}
+              : kind === "ready"
+                ? "Non ha lasciato l'email: nessun avviso automatico che è pronta."
+                : "Non l’ha ancora inviata: nessun promemoria parte da solo."}
           </p>
         ) : null)}
       {kind && (
@@ -261,8 +263,8 @@ function NoticeBody({
   if (!kind)
     return (
       <Notice tone="info">
-        La pratica non aspetta niente dal cittadino: l&apos;avviso serve quando chiedi
-        un&apos;integrazione o quando la pratica è pronta.
+        La pratica non aspetta niente dal cittadino: l’avviso serve quando non l’ha ancora inviata,
+        quando chiedi un’integrazione o quando la pratica è pronta.
       </Notice>
     );
 

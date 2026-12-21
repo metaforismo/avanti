@@ -110,7 +110,7 @@ export function FirstSteps({
     baseline: {
       icon: Timer,
       title: "Misura i tempi di oggi",
-      body: "Quanti minuti richiede una pratica senza Avanti? Serve alle metriche per confrontare.",
+      body: "Quanti minuti richiede una pratica senza Avanti? Lo vedrai accanto ai tempi misurati.",
       action: { label: "Scrivi i minuti per pratica", href: "/console/impostazioni#baseline" },
       doneAction: { label: "Modifica", href: "/console/impostazioni#baseline" },
     },
