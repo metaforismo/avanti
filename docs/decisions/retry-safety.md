@@ -155,6 +155,15 @@ il giorno dopo; due azioni diverse in volo nello stesso hook possono far dimenti
 dell'altra (al più si torna al comportamento senza chiave). I ritentativi consumano comunque
 il limite di frequenza.
 
+### Scritture dello sportello
+
+Upload, eliminazione e correzione delle risposte dalla console usano la stessa chiave, con l’id
+dell’operatore come attore. Nella correzione `expectedUpdatedAt` resta fuori dall’impronta: è una
+precondizione, non quello che l’operatore ha chiesto, e dopo una risposta persa il client riprova con
+la versione aggiornata. Il ritentativo riceve lo stato attuale invece di un conflitto creato dal primo
+tentativo. L’upload non porta una versione: il cittadino che risponde nello stesso momento non deve
+farlo rifiutare, e il lock della pratica ordina comunque le due scritture.
+
 ## 2. Richiesta di integrazione e «quasi pronta»
 
 Problema osservato: se l'operatore chiedeva un'integrazione su una pratica suggerita come

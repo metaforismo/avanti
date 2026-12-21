@@ -20,9 +20,16 @@ describe("pageSecurityHeaders", () => {
     expect(headersFor("/pratica/abc").get("permissions-policy")).toBe(
       "camera=(), microphone=(self), geolocation=()",
     );
-    for (const path of ["/", "/console", "/console/pratiche/x", "/s/sportello", "/pratica/a/b"])
+    for (const path of ["/", "/s/sportello", "/pratica/a/b", "/stampa/x"])
       expect(headersFor(path).get("permissions-policy")).toBe(
         "camera=(), microphone=(), geolocation=()",
+      );
+  });
+
+  it("allows the camera only in the console, from its first page on", () => {
+    for (const path of ["/console", "/console/accesso", "/console/pratiche/x"])
+      expect(headersFor(path).get("permissions-policy")).toBe(
+        "camera=(self), microphone=(), geolocation=()",
       );
   });
 

@@ -7,12 +7,14 @@ import {
   ChevronRight,
   Download,
   RotateCcw,
+  Trash2,
   X,
 } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CaseDossier, ChecklistItem, DocumentSummary } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
+import { Field, Select } from "@/components/ui/field";
 import { Kbd } from "@/components/ui/kbd";
 import { Notice } from "@/components/ui/notice";
 import { Pill } from "@/components/ui/pill";
@@ -156,6 +158,8 @@ export function DocumentViewer({
     const onKey = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
         return;
+      // The arrows and letters move inside an open list of items.
+      if (event.target instanceof HTMLSelectElement) return;
       // Holding V must not verify file after file as the viewer advances.
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if (event.key === "ArrowLeft") step(-1);
@@ -217,7 +221,10 @@ export function DocumentViewer({
                     )}
                   </div>
                   <Primitive.Description className="truncate text-[0.8125rem] text-ink-3">
-                    <span dir="auto">{doc.fileName}</span> · caricato{" "}
+                    <span dir="auto">{doc.fileName}</span> ·{" "}
+                    {doc.desk
+                      ? `caricato allo sportello${doc.desk.operatorName ? ` da ${doc.desk.operatorName}` : ""}, `
+                      : "caricato "}
                     {formatDateTime(doc.uploadedAt)}
                   </Primitive.Description>
                 </div>
@@ -421,6 +428,15 @@ export function DocumentViewer({
                       all’operatore.
                     </p>
                   </section>
+                  {(canDecide || (doc.desk && dossier.status === "intake")) && (
+                    <FilePlace
+                      key={doc.id}
+                      doc={doc}
+                      dossier={dossier}
+                      actions={actions}
+                      onRemoved={onClose}
+                    />
+                  )}
                 </aside>
               </div>
             </>
@@ -428,6 +444,84 @@ export function DocumentViewer({
         </Primitive.Content>
       </Primitive.Portal>
     </Primitive.Root>
+  );
+}
+
+/** Where the file is filed, to correct it; a scan the desk added by mistake can also go away. */
+function FilePlace({
+  doc,
+  dossier,
+  actions,
+  onRemoved,
+}: {
+  doc: DocumentSummary;
+  dossier: CaseDossier;
+  actions: DossierActions;
+  onRemoved: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const report = (done: CaseDossier | null) => setFailed(done === null);
+  const removing = actions.pending === `remove:${doc.id}`;
+  return (
+    <section aria-label="Voce del file" className="grid gap-3 border-t border-line px-5 py-5">
+      <Field label="Voce della checklist">
+        {(p) => (
+          <Select
+            {...p}
+            compact
+            value={doc.checklistItemId ?? ""}
+            disabled={actions.pending === `match:${doc.id}`}
+            onChange={(event) =>
+              void actions.matchDocument(doc.id, event.target.value || null).then(report)
+            }
+          >
+            <option value="">Nessuna voce</option>
+            {dossier.checklist.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {withMember(entry)}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {failed && actions.error && <Notice tone="danger">{actions.error}</Notice>}
+      {doc.desk &&
+        (confirming ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="status" className="min-w-0 flex-1 basis-40 text-sm text-ink-2">
+              Il file viene eliminato dal fascicolo.
+            </p>
+            <Button
+              size="sm"
+              variant="danger"
+              autoFocus
+              loading={removing}
+              onClick={() =>
+                void actions.removeDocument(doc.id).then((done) => {
+                  report(done);
+                  if (done) onRemoved();
+                })
+              }
+            >
+              Elimina
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              Annulla
+            </Button>
+          </div>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ms-3 justify-self-start"
+            onClick={() => setConfirming(true)}
+          >
+            <Trash2 className="size-4" aria-hidden />
+            Elimina il file
+          </Button>
+        ))}
+    </section>
   );
 }
 

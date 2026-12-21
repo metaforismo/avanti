@@ -4,10 +4,13 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  Camera,
   Check,
   Download,
   FileText,
   Image as ImageIcon,
+  Paperclip,
+  Plus,
   RotateCcw,
   X,
 } from "lucide-react";
@@ -21,12 +24,18 @@ import type {
 } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/field";
 import { Pill } from "@/components/ui/pill";
-import { CHECKLIST_STATUS, DECIDED, formatBytes } from "@/lib/console/labels";
+import { Spinner } from "@/components/ui/spinner";
+import { UPLOAD_LIMITS } from "@avanti/contracts/constants";
+import { suggestedItem } from "@/lib/console/desk";
+import { CHECKLIST_STATUS, DECIDED, formatBytes, withMember } from "@/lib/console/labels";
 import { useChanged } from "@/components/ui/use-changed";
 import { documentReading, type Reading } from "@/lib/console/readings";
 import { cn } from "@/lib/cn";
+import { DeskCamera, useWebcam } from "./desk-camera";
 import type { DossierActions } from "./dossier-view";
+import { useDeskFiles, useFileDrop, type DeskFile } from "./use-desk-files";
 
 /** The first file still waiting for a decision: the viewer then walks through the others. */
 export function firstDocumentToCheck(dossier: CaseDossier): DocumentSummary | undefined {
@@ -57,6 +66,16 @@ export function ChecklistSection({
   const unmatched = dossier.documents.filter((d) => !d.checklistItemId);
   const readOnly = dossier.status === "closed" || dossier.status === "intake";
   const firstToCheck = firstDocumentToCheck(dossier);
+  // The person came with paper: files go in from here, also while they are still compiling.
+  const canAdd = dossier.status !== "closed";
+  const desk = useDeskFiles(dossier, actions.desk);
+  const drag = useFileDrop(canAdd, desk.add);
+  const webcam = useWebcam();
+  const [camera, setCamera] = useState(false);
+  const cameraButton = useRef<HTMLButtonElement>(null);
+  const loose = desk.files.filter(
+    (file) => !dossier.checklist.some((item) => item.id === file.itemId),
+  );
 
   return (
     // Focusable: the document viewer returns the keyboard here when its opener is gone.
@@ -92,10 +111,36 @@ export function ChecklistSection({
           </>
         }
       />
-      {readOnly && dossier.status === "intake" && (
-        <p className="mt-2 text-sm text-ink-3">
-          Il cittadino sta ancora compilando: potrai verificare dopo l’invio.
-        </p>
+      <p role="status" className="sr-only">
+        {desk.said}
+      </p>
+      {canAdd && (
+        // One quiet line, not an empty box waiting for files: the page itself takes the drop.
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-3">
+          <p className="min-w-0 flex-1 basis-60">
+            {dossier.status === "intake" ? "Il cittadino sta ancora compilando. " : ""}
+            <span className="max-lg:hidden">Ha portato i fogli? Trascinali sulla voce, o qui.</span>
+            <span className="lg:hidden">Ha portato i fogli? Aggiungili tu.</span>
+          </p>
+          <span className="flex gap-1.5">
+            <FilePicker
+              variant="secondary"
+              label="Aggiungi file"
+              onFiles={(files) => desk.add(files, null)}
+            />
+            {webcam && (
+              <Button
+                ref={cameraButton}
+                variant="secondary"
+                size="sm"
+                onClick={() => setCamera(true)}
+              >
+                <Camera className="size-4" aria-hidden />
+                Webcam
+              </Button>
+            )}
+          </span>
+        </div>
       )}
 
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6">
@@ -110,31 +155,202 @@ export function ChecklistSection({
                   dossier={dossier}
                   actions={actions}
                   readOnly={readOnly}
+                  desk={canAdd ? desk : null}
+                  drop={drag ? (drag.over === item.id ? "over" : "ready") : null}
                 />
               ))}
             </ul>
           </div>
         ))}
 
-        {unmatched.length > 0 && (
+        {(unmatched.length > 0 || loose.length > 0) && (
           <div>
             <h3 className="mb-2 text-sm font-semibold text-ink-2">Documenti non abbinati</h3>
-            <ul className="flex flex-wrap gap-2 rounded-md border border-line bg-surface p-3">
+            <ul className="divide-y divide-line rounded-md border border-line bg-surface">
               {unmatched.map((doc) => (
-                <li key={doc.id} className="max-w-full min-w-0">
-                  <DocChip
-                    doc={doc}
-                    earlierRejection
-                    reading={documentReading(doc, undefined)}
-                    onClick={() => actions.openDocument(doc)}
-                  />
+                <li
+                  key={doc.id}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5"
+                >
+                  <span className="flex min-w-0 flex-1 basis-60">
+                    <DocChip
+                      doc={doc}
+                      earlierRejection
+                      reading={documentReading(doc, undefined)}
+                      onClick={() => actions.openDocument(doc)}
+                    />
+                  </span>
+                  {canAdd && <Match doc={doc} dossier={dossier} actions={actions} />}
+                </li>
+              ))}
+              {loose.map((file) => (
+                <li key={file.id} className="px-4 py-2.5">
+                  <Sending file={file} desk={desk} />
                 </li>
               ))}
             </ul>
           </div>
         )}
       </div>
+
+      {drag && (
+        <p
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 bottom-6 z-30 mx-auto w-fit max-w-[calc(100vw-2rem)] animate-fade-in rounded-full bg-contrast px-4 py-2 text-sm font-semibold text-on-contrast shadow-float"
+        >
+          {drag.over ? "Lascia: va su questa voce" : "Lascia su una voce, o qui: la scegli dopo"}
+        </p>
+      )}
+      <DeskCamera
+        open={camera}
+        onOpenChange={setCamera}
+        checklist={dossier.checklist}
+        onPhoto={(photo, itemId) => desk.add([photo], itemId)}
+      />
     </section>
+  );
+}
+
+const ACCEPT = [...UPLOAD_LIMITS.mimeTypes, ".heic", ".heif"].join(",");
+
+function FilePicker({
+  label,
+  describe,
+  variant,
+  icon = false,
+  onFiles,
+}: {
+  label: string;
+  /** Whose document, for a screen reader: the row says it to everyone else. */
+  describe?: string;
+  variant: "secondary" | "ghost";
+  icon?: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const name = describe ? `${label}: ${describe}` : undefined;
+  return (
+    <>
+      <Button
+        variant={variant}
+        size={icon ? "icon-sm" : "sm"}
+        aria-label={name}
+        title={icon ? label : undefined}
+        // 44px to touch around the 32px control, without making the row taller.
+        className="after:absolute after:-inset-1.5"
+        onClick={() => input.current?.click()}
+      >
+        {icon ? (
+          <Plus className="size-4" aria-hidden />
+        ) : (
+          <>
+            <Paperclip className="size-4 text-ink-3" aria-hidden />
+            {label}
+          </>
+        )}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        hidden
+        data-file-for={describe ?? "dossier"}
+        onChange={(event) => {
+          onFiles([...(event.target.files ?? [])]);
+          // The same file picked again after an error must fire again.
+          event.target.value = "";
+        }}
+      />
+    </>
+  );
+}
+
+/** A file on its way in, or stopped with the reason and the way on. */
+function Sending({ file, desk }: { file: DeskFile; desk: ReturnType<typeof useDeskFiles> }) {
+  const failed = file.state === "failed";
+  return (
+    <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {failed ? (
+        <AlertTriangle className="size-3.5 shrink-0 text-warn" aria-hidden />
+      ) : (
+        <Spinner className="size-3.5 shrink-0 text-stamp" />
+      )}
+      <span dir="auto" className="max-w-full truncate text-ink-2">
+        {file.name}
+      </span>
+      {failed && <span className="text-ink-2">{file.message}</span>}
+      {failed && (
+        <span className="ms-auto flex gap-1">
+          {file.retryable && (
+            <Button size="sm" variant="secondary" onClick={() => void desk.retry(file)}>
+              Riprova
+            </Button>
+          )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            aria-label={`Togli ${file.name} dall’elenco`}
+            onClick={() => desk.dismiss(file.id)}
+          >
+            <X className="size-4" aria-hidden />
+          </Button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Puts a file on its item: the one Avanti recognised in a click, any other from the list. */
+function Match({
+  doc,
+  dossier,
+  actions,
+}: {
+  doc: DocumentSummary;
+  dossier: CaseDossier;
+  actions: DossierActions;
+}) {
+  const likely = suggestedItem(doc, dossier);
+  const busy = actions.pending === `match:${doc.id}`;
+  if (doc.status === "processing")
+    return (
+      <span className="flex items-center gap-1.5 text-sm text-ink-3">
+        <Spinner className="size-3.5" />
+        Avanti lo sta leggendo
+      </span>
+    );
+  return (
+    <span className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+      {likely && (
+        <Button
+          size="sm"
+          variant="tinted"
+          loading={busy}
+          className="max-w-full"
+          onClick={() => void actions.matchDocument(doc.id, likely.id)}
+        >
+          <span className="truncate">Abbina a {withMember(likely)}</span>
+        </Button>
+      )}
+      <Select
+        compact
+        aria-label={`Voce per ${doc.fileName}`}
+        value=""
+        disabled={busy}
+        onChange={(event) =>
+          event.target.value && void actions.matchDocument(doc.id, event.target.value)
+        }
+        className="h-8 max-w-56 text-sm"
+      >
+        <option value="">{likely ? "Altra voce…" : "Abbina a…"}</option>
+        {dossier.checklist.map((item) => (
+          <option key={item.id} value={item.id}>
+            {withMember(item)}
+          </option>
+        ))}
+      </Select>
+    </span>
   );
 }
 
@@ -197,15 +413,32 @@ function ChecklistRow({
   dossier,
   actions,
   readOnly,
+  desk,
+  drop,
 }: {
   item: ChecklistItem;
   dossier: CaseDossier;
   actions: DossierActions;
   readOnly: boolean;
+  /** Null on a closed case: nothing goes in. */
+  desk: ReturnType<typeof useDeskFiles> | null;
+  /** Files are being dragged over the page; «over» when this row would take them. */
+  drop: "ready" | "over" | null;
 }) {
   const [rejecting, setRejecting] = useState(false);
   const [allFindings, setAllFindings] = useState(false);
   const docs = dossier.documents.filter((d) => d.checklistItemId === item.id);
+  const incoming = desk?.files.filter((file) => file.itemId === item.id) ?? [];
+  const picker = (icon: boolean) =>
+    desk && (
+      <FilePicker
+        icon={icon}
+        variant={icon ? "ghost" : "secondary"}
+        label="Aggiungi"
+        describe={withMember(item)}
+        onFiles={(files) => desk.add(files, item.id)}
+      />
+    );
   const findings = dossier.findings.filter(
     (f) =>
       f.checklistItemId === item.id &&
@@ -267,7 +500,14 @@ function ChecklistRow({
   }
 
   return (
-    <li id={`item-${item.id}`} className="scroll-mt-24 px-4 py-3.5 target:bg-marker-soft/50">
+    <li
+      id={`item-${item.id}`}
+      data-drop-item={desk ? item.id : undefined}
+      className={cn(
+        "scroll-mt-24 px-4 py-3.5 transition-colors duration-100 target:bg-marker-soft/50",
+        drop === "over" && "bg-stamp-wash outline-2 -outline-offset-2 outline-stamp",
+      )}
+    >
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex flex-wrap items-center gap-2">
@@ -310,7 +550,7 @@ function ChecklistRow({
           )}
           {item.note && <p className="mt-1 text-sm text-ink-2">Nota: {item.note}</p>}
           {docs.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {docs.map((doc) => (
                 <DocChip
                   key={doc.id}
@@ -321,6 +561,14 @@ function ChecklistRow({
                   onClick={() => actions.openDocument(doc)}
                 />
               ))}
+              {picker(true)}
+            </div>
+          )}
+          {incoming.length > 0 && (
+            <div className="mt-2 grid gap-1">
+              {incoming.map((file) => (
+                <Sending key={file.id} file={file} desk={desk!} />
+              ))}
             </div>
           )}
         </div>
@@ -330,7 +578,7 @@ function ChecklistRow({
         <div
           className={cn(
             "flex items-center gap-1.5",
-            !readOnly && "sm:grid sm:grid-cols-[7rem_minmax(10.5rem,auto)] sm:gap-2",
+            (!readOnly || desk) && "sm:grid sm:grid-cols-[7rem_minmax(12.5rem,auto)] sm:gap-2",
           )}
         >
           {decided && !readOnly ? (
@@ -353,6 +601,9 @@ function ChecklistRow({
           ) : (
             <>
               {pill}
+              {readOnly && docs.length === 0 && (
+                <div className="flex sm:justify-end">{picker(false)}</div>
+              )}
               {!readOnly && (
                 <div className="flex items-center gap-1.5 sm:justify-end">
                   {docs.length > 0 ? (
@@ -377,21 +628,24 @@ function ChecklistRow({
                       </Button>
                     </>
                   ) : (
-                    <Button
-                      ref={decideRef}
-                      variant="ghost"
-                      size="sm"
-                      loading={busy}
-                      title="Segna la voce come non necessaria per questo nucleo"
-                      onClick={() =>
-                        void decide({
-                          decision: "waived",
-                          note: "Non necessario per questo nucleo",
-                        })
-                      }
-                    >
-                      Non serve
-                    </Button>
+                    <>
+                      {picker(false)}
+                      <Button
+                        ref={decideRef}
+                        variant="ghost"
+                        size="sm"
+                        loading={busy}
+                        title="Segna la voce come non necessaria per questo nucleo"
+                        onClick={() =>
+                          void decide({
+                            decision: "waived",
+                            note: "Non necessario per questo nucleo",
+                          })
+                        }
+                      >
+                        Non serve
+                      </Button>
+                    </>
                   )}
                 </div>
               )}
@@ -518,6 +772,15 @@ function DocChip({
           <span aria-hidden>· </span>
           {REUSE[reuse.status].label}
           <span className="sr-only">: {reuse.reason}</span>
+        </span>
+      )}
+      {doc.desk && (
+        <span
+          className="shrink-0 text-[0.8125rem] text-ink-3"
+          title={doc.desk.operatorName ? `Aggiunto da ${doc.desk.operatorName}` : undefined}
+        >
+          <span aria-hidden>· </span>
+          dallo sportello
         </span>
       )}
       {/* Last, after what qualifies the name: «Documento d’identità, dal nome file, letto da

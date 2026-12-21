@@ -16,6 +16,7 @@ import {
 } from "@/lib/console/labels";
 import { cn } from "@/lib/cn";
 import { CitizenNoticeStatus } from "../citizen-notice";
+import { Change } from "./desk-answers";
 import type { DossierActions } from "./dossier-view";
 
 export function DossierAside({
@@ -163,6 +164,14 @@ function Timeline({ timeline }: { timeline: CaseDossier["timeline"] }) {
               {event.label}
               {count > 1 && <span className="text-ink-3"> ({count} volte)</span>}
             </p>
+            {event.changes?.map((change) => (
+              <p key={change.questionId} className="text-sm text-ink-2">
+                {change.question.replace(/[?.:]$/, "")}:{" "}
+                <span className="font-semibold text-ink">
+                  <Change previous={change.previous} next={change.next} />
+                </span>
+              </p>
+            ))}
             <p className="text-[0.8125rem] text-ink-3">
               {event.actorName ? `${event.actorName}, ` : ""}
               <time dateTime={event.at} title={formatDateTime(event.at)}>
@@ -193,7 +202,9 @@ function collapseTimeline(timeline: CaseDossier["timeline"]) {
   const rows: { event: CaseDossier["timeline"][number]; count: number }[] = [];
   for (const event of [...timeline].reverse()) {
     const last = rows.at(-1);
-    if (last && last.event.type === event.type && last.event.actorName === event.actorName)
+    // An event with its before and after is never folded away: that is what it is there for.
+    const plain = !event.changes?.length && !last?.event.changes?.length;
+    if (last && plain && last.event.type === event.type && last.event.actorName === event.actorName)
       last.count += 1;
     else rows.push({ event, count: 1 });
   }
