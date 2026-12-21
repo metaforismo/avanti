@@ -6,11 +6,10 @@ import type {
   PracticeId,
 } from "@avanti/contracts";
 import { type Answers, practiceYear, referenceYearFor } from "./catalog";
-import { normalizedName } from "./household";
+import { normalizedName, ownerMatches } from "./owner";
 import { validDate } from "./interview";
 import { calendarDate } from "./calendar";
-import { requirements, type RequirementId } from "./requirements";
-import { ownerMatches } from "./evaluation";
+import { requirements, samePaper, type RequirementId } from "./requirements";
 
 export function sameMemberIdentity(before: Member, after: Member): boolean {
   return (
@@ -92,7 +91,7 @@ export function assessDocumentReuse(input: {
     !analysis.legible ||
     analysis.pagesComplete !== true ||
     !requirement ||
-    analysis.detectedRequirementId !== input.requirementId ||
+    !samePaper(analysis.detectedRequirementId, input.requirementId) ||
     (analysis.expiresOn !== null && !validDate(analysis.expiresOn)) ||
     (annual && (year === null || analysis.referenceYear === null)) ||
     (["identity", "passport", "permit_current"].includes(input.requirementId ?? "") &&

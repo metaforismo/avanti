@@ -11,7 +11,7 @@ import type {
   Language,
   Member,
 } from "@avanti/contracts";
-import { buildChecklist, buildHousehold, getQuestions } from "@avanti/core";
+import { buildChecklist, buildHousehold, getQuestions, newCaseAnswers } from "@avanti/core";
 import { eq, ne } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { Database } from "./client";
@@ -246,6 +246,7 @@ export async function seedDemo(
         : null;
     const expiresAt = new Date(options.now.getTime() + 60 * 86_400_000).toISOString();
     const answers: Record<string, AnswerValue> = {
+      ...newCaseAnswers(),
       household_count: 2,
       members: [
         {
@@ -299,7 +300,7 @@ export async function seedDemo(
     const complete = [1, 4, 5, 8].includes(position);
     const selected = complete
       ? checklist
-      : checklist.filter((item, index) => item.requirementId !== "account_average" && index < 3);
+      : checklist.slice(0, 3);
     const caseDirectory = join(options.uploadsDir, id);
     await mkdir(caseDirectory, { recursive: true, mode: 0o700 });
     const documentRows: Array<typeof documents.$inferInsert> = [];
@@ -319,8 +320,7 @@ export async function seedDemo(
           ownerName: item.memberName,
           referenceYear: [
             "income",
-            "account_balance",
-            "account_average",
+            "account_certificate",
             "property",
             "mortgage",
             "self_employed",

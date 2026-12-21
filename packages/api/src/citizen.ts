@@ -37,6 +37,7 @@ import {
   renewalConsentEvidence,
   calendarYear,
   getQuestions,
+  newCaseAnswers,
   t,
 } from "@avanti/core";
 import { applyTurn, assertProposalCurrent, assertStartable, assistantReply } from "./citizen-turn";
@@ -107,7 +108,7 @@ export async function createCase(
       language: input.language,
       practiceId: input.practiceId ?? null,
       status: "intake",
-      answers: input.practiceYear === undefined ? {} : { practice_year: input.practiceYear },
+      answers: newCaseAnswers(input.practiceYear),
       contact: input.contact ?? null,
       createdAt: now.toISOString(),
       updatedAt: now.toISOString(),
@@ -180,20 +181,16 @@ async function download(c: ApiContext, s: Services, row: CaseRow, id: string) {
 }
 export { download };
 
-function uploadChecklistItem(
-  checklist: ChecklistItem[],
-  requestedId: string | undefined,
-  detectedRequirementId: string | null,
-) {
-  if (requestedId) {
-    const item = checklist.find((entry) => entry.id === requestedId);
-    if (!item) {
-      throw new ApiFailure("conflict", 409, "La checklist è cambiata. Riprova il caricamento.");
-    }
-    return item;
-  }
-  const candidates = checklist.filter((item) => item.requirementId === detectedRequirementId);
-  return candidates.length === 1 ? candidates[0] : undefined;
+/**
+ * The item the citizen uploaded to. Without one the file stays unmatched: a guess, even a good
+ * one, is proposed on the page and applied only when the citizen says yes.
+ */
+function uploadChecklistItem(checklist: ChecklistItem[], requestedId: string | undefined) {
+  if (!requestedId) return undefined;
+  const item = checklist.find((entry) => entry.id === requestedId);
+  if (!item)
+    throw new ApiFailure("conflict", 409, "La checklist è cambiata. Riprova il caricamento.");
+  return item;
 }
 
 /** What the citizen wrote in the conversation, oldest first, within the length of one story. */
@@ -641,11 +638,7 @@ export function mountCitizenRoutes(app: App, s: Services) {
         const fresh = await citizenView(tx, current, s.clock(), "it", true);
         assertDocumentLimit(fresh.documents.length);
         assertCaseBytes(fresh.documents, file.size);
-        const item = uploadChecklistItem(
-          fresh.checklist,
-          fields.checklistItemId,
-          analysis.detectedRequirementId,
-        );
+        const item = uploadChecklistItem(fresh.checklist, fields.checklistItemId);
         if (item)
           await tx
             .delete(checklistReviews)

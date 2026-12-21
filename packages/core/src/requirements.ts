@@ -11,7 +11,19 @@ export type RequirementDefinition = {
 };
 
 const sources = {
+  // DPR 445/2000 artt. 35 e 38 c. 3: il passaporto equivale alla carta d'identità; per il solo
+  // permesso di soggiorno decide l'operatore (docs/research/documenti-cittadino.md).
   identity: [
+    "Usa il documento che hai. Se non hai la cittadinanza italiana va bene il passaporto del tuo Paese; se hai solo il permesso di soggiorno, caricalo: lo sportello ti dice se basta.",
+    "Use the document you have. If you are not an Italian citizen, your country’s passport is fine. If you only have a residence permit, upload it: the desk tells you if it is enough.",
+    "Utilisez le document que vous avez. Sans nationalité italienne, le passeport de votre pays convient. Si vous n’avez que le titre de séjour, envoyez-le : le guichet vous dit s’il suffit.",
+    "Usa el documento que tienes. Si no tienes la nacionalidad italiana, sirve el pasaporte de tu país. Si solo tienes el permiso de residencia, súbelo: la ventanilla te dice si basta.",
+    "Folosește documentul pe care îl ai. Dacă nu ai cetățenia italiană, este bun pașaportul țării tale. Dacă ai doar permisul de ședere, încarcă-l: ghișeul îți spune dacă ajunge.",
+    "Використайте документ, який маєте. Якщо у вас немає громадянства Італії, підійде паспорт вашої країни. Якщо є лише посвідка на проживання, завантажте її: у відділенні скажуть, чи цього досить.",
+    "استخدم الوثيقة التي لديك. إن لم تكن إيطالي الجنسية فجواز سفر بلدك مناسب. إن كان لديك تصريح الإقامة فقط فحمّله: يخبرك الشباك إن كان كافيًا.",
+    "আপনার কাছে যে নথি আছে সেটি দিন। ইতালির নাগরিক না হলে নিজের দেশের পাসপোর্ট চলবে। শুধু থাকার অনুমতিপত্র থাকলে সেটি আপলোড করুন: কাউন্টার বলবে তাতে হবে কি না।",
+  ],
+  passport: [
     "Usa il documento in tuo possesso. Per rinnovarlo, contatta il Comune o l’autorità che lo ha rilasciato.",
     "Use the document you have. To renew it, ask your Comune or the issuing authority.",
     "Utilisez votre document. Pour le renouveler, contactez la mairie ou le service qui l’a délivré.",
@@ -40,6 +52,18 @@ const sources = {
     "У документах банку чи пошти онлайн або у відділенні. Попросіть довідку ISEE за вказаний рік, також для закритих рахунків.",
     "في وثائق البنك أو البريد عبر الإنترنت أو في الفرع. اطلب شهادة ISEE للسنة المحددة، حتى للحسابات المغلقة.",
     "ব্যাংক বা পোস্ট অফিসের অনলাইন নথিতে অথবা শাখায় জিজ্ঞাসা করুন। বন্ধ হিসাবসহ উল্লিখিত বছরের ISEE সনদ নিন।",
+  ],
+  // Poste issues one certificate per tax code, for every product of that person
+  // (poste.it, «Rilascio certificazione ai fini ISEE»).
+  accountCertificate: [
+    "Nell’area clienti della banca o su poste.it, oppure allo sportello: chiedi la certificazione per l’ISEE con i dati {year}. Vale anche per i conti chiusi. Alle Poste il foglio è uno per persona, per tutti i suoi conti e libretti.",
+    "In your bank’s customer area or on poste.it, or at the branch: ask for the ISEE certificate with {year} data. Closed accounts count too. The post office gives one sheet per person, for all their accounts and savings books.",
+    "Dans l’espace client de la banque ou sur poste.it, ou au guichet : demandez le certificat pour l’ISEE avec les données {year}. Les comptes fermés comptent aussi. La Poste donne une feuille par personne, pour tous ses comptes et livrets.",
+    "En el área de clientes del banco o en poste.it, o en la oficina: pide el certificado para el ISEE con los datos de {year}. También cuentan las cuentas cerradas. En Poste es una hoja por persona, para todas sus cuentas y libretas.",
+    "În contul online al băncii sau pe poste.it, ori la ghișeu: cere certificatul pentru ISEE cu datele din {year}. Contează și conturile închise. La Poste este o singură foaie de persoană, pentru toate conturile și libretele ei.",
+    "В онлайн-кабінеті банку чи на poste.it або у відділенні: попросіть довідку для ISEE з даними за {year}. Закриті рахунки теж враховуються. Пошта дає один аркуш на особу, на всі її рахунки та ощадні книжки.",
+    "في حسابك على موقع البنك أو على poste.it أو في الفرع: اطلب شهادة ISEE ببيانات {year}. الحسابات المغلقة محسوبة أيضًا. يعطي البريد ورقة واحدة لكل شخص عن كل حساباته ودفاتره.",
+    "ব্যাংকের গ্রাহক এলাকায় বা poste.it-এ, অথবা শাখায়: {year}-এর তথ্যসহ ISEE সনদ চান। বন্ধ হিসাবও ধরা হয়। পোস্ট অফিস প্রতি ব্যক্তিকে একটি কাগজ দেয়, তাঁর সব হিসাব ও সঞ্চয় বইয়ের জন্য।",
   ],
   income: [
     "Da datore di lavoro, ente pensionistico o cassetto fiscale AdE: CU e dichiarazione dei redditi. Porta anche redditi esenti e altri redditi; se assenti, il CAF raccoglie la dichiarazione appropriata.",
@@ -206,6 +230,24 @@ export const requirements = {
     "income",
     "income",
   ),
+  account_certificate: r(
+    "account_certificate",
+    "patrimonio_mobiliare",
+    [
+      "Attestazione della banca o delle Poste per l’ISEE, dati {year}",
+      "Bank or post office certificate for ISEE, {year} data (attestazione)",
+      "Attestation de la banque ou de la poste pour l’ISEE, données {year}",
+      "Certificado del banco o de Correos para el ISEE, datos {year}",
+      "Certificat de la bancă sau poștă pentru ISEE, date {year}",
+      "Довідка банку чи пошти для ISEE, дані за {year} (attestazione)",
+      "شهادة البنك أو البريد من أجل ISEE، بيانات {year} (attestazione)",
+      "ISEE-এর জন্য ব্যাংক বা পোস্ট অফিসের সনদ, {year}-এর তথ্য (attestazione)",
+    ],
+    "accountCertificate",
+    "assets",
+  ),
+  // The two below: only dossiers opened with catalog 2027-preparation.1, which asked for the
+  // balance and the average separately (see `hasAccountCertificate`).
   account_balance: r(
     "account_balance",
     "patrimonio_mobiliare",
@@ -518,7 +560,7 @@ export const requirements = {
       "جواز السفر: نسخ جميع الصفحات المطلوبة",
       "পাসপোর্ট: দরকারি সব পাতার কপি",
     ],
-    "identity",
+    "passport",
   ),
   permit_current: r(
     "permit_current",
@@ -582,6 +624,24 @@ export const requirements = {
   ),
 } as const satisfies Record<string, RequirementDefinition>;
 export type RequirementId = keyof typeof requirements;
+
+/** One certificate carries what the two older items asked for: a file read as either fits it. */
+const accountPapers = ["account_balance", "account_average"];
+export function samePaper(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return (
+    a === b ||
+    (a === "account_certificate" && accountPapers.includes(b)) ||
+    (b === "account_certificate" && accountPapers.includes(a))
+  );
+}
+
+/** What a reading may recognise in this case: one name for the bank paper, never both. */
+export function readableRequirements(accountCertificate: boolean): string[] {
+  return Object.keys(requirements).filter((id) =>
+    accountCertificate ? !accountPapers.includes(id) : id !== "account_certificate",
+  );
+}
 
 const balanceDetails: Text = [
   "Attestazione della banca o delle Poste con intestatario, numero del conto e saldo al 31 dicembre {year}. Va bene anche la certificazione ISEE completa.",
@@ -742,6 +802,16 @@ const documentDetails: Record<
     "Повні наявні документи про родинний зв’язок та забезпечення. Patronato перевірить випадок.",
     "وثائق القرابة والإعالة المتوفرة كاملة. يتحقق patronato من الحالة.",
     "থাকা পারিবারিক সম্পর্ক ও ভরণপোষণের সম্পূর্ণ নথি। patronato আপনার ক্ষেত্রে যাচাই করবে।",
+  ],
+  account_certificate: [
+    "Un foglio solo con intestatario, numero del conto, saldo al 31 dicembre {year} e giacenza media {year}. Se li hai in due file, aggiungili tutti e due qui.",
+    "One sheet with the owner, account number, balance on 31 December {year} and average balance (giacenza media) for {year}. If you have them in two files, add both here.",
+    "Une seule feuille avec titulaire, numéro de compte, solde au 31 décembre {year} et solde moyen (giacenza media) {year}. En deux fichiers ? Ajoutez les deux ici.",
+    "Una sola hoja con titular, número de cuenta, saldo al 31 de diciembre de {year} y saldo medio (giacenza media) de {year}. Si los tienes en dos archivos, añade los dos aquí.",
+    "O singură foaie cu titularul, numărul contului, soldul la 31 decembrie {year} și soldul mediu (giacenza media) {year}. Dacă le ai în două fișiere, adaugă-le pe amândouă aici.",
+    "Один аркуш: власник, номер рахунку, залишок на 31 грудня {year} і середній залишок (giacenza media) за {year}. Якщо це два файли, додайте сюди обидва.",
+    "ورقة واحدة فيها صاحب الحساب ورقمه والرصيد في 31 ديسمبر {year} ومتوسط الرصيد (giacenza media) لسنة {year}. إن كانت في ملفين فأضفهما معًا هنا.",
+    "একটি কাগজেই: মালিক, হিসাব নম্বর, ৩১ ডিসেম্বর {year}-এর স্থিতি ও {year}-এর গড় স্থিতি (giacenza media)। দুটি ফাইলে থাকলে দুটিই এখানে দিন।",
   ],
   identity: [
     "Documento valido: carta d’identità fronte e retro, oppure pagine del passaporto con dati e scadenza.",

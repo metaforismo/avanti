@@ -53,6 +53,7 @@ export function dossierSummary(
     ["self_employed", "Lavoro autonomo"],
     ["maintenance", "Mantenimento"],
     ["exempt_income", "Redditi non presenti in CU o dichiarazione"],
+    ["recent_income_drop", "Perdita di lavoro o calo di reddito recente (ISEE corrente)"],
   ] as const) {
     if (answers[key] === true)
       facts.push({ label, value: "Segnalato: verifica operatore necessaria", source: "citizen" });

@@ -4,7 +4,7 @@ import { cases, documents } from "@avanti/db";
 import { DocumentAnalysis } from "@avanti/contracts";
 import { heuristicAnalysis } from "./ai";
 import { observeAi, recordOperationalCounters } from "./operational-telemetry";
-import { requirements as requirementCatalog } from "@avanti/core";
+import { hasAccountCertificate, readableRequirements } from "@avanti/core";
 import { deadline } from "./deadline";
 import { nextCaseUpdate } from "./case-version";
 import type { Services } from "./context";
@@ -69,7 +69,7 @@ export async function analyzePendingDocument(s: Services, id: string, recovery =
     });
     return;
   }
-  const requirements = Object.keys(requirementCatalog);
+  const requirements = readableRequirements(hasAccountCertificate(row.answers));
   const bytes = await deadline(s.storage.get(document.storageKey), 10_000);
   let analysis: DocumentAnalysis;
   try {

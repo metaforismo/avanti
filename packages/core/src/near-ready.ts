@@ -72,6 +72,10 @@ export type NearReadySlot = {
 export function nearReadySlots(d: CaseDossier): NearReadySlot[] {
   const amounts: Record<string, [string, string][]> = {
     income: [["income_amount", "Reddito riportato nel documento"]],
+    account_certificate: [
+      ["balance", "Saldo al 31 dicembre"],
+      ["average", "Giacenza media"],
+    ],
     account_balance: [["balance", "Saldo al 31 dicembre"]],
     account_average: [["average", "Giacenza media"]],
     rent: [["rent_amount", "Canone annuale della locazione"]],
@@ -251,6 +255,7 @@ export function evaluateNearReady(i: NearReadyInput) {
     "excluded_savings",
     "foreign_institution_review",
     "mortgage_review",
+    "recent_income_drop",
   ];
   test(
     "simple",

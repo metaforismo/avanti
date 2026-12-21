@@ -1,5 +1,7 @@
 export {
   CATALOG_VERSION,
+  hasAccountCertificate,
+  newCaseAnswers,
   practiceYear,
   DEFAULT_PRACTICE_YEAR,
   referenceYearFor,
@@ -16,7 +18,8 @@ export {
   skipQuestion,
   DomainValidationError,
 } from "./interview";
-export { buildHousehold, normalizedName } from "./household";
+export { buildHousehold } from "./household";
+export { normalizedName, ownerMatches } from "./owner";
 export { extractFacts, CLASSIFICATION_THRESHOLD, type ExtractedFacts } from "./extraction";
 export { buildChecklist, genericChecklistTitle } from "./checklist";
 export {
@@ -27,13 +30,15 @@ export {
   type DsuContext,
 } from "./dsu-sheet";
 export * from "./codice-fiscale";
-export { evaluateDossier, isReminderFinding, ownerMatches, type DossierInput } from "./evaluation";
+export { evaluateDossier, isReminderFinding, type DossierInput } from "./evaluation";
 export { dossierSummary, timelineLabel } from "./summary";
 export {
   requirements,
   requirementText,
   documentTypeLabel,
   isRequirementId,
+  readableRequirements,
+  samePaper,
   type RequirementId,
 } from "./requirements";
 

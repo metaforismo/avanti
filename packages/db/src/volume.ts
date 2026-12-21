@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { CaseStatus, LANGUAGES, type AnswerValue } from "@avanti/contracts";
-import { buildChecklist, buildHousehold, getQuestions } from "@avanti/core";
+import { buildChecklist, buildHousehold, getQuestions, newCaseAnswers } from "@avanti/core";
 import { sql } from "drizzle-orm";
 import type { Database } from "./client";
 import { seedDemoOrganization } from "./demo";
@@ -58,6 +58,8 @@ export async function seedVolume(db: Database, count = 5000) {
         birthYear: j ? 2010 : 1980,
       }));
       const answers: Record<string, AnswerValue> = {
+        // One case in four keeps the older shape (balance and average as two items).
+        ...(n % 4 ? newCaseAnswers() : {}),
         household_count: members.length,
         members,
         accounts_count: 1 + (n % 2),

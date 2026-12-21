@@ -8,7 +8,8 @@ import {
 import { NOBODY, catalog, getQuestions, questionDefinitions, type Answers } from "./catalog";
 import { obviousAccountType } from "./extraction";
 import { t } from "./i18n";
-import { buildHousehold, normalizedName, knownHouseholdRoles } from "./household";
+import { buildHousehold, knownHouseholdRoles } from "./household";
+import { normalizedName } from "./owner";
 import { renewalPending } from "./renewal";
 import { calendarDate, calendarYear } from "./calendar";
 

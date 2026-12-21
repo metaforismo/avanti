@@ -67,6 +67,7 @@ describe("document descriptions across the entire catalog", () => {
       "permit_current",
       "iban",
       "account_average",
+      "account_certificate",
     ]);
     for (const language of Language.options) {
       for (const id of Object.keys(requirements) as RequirementId[]) {

@@ -11,7 +11,10 @@ export const translationNotice: Record<Language, string> = {
 };
 export function heuristicAnalysis(fileName: string, requirements: string[]): DocumentAnalysis {
   const name = fileName.toLowerCase().replace(/[_-]/g, " ");
+  // The bank paper first: «certificazione ISEE banca» would otherwise read as an income
+  // certificate. A case has either the single certificate or the two older items.
   const aliases: Record<string, string[]> = {
+    account_certificate: ["saldo", "giacenza", "balance", "average", "attestazione banca"],
     identity: ["identita", "identity", "passport", "passaporto"],
     tax_code: ["codice fiscale", "tessera sanitaria"],
     account_balance: ["saldo", "balance"],
@@ -19,16 +22,19 @@ export function heuristicAnalysis(fileName: string, requirements: string[]): Doc
     income: ["cu ", "certificazione", "730", "redditi"],
     rent: ["affitto", "locazione"],
     property: ["catasto", "visura"],
-    vehicle: ["libretto", "veicolo"],
+    vehicle: ["libretto di circolazione", "libretto auto", "carta di circolazione", "veicolo"],
   };
+  const bankPaper = /\b(banca|banco|bank|posta|poste|conto)\b/.test(name) && /\bisee\b/.test(name);
   const detected =
+    (bankPaper && requirements.includes("account_certificate") ? "account_certificate" : null) ??
     requirements.find(
       (id) =>
         name.includes(id.replace(/_/g, " ")) ||
         Object.entries(aliases).some(
           ([stem, words]) => id.includes(stem) && words.some((w) => name.includes(w)),
         ),
-    ) ?? null;
+    ) ??
+    null;
   // «isee 2027» in a bank certificate's name is the DSU year, two years after its data: from the
   // name alone the data year is unknown, and a guess would raise a false «wrong year».
   const year = /\b(isee|dsu)\b/.test(name) ? null : name.match(/\b(20\d{2})\b/);

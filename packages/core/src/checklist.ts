@@ -1,5 +1,11 @@
 import type { ChecklistItem, Language, Member, PracticeId } from "@avanti/contracts";
-import { boundedCount, catalog, referenceYearFor, type Answers } from "./catalog";
+import {
+  boundedCount,
+  catalog,
+  hasAccountCertificate,
+  referenceYearFor,
+  type Answers,
+} from "./catalog";
 import { isRequirementId, requirements, requirementText, type RequirementId } from "./requirements";
 
 /**
@@ -89,6 +95,7 @@ export function buildChecklist(
           : "";
       if (answers[`account_type_${index}`] === "investment")
         add("investment", key, member, true, label);
+      else if (hasAccountCertificate(answers)) add("account_certificate", key, member, true, label);
       else {
         add("account_balance", key, member, true, label);
         if (answers[`account_type_${index}`] !== "other")

@@ -25,8 +25,10 @@ import {
   assessDocumentReuse,
   buildChecklist,
   buildHousehold,
+  newCaseAnswers,
   practiceYear,
   renewalConsentEvidence,
+  samePaper,
   DEFAULT_PRACTICE_YEAR,
 } from "@avanti/core";
 import { body, parse, type App, type Services } from "./context";
@@ -66,7 +68,11 @@ function documentCounts(
   now: Date,
 ) {
   const household = buildHousehold(source.answers);
-  const answers = { members: household, household_count: household.length, practice_year: year };
+  const answers = {
+    ...newCaseAnswers(year),
+    members: household,
+    household_count: household.length,
+  };
   const oldChecklist = buildChecklist("isee_ordinario", source.answers, household, "it");
   const checklist = buildChecklist("isee_ordinario", answers, household, "it");
   const counts = { valid: 0, toUpdate: 0, toVerify: 0 };
@@ -76,7 +82,7 @@ function documentCounts(
       doc.analysis?.detectedRequirementId ??
       null;
     const targets = checklist.filter(
-      (item) => item.requirementId === requirementId && item.memberId === doc.memberId,
+      (item) => samePaper(item.requirementId, requirementId) && item.memberId === doc.memberId,
     );
     const result = assessDocumentReuse({
       analysis: doc.analysis,
