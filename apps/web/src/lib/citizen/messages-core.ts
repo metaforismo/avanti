@@ -217,6 +217,7 @@ export const it = {
     uploadAnyHint: "Non sai a quale voce appartiene? Caricalo qui, lo abbiniamo noi.",
     unmatched: "Documenti da abbinare",
     unmatchedHint: "Non siamo sicuri di cosa siano. Scegli tu a quale voce appartengono.",
+    fromDesk: "Aggiunto dallo sportello",
     checkOk: "Letto: sembra a posto.",
     received: "Ricevuto: lo controlla l’operatore.",
     keep: "È giusto così",

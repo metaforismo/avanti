@@ -219,6 +219,7 @@ export const fr: M = {
     uploadAnyHint: "Vous ne savez pas où il va ? Envoyez-le ici, nous le classons.",
     unmatched: "Documents à classer",
     unmatchedHint: "Nous ne savons pas ce que c’est. Choisissez où va chaque document.",
+    fromDesk: "Ajouté par le guichet",
     checkOk: "Lu : semble correct.",
     received: "Reçu : un opérateur le vérifiera.",
     keep: "C’est bon comme ça",

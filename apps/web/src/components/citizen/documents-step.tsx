@@ -972,6 +972,7 @@ function DocumentRow({
               </span>
             ) : (
               <>
+                {doc.desk ? `${m.docs.fromDesk} · ` : ""}
                 <span dir="ltr">{formatSize(doc.sizeBytes, data.language)}</span>
                 {doc.pages && doc.pages > 1
                   ? ` · ${plural(data.language, doc.pages, m.docs.pages)}`
@@ -986,7 +987,8 @@ function DocumentRow({
             )}
           </p>
         </div>
-        {!confirming && (
+        {/* What the desk added is the desk's to move or delete (the API refuses it too). */}
+        {!confirming && !doc.desk && (
           <button
             ref={trashRef}
             type="button"
@@ -1021,7 +1023,7 @@ function DocumentRow({
         </div>
       )}
       <DocumentCheck doc={doc} api={api} m={m} />
-      {showAssign && (
+      {showAssign && !doc.desk && (
         <div className="mt-3 flex items-center gap-2">
           <label htmlFor={selectId} className="shrink-0 text-sm text-ink-2">
             {m.docs.assignTo}

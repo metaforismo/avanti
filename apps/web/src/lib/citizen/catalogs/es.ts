@@ -213,6 +213,7 @@ export const es: M = {
     uploadAnyHint: "¿No sabes a qué corresponde? Súbelo aquí y lo colocamos nosotros.",
     unmatched: "Documentos por colocar",
     unmatchedHint: "No estamos seguros de qué son. Elige a qué corresponde cada uno.",
+    fromDesk: "Añadido por la ventanilla",
     checkOk: "Leído: parece correcto.",
     received: "Recibido: lo revisará un operador.",
     keep: "Está bien así",

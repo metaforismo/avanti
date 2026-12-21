@@ -208,6 +208,7 @@ export const en: M = {
     uploadAnyHint: "Not sure where it belongs? Upload it here and we'll sort it.",
     unmatched: "Documents to sort",
     unmatchedHint: "We're not sure what these are. Choose where each one belongs.",
+    fromDesk: "Added by the desk",
     checkOk: "Read: looks fine.",
     received: "Received: an operator will check it.",
     keep: "It's correct",

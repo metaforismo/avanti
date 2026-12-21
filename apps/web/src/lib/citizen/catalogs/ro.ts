@@ -217,6 +217,7 @@ export const ro: M = {
     uploadAnyHint: "Nu știi unde se potrivește? Încarcă-l aici și îl punem noi la locul lui.",
     unmatched: "Documente de potrivit",
     unmatchedHint: "Nu suntem siguri ce sunt. Alege unde se potrivește fiecare.",
+    fromDesk: "Adăugat de ghișeu",
     checkOk: "Citit: pare în regulă.",
     received: "Primit: îl verifică un operator.",
     keep: "E corect așa",
