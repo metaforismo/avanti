@@ -37,7 +37,7 @@ export const it = {
     placeholder: "Scrivi qui, con parole tue",
     send: "Invia",
     reading: "Sto leggendo…",
-    slow: "Ci vuole un po' più del solito. Resta su questa pagina: non serve inviare di nuovo.",
+    slow: "Ci vuole un po’ più del solito. Resta su questa pagina: non serve inviare di nuovo.",
     understoodTitle: "Ho capito così",
     understoodHint: "Diventa una risposta solo quando confermi.",
     confirmAll: "Sì, è giusto",

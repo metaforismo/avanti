@@ -121,7 +121,7 @@ function SheetBody({ dossier, actions }: { dossier: CaseDossier; actions: Dossie
         ))}
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           <Legend tone="answer">risposta del cittadino</Legend>
-          <Legend tone="operator">inserito dall&apos;operatore</Legend>
+          <Legend tone="operator">inserito dall’operatore</Legend>
           <Legend tone="tax_code">ricavato dal codice fiscale</Legend>
           <Legend tone="document">da leggere nel documento</Legend>
           <Legend tone="missing">manca</Legend>
@@ -240,7 +240,7 @@ function editableField(row: DsuRow, memberId: string, memberName: string): Edita
 
 const SOURCE_LABEL: Partial<Record<DsuRow["source"]["kind"], string>> = {
   answer: "risposta del cittadino",
-  operator: "inserito dall'operatore",
+  operator: "inserito dall’operatore",
   tax_code: "ricavato dal codice fiscale",
 };
 

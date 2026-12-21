@@ -211,7 +211,7 @@ describe("reminder to finish a case («In compilazione»)", () => {
 
   it("with every document in, only the sending is left", () => {
     const text = plain(noticeText(started({ language: "it", items: [] }), "resume"));
-    expect(text).toContain("Manca solo l’invio.");
+    expect(text).toContain("Manca solo l'invio.");
     expect(text.split("\n\n")).toHaveLength(1);
   });
 
