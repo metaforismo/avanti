@@ -1,6 +1,16 @@
 "use client";
 
-import { Check, Clock, History, MapPin, Phone, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Clock,
+  History,
+  ListChecks,
+  MapPin,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -337,6 +347,22 @@ export function OfficeStart({
               "divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line",
             )}
           >
+            {/* Closed by default: a list is only worth reading for whoever wants to get ready. */}
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 p-4 text-body-sm font-semibold text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-stamp focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
+                <ListChecks className="size-5 shrink-0 text-ink-3" aria-hidden />
+                <span className="flex-1">{m.start.keepHandy}</span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-ink-3 transition-transform duration-200 ease-(--ease-out) group-open:rotate-180"
+                  aria-hidden
+                />
+              </summary>
+              <ul className="-mt-1 grid list-disc gap-1 ps-12 pe-4 pb-4 text-body-sm text-ink-2 marker:text-ink-3">
+                {m.start.keepHandyItems.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </details>
             <p className="flex gap-3 p-4 text-body-sm text-ink-2">
               <Sparkles className="mt-0.5 size-5 shrink-0 text-ink-3" aria-hidden />
               <span>{m.start.aiNotice}</span>

@@ -51,7 +51,7 @@ test("starting from the office QR does not read the new case again in the browse
 }) => {
   const reads = caseReads(page, () => page.url().split("/pratica/")[1]!);
   await page.goto("/s/demo-milano-centro");
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
   await page.waitForURL(/\/pratica\//);
   await expect(page.getByLabel("Cosa devi fare?")).toBeVisible();
@@ -110,4 +110,72 @@ test("the QR page arrives in the phone's language", async ({ browser }) => {
   ).toBeVisible();
   await expect(italian).toHaveCount(0);
   await context.close();
+});
+
+/**
+ * The page as it comes when the server could not read the case (`loadCase` gave null): the
+ * client navigation's RSC payload with `initial: null` in the props of the citizen app. Only the
+ * server's read can fail that way, and no test can make it fail: the payload is rewritten
+ * instead. A row that cannot be found fails the test rather than letting it pass unexercised.
+ */
+async function serverReadFails(page: Page) {
+  let rewritten = 0;
+  await page.route(/\/pratica\/[^/?]+(?:\?|$)/, async (route) => {
+    if (route.request().headers()["rsc"] !== "1") return route.fallback();
+    const response = await route.fetch();
+    const rows = (await response.text()).split("\n").map((row) => {
+      const match = /^([0-9a-f]+):(\[.*)$/.exec(row);
+      if (!match || !row.includes('"initial":{')) return row;
+      const model = JSON.parse(match[2]!) as unknown;
+      const visit = (node: unknown): void => {
+        if (!node || typeof node !== "object") return;
+        if (!Array.isArray(node) && "initial" in node && "token" in node) {
+          (node as { initial: unknown }).initial = null;
+          rewritten += 1;
+        }
+        for (const child of Object.values(node)) visit(child);
+      };
+      visit(model);
+      return `${match[1]}:${JSON.stringify(model)}`;
+    });
+    await route.fulfill({ response, body: rows.join("\n") });
+  });
+  return () => rewritten;
+}
+
+test("trying again after a failed first load shows that it is loading, then the case", async ({
+  page,
+}) => {
+  const rewritten = await serverReadFails(page);
+  // The browser's read fails too until the error screen shows: it is tried twice before that.
+  let offline = true;
+  let reads = 0;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/c\/[^/]+$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    reads += 1;
+    if (offline) return route.abort("internetdisconnected");
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/s/demo-milano-centro");
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
+  await page.getByRole("button", { name: "Inizia" }).click();
+  await page.waitForURL(/\/pratica\//);
+  const retry = page.getByRole("button", { name: "Riprova" });
+  await expect(retry).toBeVisible();
+  expect(rewritten(), "citizen app props found in the RSC payload").toBeGreaterThan(0);
+  // Two in production; React runs the effect twice in development.
+  expect(reads).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText("Connessione assente. Controlla la rete e riprova.")).toBeVisible();
+
+  const failed = reads;
+  offline = false;
+  await retry.click();
+  await expect(retry).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "Caricamento…" })).toBeAttached();
+  release();
+  await expect(page.getByLabel("Cosa devi fare?")).toBeVisible();
+  expect(reads).toBe(failed + 1);
 });

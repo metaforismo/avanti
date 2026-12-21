@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CaseListItem } from "@avanti/contracts";
-import { NEXT_UP_PATH, nextUpReason, pickNextUp, ticketNumber, waitShort } from "./next-up";
+import { nextUpPath, nextUpReason, pickNextUp, ticketNumber, waitShort } from "./next-up";
 
 function item(id: string, extra: Partial<CaseListItem> = {}): CaseListItem {
   return {
@@ -30,7 +30,13 @@ function item(id: string, extra: Partial<CaseListItem> = {}): CaseListItem {
 
 describe("pickNextUp", () => {
   it("asks only for unassigned sent cases, oldest first", () => {
-    expect(NEXT_UP_PATH).toBe("/api/cases?status=submitted&limit=50&assignee=none&sort=waiting");
+    expect(nextUpPath()).toBe("/api/cases?status=submitted&limit=50&assignee=none&sort=waiting");
+  });
+
+  it("calls only the chosen office's numbers", () => {
+    expect(nextUpPath("loreto")).toBe(
+      "/api/cases?status=submitted&limit=50&officeId=loreto&assignee=none&sort=waiting",
+    );
   });
 
   it("calls whoever waited past the threshold before anything Avanti suggests", () => {

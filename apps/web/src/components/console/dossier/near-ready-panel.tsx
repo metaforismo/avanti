@@ -294,7 +294,7 @@ function Accepted({
     <Shell title="Revisione rapida in corso" meta={`Controllata ${formatDateTime(near.checkedAt)}`}>
       {order.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold text-ink-2">Controlla in quest&apos;ordine</h3>
+          <h3 className="text-sm font-semibold text-ink-2">Controlla in quest’ordine</h3>
           <ol className="mt-2 grid gap-1.5">
             {order.map((item, index) => (
               <li key={item.id}>
@@ -359,7 +359,7 @@ function Accepted({
                 })
               }
             >
-              Registra l&apos;esito
+              Registra l’esito
             </Button>
             <Button variant="ghost" onClick={() => setNotReady(false)}>
               Annulla
@@ -388,7 +388,7 @@ function Superseded({ near, actions }: { near: NearReady; actions: DossierAction
       <p className="min-w-0 flex-1 basis-64">
         {near.mode === "visible"
           ? "La pratica è cambiata: il suggerimento di revisione rapida è stato ritirato."
-          : "La pratica è cambiata dopo l'ultimo controllo di revisione rapida."}
+          : "La pratica è cambiata dopo l’ultimo controllo di revisione rapida."}
       </p>
       <Recheck actions={actions} />
     </div>

@@ -14,7 +14,7 @@ const QUEUE = [
   ["In revisione", "Qualcuno ci sta lavorando."],
   [
     "Attesa cittadino",
-    "Hai chiesto un'integrazione. Tornano da revisionare quando il cittadino reinvia.",
+    "Hai chiesto un’integrazione. Tornano da revisionare quando il cittadino reinvia.",
   ],
   ["Pronte", "Verificate, da inserire nel gestionale."],
   ["In compilazione", "Il cittadino non ha ancora inviato: puoi guardarle, non revisionarle."],
@@ -32,7 +32,7 @@ const FAQ = [
   ["Ho rifiutato un documento per sbaglio.", "Premi ↺ sulla voce per annullare la decisione."],
   [
     "Un documento è sulla voce sbagliata.",
-    "Il cittadino può spostarlo; se serve, chiedigli un'integrazione indicando la voce giusta.",
+    "Il cittadino può spostarlo; se serve, chiedigli un’integrazione indicando la voce giusta.",
   ],
   [
     "Il controllo automatico dice una cosa sbagliata.",
@@ -43,7 +43,7 @@ const FAQ = [
 const FLOW = [
   [
     "Il cittadino inizia",
-    "Inquadra il QR in sala d'attesa o apre il link che gli mandi da Nuova pratica. Racconta, risponde, fotografa i documenti.",
+    "Inquadra il QR in sala d’attesa o apre il link che gli mandi da Nuova pratica. Racconta, risponde, fotografa i documenti.",
   ],
   [
     "Trovi il fascicolo in coda",
@@ -55,9 +55,9 @@ const FLOW = [
   ],
   [
     "Copi nel gestionale",
-    "Segna come pronta: si apre il Prospetto DSU, nell'ordine del modello, con un pulsante Copia per ogni valore e il documento da guardare per saldi e importi.",
+    "Segna come pronta: si apre il Prospetto DSU, nell’ordine del modello, con un pulsante Copia per ogni valore e il documento da guardare per saldi e importi.",
   ],
-  ["Chiudi", "Scarica PDF o JSON se servono all'archivio del CAF, poi archivia."],
+  ["Chiudi", "Scarica PDF o JSON se servono all’archivio del CAF, poi archivia."],
 ] as const;
 
 export default function HelpPage() {
@@ -76,8 +76,8 @@ export default function HelpPage() {
       <section aria-labelledby="flow">
         <SplitSection
           titleId="flow"
-          title={<>Una pratica, dall&apos;inizio alla fine</>}
-          lead="Cinque passi, dal QR in sala d'attesa all'archivio."
+          title={<>Una pratica, dall’inizio alla fine</>}
+          lead="Cinque passi, dal QR in sala d’attesa all’archivio."
         >
           {/* A real ordered list: the order is the content. */}
           <ol
@@ -134,7 +134,7 @@ export default function HelpPage() {
               precedente o successivo. Premi ? da qualsiasi pagina per tutte le scorciatoie.
             </li>
             <li className="px-5 py-3">
-              Il cartello per la sala d&apos;attesa si stampa da{" "}
+              Il cartello per la sala d’attesa si stampa da{" "}
               <Link href="/console/sportelli" className="font-semibold text-stamp hover:underline">
                 Sportelli e QR
               </Link>

@@ -17,6 +17,7 @@ import {
   Settings,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -31,14 +32,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { apiFetch, onAuthFailure } from "@/lib/api";
 import { OperatorProvider } from "@/lib/console/operator-context";
 import { announceSignOut, onSignOutElsewhere } from "@/lib/console/session-broadcast";
-import { clearResourceCache, prefetchResource, useResource } from "@/lib/console/use-resource";
-import { NEXT_UP_PATH } from "@/lib/console/next-up";
+import {
+  clearResourceCache,
+  earlyRequestsSettled,
+  prefetchResource,
+  useResource,
+} from "@/lib/console/use-resource";
+import { nextUpPath } from "@/lib/console/next-up";
+import { lastOfficePreference } from "@/lib/console/office-preference";
 import { queueApiPath, readQueueParams } from "@/lib/console/queue-params";
 import { cn } from "@/lib/cn";
-import { PasswordForm } from "./admin/password-form";
-import { MfaSetupFlow } from "./mfa/setup-flow";
-import { MfaVerifyForm } from "./mfa/verify-form";
-import { NewCaseDialog } from "./new-case-dialog";
 import { isTyping, ShortcutsDialog } from "./shortcuts-dialog";
 import { CommandPalette, type PaletteHandle } from "./command-palette";
 import { initialsOf } from "@/lib/console/initials";
@@ -118,6 +121,27 @@ const NAV: NavItem[] = [
   },
 ];
 
+/*
+ * What most screens never show, in chunks of their own (25 KB gzip off every console page): the
+ * gates of a first sign-in (temporary password, two-step setup with its QR code library), loaded
+ * when one is needed, and «Nuova pratica», fetched once the console is idle so that opening it
+ * does not wait.
+ */
+const loadNewCase = () => import("./new-case-dialog");
+const NewCaseDialog = dynamic(() => loadNewCase().then((m) => m.NewCaseDialog), { ssr: false });
+const PasswordForm = dynamic(() => import("./admin/password-form").then((m) => m.PasswordForm), {
+  ssr: false,
+});
+const MfaSetupFlow = dynamic(() => import("./mfa/setup-flow").then((m) => m.MfaSetupFlow), {
+  ssr: false,
+});
+const MfaVerifyForm = dynamic(() => import("./mfa/verify-form").then((m) => m.MfaVerifyForm), {
+  ssr: false,
+});
+
+/** How long the first screen waits for its own data after the session (see ConsoleShell). */
+const EARLY_WAIT_MS = 1500;
+
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const me = useResource<LoginResponse>("/api/auth/me");
   const router = useRouter();
@@ -132,15 +156,28 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
   // The page's own data is asked for together with the session, not after it: the pages mount
   // only once the session is known, which put a whole round trip in front of every first screen.
+  // The first screen also waits for that data (a moment more than the session, both in flight
+  // at once), up to EARLY_WAIT_MS: drawn with a skeleton instead, the queue jumped when a notice
+  // arrived with its list (CLS 0.09–0.12 at 1440 px).
+  const [early, setEarly] = useState(false);
   useEffect(() => {
     const path = window.location.pathname;
     if (path === "/console") {
-      prefetchResource(queueApiPath(readQueueParams(new URLSearchParams(window.location.search))));
-      prefetchResource(NEXT_UP_PATH);
+      // The office is a guess until the operator is known: the queue's own choice, else the last
+      // one made on this browser. A wrong guess costs one request, never a wrong list.
+      const queue = readQueueParams(new URLSearchParams(window.location.search));
+      const office = queue.office || lastOfficePreference() || "";
+      prefetchResource(queueApiPath({ ...queue, office }));
+      prefetchResource(nextUpPath(office));
     }
     const dossier = /^\/console\/pratiche\/([^/]+)$/.exec(path);
     if (dossier)
       prefetchResource(`/api/cases/${encodeURIComponent(decodeURIComponent(dossier[1]!))}`);
+    let active = true;
+    void earlyRequestsSettled(EARLY_WAIT_MS).then(() => active && setEarly(true));
+    return () => {
+      active = false;
+    };
   }, []);
 
   // A write can fail because the session ended (idle timeout, operator deactivated, password
@@ -158,6 +195,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       setExpired(true);
     });
   }, [reloadMe, shown]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const id = window.setTimeout(() => {
+      loadNewCase().catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [shown]);
 
   // «Esci» in another tab ended this session too: leave its data, as that tab did.
   useEffect(
@@ -197,10 +242,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
-  if (me.status === "loading" || (me.status === "error" && !me.data)) {
+  const waiting = me.status === "loading" || (me.data !== null && !early);
+  if (waiting || (me.status === "error" && !me.data)) {
     return (
       <div className="grid min-h-dvh place-items-center text-ink-3">
-        {me.status === "loading" ? (
+        {waiting ? (
           <Spinner label="Caricamento della console" className="size-6" />
         ) : (
           <Notice
@@ -228,7 +274,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return (
       <Gate
         title="Verifica in due passaggi"
-        intro="Apri l'app di autenticazione sul telefono e scrivi il codice di Avanti."
+        intro="Apri l’app di autenticazione sul telefono e scrivi il codice di Avanti."
       >
         <MfaVerifyForm onVerified={me.setData} onCancel={() => void signOut(router)} />
       </Gate>
@@ -255,7 +301,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     return (
       <Gate
         title="Attiva la verifica in due passaggi"
-        intro={`${operator.organization.name} la richiede per entrare nella console: oltre alla password servirà un codice dall'app sul tuo telefono.`}
+        intro={`${operator.organization.name} la richiede per entrare nella console: oltre alla password servirà un codice dall’app sul tuo telefono.`}
         wide
         onSignOut={() => void signOut(router)}
       >
@@ -410,7 +456,7 @@ function SessionExpired() {
         <p className="min-w-0 flex-1 basis-72 text-body-sm">
           <strong className="font-semibold">La sessione è scaduta.</strong> Finché non accedi di
           nuovo, Avanti non può salvare. Se hai scritto qualcosa che non risulta salvato, copialo;
-          dopo l&apos;accesso tornerai su questa pagina.
+          dopo l’accesso tornerai su questa pagina.
         </p>
         <Button size="sm" className="ms-auto" onClick={login}>
           Accedi di nuovo

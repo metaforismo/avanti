@@ -21,6 +21,8 @@ export type QueueParams = {
   /** Only the open erasure requests, in every status, nearest deadline first. */
   erasure: boolean;
   q: string;
+  /** The office as the link names it, unchecked: the page knows which offices exist. */
+  office: string;
 };
 
 const pick = <T extends string>(allowed: readonly T[], value: string | null): T | "" =>
@@ -41,6 +43,7 @@ export function readQueueParams(params: { get(key: string): string | null }): Qu
     longestWaiting: status === "submitted" && params.get("ordina") === "attesa",
     erasure: params.get("cancellazioni") === "1",
     q: (params.get("q") ?? "").slice(0, QUEUE_SEARCH_MAX),
+    office: (params.get("sportello") ?? "").slice(0, 64),
   };
 }
 
@@ -58,6 +61,7 @@ export function queueApiPath(queue: QueueParams): string {
   // Every status at once, nearest art. 12(3) deadline first: nothing else filters this list.
   if (queue.erasure) return "/api/cases?erasure=requested&limit=50";
   const q = new URLSearchParams({ status: queue.status, limit: "50" });
+  if (queue.office) q.set("officeId", queue.office);
   if (queue.practice) q.set("practiceId", queue.practice);
   if (queue.assignee) q.set("assignee", queue.assignee);
   if (queue.priority) q.set("ai", queue.priority);

@@ -12,6 +12,8 @@ import { localize, t, type Text, type TextKey } from "./i18n";
 import { renewalPending, renewalQuestion } from "./renewal";
 import { buildHousehold, householdMinimum } from "./household";
 
+/** The «Nessuno» option of a question that selects household members. */
+export const NOBODY = "none";
 export const CATALOG_VERSION = "2027-preparation.1";
 export type Answers = Record<string, AnswerValue>;
 export type QuestionDefinition = { question: Question; dependsOn: string[] };
@@ -194,6 +196,27 @@ const extraPrompts = {
     "إن لم يوجد دخل، أجب لا. إن لم تكن متأكدًا، اسأل CAF.",
     "আয় না থাকলে না বলুন। সন্দেহ হলে CAF-এ জিজ্ঞাসা করুন।",
   ],
+  income_members: [
+    "Chi aveva redditi o aiuti economici nel {year}?",
+    "Who had income or benefits in {year}?",
+    "Qui avait des revenus ou des aides en {year} ?",
+    "¿Quién tuvo ingresos o ayudas en {year}?",
+    "Cine a avut venituri sau ajutoare în {year}?",
+    "Хто мав доходи чи виплати у {year} році?",
+    "من كان لديه دخل أو مساعدات في {year}؟",
+    "{year}-এ কার আয় বা ভাতা ছিল?",
+  ],
+  income_members_help: [
+    "Lavoro, pensione, disoccupazione, assegni o altri aiuti. Se hai dubbi, chiedi al CAF.",
+    "Work, pension, unemployment, allowances or other support. Ask the CAF if you are unsure.",
+    "Travail, retraite, chômage, allocations ou autres aides. En cas de doute, demandez au CAF.",
+    "Trabajo, pensión, desempleo, prestaciones u otras ayudas. Si tienes dudas, consulta al CAF.",
+    "Muncă, pensie, șomaj, alocații sau alte ajutoare. Dacă ai dubii, întreabă CAF.",
+    "Робота, пенсія, безробіття, допомоги чи інші виплати. Якщо не впевнені, запитайте CAF.",
+    "عمل أو معاش أو بطالة أو إعانات أو مساعدات أخرى. إن لم تكن متأكدًا، اسأل CAF.",
+    "চাকরি, পেনশন, বেকার ভাতা, অন্য ভাতা বা সহায়তা। সন্দেহ হলে CAF-এ জিজ্ঞাসা করুন।",
+  ],
+  nobody: ["Nessuno", "No one", "Personne", "Nadie", "Nimeni", "Ніхто", "لا أحد", "কেউ না"],
   account_type: [
     "Rapporto {index}: che tipo è?",
     "Account {index}: what type is it?",
@@ -522,7 +545,39 @@ export function questionDefinitions(
       [],
       { help: localize(language, extraPrompts.household_help) },
     );
+    // One question for the whole household. Each person's answer is still stored as
+    // `income_present_<id>` (checklist and DSU sheet read it), and a case opened before keeps its
+    // per-person questions, as does a person added after the household answered.
+    const grouped =
+      people.length > 1 &&
+      (Object.hasOwn(answers, "income_members") ||
+        !people.some((member) => Object.hasOwn(answers, `income_present_${member.id}`)));
+    if (grouped)
+      add(
+        "income_members",
+        "multi_choice",
+        localize(language, extraPrompts.income_members, {
+          year: referenceYearFor(practiceId, answers) ?? "",
+        }),
+        "incomeGroup",
+        true,
+        ["members"],
+        {
+          options: [
+            ...memberOptions,
+            { value: NOBODY, label: localize(language, extraPrompts.nobody) },
+          ],
+          min: 1,
+          help: localize(language, extraPrompts.income_members_help),
+        },
+      );
     for (const member of people) {
+      if (
+        grouped &&
+        (!Object.hasOwn(answers, "income_members") ||
+          Object.hasOwn(answers, `income_present_${member.id}`))
+      )
+        continue;
       add(
         `income_present_${member.id}`,
         "yes_no",
@@ -545,6 +600,16 @@ export function questionDefinitions(
     named("accounts_count", "number", "assets", { min: 0, max: 50 });
     for (let index = 0; index < boundedCount(answers.accounts_count); index++) {
       const variables = { index: index + 1 };
+      // The name first: a Postepay or a savings book needs no question about its type.
+      add(
+        `account_bank_${index}`,
+        "text",
+        t(language, "account_bank", variables),
+        "assets",
+        false,
+        ["accounts_count"],
+        { max: 120 },
+      );
       add(
         `account_type_${index}`,
         "single_choice",
@@ -558,15 +623,6 @@ export function questionDefinitions(
             label: localize(language, extraPrompts[value as "deposit" | "investment" | "other"]),
           })),
         },
-      );
-      add(
-        `account_bank_${index}`,
-        "text",
-        t(language, "account_bank", variables),
-        "assets",
-        false,
-        ["accounts_count"],
-        { max: 120 },
       );
       add(
         `account_owner_${index}`,
@@ -659,7 +715,14 @@ export function questionDefinitions(
     }
     named("disability", "yes_no", "particular");
     selectMembers("disability_members", "disability");
-    named("nonresident_parent", "yes_no", "household");
+    // Only a child can have a parent living elsewhere: a person alone or a couple is not asked.
+    const roles = people.map((member) => member.role);
+    if (
+      Object.hasOwn(answers, "nonresident_parent") ||
+      !roles.length ||
+      roles.some((role) => role !== "richiedente" && role !== "coniuge")
+    )
+      named("nonresident_parent", "yes_no", "household");
     named("university", "yes_no", "particular");
     named("self_employed", "yes_no", "incomeGroup");
     selectMembers("self_employed_members", "self_employed");

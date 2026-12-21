@@ -345,20 +345,21 @@ export const CONJUNCTIONS: Record<Language, string[]> = {
   ar: ["و", "لكن"],
   bn: ["আর", "এবং", "ও", "কিন্তু"],
 };
+// `deposit`: the name alone says it is an account or a card with IBAN, so its type is not asked.
 export const BANK_ALIASES = [
   { name: "Fineco", aliases: ["Fineco"] },
   { name: "Intesa Sanpaolo", aliases: ["Intesa Sanpaolo", "Intesa"] },
   { name: "UniCredit", aliases: ["UniCredit"] },
   { name: "Poste", aliases: ["Poste", "Poste Italiane"] },
-  { name: "BancoPosta", aliases: ["BancoPosta"] },
-  { name: "Postepay", aliases: ["Postepay"] },
+  { name: "BancoPosta", aliases: ["BancoPosta"], deposit: true },
+  { name: "Postepay", aliases: ["Postepay"], deposit: true },
   { name: "BNL", aliases: ["BNL"] },
   { name: "Banco BPM", aliases: ["Banco BPM", "BPM"] },
   { name: "Mediolanum", aliases: ["Mediolanum"] },
   { name: "ING", aliases: ["ING"] },
   { name: "N26", aliases: ["N26"] },
   { name: "Revolut", aliases: ["Revolut"] },
-  { name: "Hype", aliases: ["Hype"] },
+  { name: "Hype", aliases: ["Hype"], deposit: true },
   { name: "BPER", aliases: ["BPER"] },
   { name: "Crédit Agricole", aliases: ["Crédit Agricole"] },
   { name: "Monte dei Paschi", aliases: ["Monte dei Paschi", "MPS"] },
@@ -373,6 +374,40 @@ export const BANK_ALIASES = [
   { name: "bKash", aliases: ["bKash", "বিকাশ"], reviewForeign: true, wallet: true },
 ];
 export const BANKS = BANK_ALIASES.flatMap((bank) => bank.aliases);
+// Names a citizen types for an account whose type needs no question: a savings book is a deposit.
+export const DEPOSIT_ACCOUNT_NAMES = [
+  ...BANK_ALIASES.filter((bank) => bank.deposit).flatMap((bank) => bank.aliases),
+  "libretto",
+  "libretto postale",
+  "libretto di risparmio",
+];
+
+// «ISEE per l'assegno unico»: what follows the purpose word is what the ISEE is for, not a
+// second practice. Fragments sit between the ISEE marker and the benefit.
+export const ISEE_PURPOSE_PATTERNS: Record<Language, string[]> = {
+  it: [
+    "per(?: (?:l|il|la|lo|i|gli|le))?",
+    "per (?:chiedere|avere|rinnovare|prendere|ottenere)(?: (?:l|il|la|lo|i|gli|le))?",
+    "che serve per(?: (?:l|il|la|lo|i|gli|le))?",
+  ],
+  en: [
+    "for(?: (?:the|my|our))?",
+    "to (?:get|claim|apply for|renew)(?: (?:the|my|our))?",
+    "needed for(?: (?:the|my|our))?",
+  ],
+  fr: [
+    "pour(?: (?:l|la|le|les|mon|ma|mes|nos))?",
+    "pour (?:demander|avoir|obtenir|renouveler)(?: (?:l|la|le|les))?",
+  ],
+  es: [
+    "para(?: (?:el|la|los|las|mi|mis|nuestra|nuestro))?",
+    "para (?:pedir|solicitar|tener|renovar|cobrar)(?: (?:el|la|los|las))?",
+  ],
+  ro: ["pentru", "ca sa (?:cer|primesc|obtin|reinnoiesc)"],
+  uk: ["для", "щоб (?:отримати|оформити|подовжити)"],
+  ar: ["من اجل", "لاجل", "للحصول على", "لطلب"],
+  bn: [],
+};
 
 export const COLLECTIVE_PARENT_TERMS: Record<Language, string[]> = {
   it: ["genitori"],

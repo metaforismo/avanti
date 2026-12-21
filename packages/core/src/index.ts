@@ -19,8 +19,15 @@ export {
 export { buildHousehold, normalizedName } from "./household";
 export { extractFacts, CLASSIFICATION_THRESHOLD, type ExtractedFacts } from "./extraction";
 export { buildChecklist, genericChecklistTitle } from "./checklist";
-export { buildDsuSheet, formatDsuDate, formatDsuAmount } from "./dsu-sheet";
-export { evaluateDossier, ownerMatches, type DossierInput } from "./evaluation";
+export {
+  buildDsuSheet,
+  formatDsuDate,
+  formatDsuAmount,
+  operatorLastNameKey,
+  type DsuContext,
+} from "./dsu-sheet";
+export * from "./codice-fiscale";
+export { evaluateDossier, isReminderFinding, ownerMatches, type DossierInput } from "./evaluation";
 export { dossierSummary, timelineLabel } from "./summary";
 export {
   requirements,

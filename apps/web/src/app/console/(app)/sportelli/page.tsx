@@ -44,8 +44,7 @@ export default function OfficesPage() {
         title="Sportelli e QR"
         lead={
           <>
-            Il cartello con il QR va in sala d&apos;attesa: chi aspetta inizia la pratica dal
-            telefono.
+            Il cartello con il QR va in sala d’attesa: chi aspetta inizia la pratica dal telefono.
           </>
         }
       />

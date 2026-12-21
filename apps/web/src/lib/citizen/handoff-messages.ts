@@ -6,7 +6,8 @@ import type { PluralForms } from "@avanti/core/plural";
  * smartphone (a printed list). Register and glossary follow docs/decisions/citizen-copy.md.
  * Arabic lines start with Arabic words, and the console marks each line's direction as well.
  * `requestIntro` names no number, so it changes only between one document and several (and
- * the Arabic dual for two).
+ * the Arabic dual for two). The reminder to finish a case (`resume*`) gives the count as a
+ * label, «Documenti ancora da caricare: 3», which needs no plural agreement in any language.
  */
 const it = {
   requestIntro: {
@@ -26,6 +27,13 @@ const it = {
   sheetLead: "Spunta ogni documento quando lo trovi e porta tutto allo sportello.",
   sheetEmpty: "Non manca nessun documento.",
   sheetDate: "Elenco del {date}",
+  resumeIntro: "{org}: la pratica {ref} non è ancora stata inviata allo sportello.",
+  resumeQuestions: "Mancano ancora alcune domande; poi ti diciamo quali documenti caricare.",
+  resumeDocuments: "Documenti ancora da caricare: {n}.",
+  resumeSend: "Manca solo l’invio.",
+  resumeSavedLink:
+    "Riprendi dal link che hai salvato: le risposte già date restano. Se l’hai perso, chiedi allo sportello un nuovo link.",
+  resumeNewLink: "Riprendi da questo nuovo link (quello vecchio non funziona più):",
 };
 
 export type HandoffMessages = typeof it;
@@ -50,6 +58,14 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
     sheetLead: "Tick each document when you find it and bring everything to the desk.",
     sheetEmpty: "No documents are missing.",
     sheetDate: "List dated {date}",
+    resumeIntro: "{org}: application {ref} has not been sent to the desk yet.",
+    resumeQuestions:
+      "A few questions are still left; then we will tell you which documents to upload.",
+    resumeDocuments: "Documents still to upload: {n}.",
+    resumeSend: "All that is left is to send it.",
+    resumeSavedLink:
+      "Pick up where you left off with the link you saved: your answers are kept. If you have lost it, ask the desk for a new link.",
+    resumeNewLink: "Pick up where you left off with this new link (the old one no longer works):",
   },
   fr: {
     requestIntro: {
@@ -71,6 +87,14 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
     sheetLead: "Cochez chaque document quand vous l'avez trouvé et apportez le tout au guichet.",
     sheetEmpty: "Aucun document ne manque.",
     sheetDate: "Liste du {date}",
+    resumeIntro: "{org} : votre demande {ref} n’a pas encore été envoyée au guichet.",
+    resumeQuestions:
+      "Il reste encore quelques questions ; ensuite, nous vous indiquerons les documents à envoyer.",
+    resumeDocuments: "Documents encore à envoyer : {n}.",
+    resumeSend: "Il ne reste plus qu’à l’envoyer.",
+    resumeSavedLink:
+      "Reprenez là où vous vous êtes arrêté avec le lien que vous avez gardé : vos réponses sont conservées. Si vous l’avez perdu, demandez un nouveau lien au guichet.",
+    resumeNewLink: "Reprenez avec ce nouveau lien (l’ancien ne fonctionne plus) :",
   },
   es: {
     requestIntro: {
@@ -90,6 +114,13 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
     sheetLead: "Marca cada documento cuando lo encuentres y llévalo todo a la ventanilla.",
     sheetEmpty: "No falta ningún documento.",
     sheetDate: "Lista del {date}",
+    resumeIntro: "{org}: tu trámite {ref} todavía no se ha enviado a la ventanilla.",
+    resumeQuestions: "Todavía quedan algunas preguntas; después te diremos qué documentos subir.",
+    resumeDocuments: "Documentos que faltan por subir: {n}.",
+    resumeSend: "Solo falta enviarlo.",
+    resumeSavedLink:
+      "Sigue donde lo dejaste desde el enlace que guardaste: tus respuestas se conservan. Si lo has perdido, pide uno nuevo en la ventanilla.",
+    resumeNewLink: "Sigue desde este nuevo enlace (el anterior ya no funciona):",
   },
   ro: {
     requestIntro: {
@@ -109,6 +140,13 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
     sheetLead: "Bifează fiecare document când îl găsești și adu-le pe toate la ghișeu.",
     sheetEmpty: "Nu lipsește niciun document.",
     sheetDate: "Lista din {date}",
+    resumeIntro: "{org}: cererea ta {ref} nu a fost încă trimisă la ghișeu.",
+    resumeQuestions: "Mai sunt câteva întrebări; apoi îți spunem ce documente să încarci.",
+    resumeDocuments: "Documente rămase de încărcat: {n}.",
+    resumeSend: "Mai rămâne doar trimiterea.",
+    resumeSavedLink:
+      "Continuă de unde ai rămas din linkul pe care l-ai salvat: răspunsurile tale rămân. Dacă l-ai pierdut, cere un link nou la ghișeu.",
+    resumeNewLink: "Continuă din acest link nou (cel vechi nu mai funcționează):",
   },
   uk: {
     requestIntro: {
@@ -131,6 +169,14 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
       "Позначайте кожен документ, коли його знайдете, і принесіть усе до вікна обслуговування.",
     sheetEmpty: "Усі документи вже є.",
     sheetDate: "Список від {date}",
+    resumeIntro: "{org}: Вашу заяву {ref} ще не надіслано до вікна обслуговування.",
+    resumeQuestions:
+      "Залишилося ще кілька запитань; потім ми підкажемо, які документи завантажити.",
+    resumeDocuments: "Документи, які ще треба завантажити: {n}.",
+    resumeSend: "Залишилося лише надіслати заяву.",
+    resumeSavedLink:
+      "Продовжіть із того місця, де зупинилися, за збереженим посиланням: Ваші відповіді збережено. Якщо Ви його втратили, попросіть нове у вікні обслуговування.",
+    resumeNewLink: "Продовжіть за цим новим посиланням (старе більше не працює):",
   },
   ar: {
     requestIntro: {
@@ -150,6 +196,13 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
     sheetLead: "ضع علامة على كل وثيقة عندما تجدها، وأحضر كل شيء إلى شباك الخدمة.",
     sheetEmpty: "لا توجد وثائق ناقصة.",
     sheetDate: "قائمة بتاريخ {date}",
+    resumeIntro: "طلبك {ref} لدى {org} لم يُرسَل بعد إلى شباك الخدمة.",
+    resumeQuestions: "بقيت بعض الأسئلة، ثم سنخبرك بالوثائق التي يجب رفعها.",
+    resumeDocuments: "عدد الوثائق المتبقية للرفع: {n}.",
+    resumeSend: "لم يبقَ إلا إرسال الطلب.",
+    resumeSavedLink:
+      "تابع من حيث توقفت عبر الرابط الذي حفظته: إجاباتك محفوظة. إذا فقدته، اطلب رابطًا جديدًا من شباك الخدمة.",
+    resumeNewLink: "تابع عبر هذا الرابط الجديد (الرابط القديم لم يعد يعمل):",
   },
   bn: {
     requestIntro: {
@@ -168,5 +221,12 @@ export const HANDOFF_MESSAGES: Record<Language, HandoffMessages> = {
     sheetLead: "প্রতিটি নথি পেলে টিক দিন এবং সবকিছু সেবা কাউন্টারে নিয়ে আসুন।",
     sheetEmpty: "কোনো নথি বাকি নেই।",
     sheetDate: "{date} তারিখের তালিকা",
+    resumeIntro: "{org}: আপনার আবেদন {ref} এখনও সেবা কাউন্টারে পাঠানো হয়নি।",
+    resumeQuestions: "এখনও কয়েকটি প্রশ্ন বাকি আছে; তারপর কোন নথিগুলি আপলোড করতে হবে তা জানাব।",
+    resumeDocuments: "আপলোড করতে বাকি নথির সংখ্যা: {n}।",
+    resumeSend: "শুধু পাঠানো বাকি।",
+    resumeSavedLink:
+      "যে লিংকটি সংরক্ষণ করেছেন সেখান থেকে আবার শুরু করুন: আপনার উত্তরগুলি রাখা আছে। লিংক হারিয়ে গেলে সেবা কাউন্টার থেকে নতুন লিংক চান।",
+    resumeNewLink: "এই নতুন লিংক থেকে আবার শুরু করুন (পুরোনোটি আর কাজ করে না):",
   },
 };

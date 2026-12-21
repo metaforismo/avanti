@@ -60,8 +60,8 @@ export function NewLinkDialog({
       title={issued ? "Nuovo link creato" : "Creare un nuovo link per il cittadino?"}
       description={
         issued
-          ? `Mandalo al cittadino: è l'unico valido, fino al ${formatDateTime(issued.expiresAt)}.`
-          : "Il link attuale smette subito di funzionare. Usalo quando il cittadino l'ha perso o non lo trova più: risposte e documenti restano dove sono."
+          ? `Mandalo al cittadino: è l’unico valido, fino al ${formatDateTime(issued.expiresAt)}.`
+          : "Il link attuale smette subito di funzionare. Usalo quando il cittadino l’ha perso o non lo trova più: risposte e documenti restano dove sono."
       }
     >
       {issued ? (

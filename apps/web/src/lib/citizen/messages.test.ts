@@ -110,7 +110,7 @@ describe("citizen messages", () => {
     ["it", 1, "Puoi fare ancora una domanda oggi."],
     ["it", 3, "Puoi fare ancora 3 domande oggi."],
     ["en", 1, "You can ask one more question today."],
-    ["fr", 1, "Vous pouvez encore poser une question aujourd'hui."],
+    ["fr", 1, "Vous pouvez encore poser une question aujourd’hui."],
     ["uk", 1, "Сьогодні Ви можете поставити ще одне запитання."],
     ["uk", 3, "Сьогодні Ви можете поставити ще 3 запитання."],
     ["uk", 5, "Сьогодні Ви можете поставити ще 5 запитань."],

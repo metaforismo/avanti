@@ -60,10 +60,10 @@ test("an operator turns on two-step verification and signs in with a recovery co
   await section.getByText("Non puoi inquadrarlo?").click();
   const secret = (await section.locator("[translate=no]").first().innerText()).trim();
 
-  await section.getByLabel("Codice dell'app").fill("000000");
+  await section.getByLabel(/Codice dell[’']app/).fill("000000");
   await section.getByRole("button", { name: "Attiva" }).click();
   await expect(section.getByRole("alert")).toContainText("non corrisponde");
-  await section.getByLabel("Codice dell'app").fill(totp(secret));
+  await section.getByLabel(/Codice dell[’']app/).fill(totp(secret));
   await section.getByRole("button", { name: "Attiva" }).click();
 
   const codes = section.getByRole("list", { name: "Codici di recupero" }).getByRole("listitem");
@@ -78,7 +78,7 @@ test("an operator turns on two-step verification and signs in with a recovery co
   await page.getByRole("button", { name: "Esci" }).click();
   await expect(page).toHaveURL(/\/console\/accedi/);
   await logIn(page, { email, password: PASSWORD });
-  await expect(page.getByLabel("Codice dell'app")).toBeVisible();
+  await expect(page.getByLabel(/Codice dell[’']app/)).toBeVisible();
   // The six digits just used for setup cannot be replayed; the recovery code works once.
   await page.getByRole("button", { name: /Usa un codice di recupero/ }).click();
   await page.getByLabel("Codice di recupero").fill(recovery.toUpperCase());
@@ -102,7 +102,7 @@ test("a reload between password and code asks for the code, and Annulla signs ou
   await section.getByRole("button", { name: "Continua" }).click();
   await section.getByText("Non puoi inquadrarlo?").click();
   const secret = (await section.locator("[translate=no]").first().innerText()).trim();
-  await section.getByLabel("Codice dell'app").fill(totp(secret));
+  await section.getByLabel(/Codice dell[’']app/).fill(totp(secret));
   await section.getByRole("button", { name: "Attiva" }).click();
   await section.getByLabel("Ho salvato i codici in un posto sicuro").check();
   await section.getByRole("button", { name: "Fatto" }).click();
@@ -110,7 +110,7 @@ test("a reload between password and code asks for the code, and Annulla signs ou
   await page.getByRole("button", { name: "Esci" }).click();
   await expect(page).toHaveURL(/\/console\/accedi/);
   await logIn(page, { email, password: PASSWORD });
-  await expect(page.getByLabel("Codice dell'app")).toBeVisible();
+  await expect(page.getByLabel(/Codice dell[’']app/)).toBeVisible();
   await page.goto("/console");
   await expect(page.getByRole("heading", { name: "Verifica in due passaggi" })).toBeVisible();
   await page.getByRole("button", { name: "Annulla" }).click();

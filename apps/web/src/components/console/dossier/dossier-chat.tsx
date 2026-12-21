@@ -247,7 +247,7 @@ export function DossierChat({
               placeholder="Chiedi qualcosa su questa pratica"
               maxLength={1000}
               inputRef={field}
-              footer="Le risposte dell'AI possono sbagliare: controlla le fonti prima di decidere."
+              footer="Le risposte dell’AI possono sbagliare: controlla le fonti prima di decidere."
             />
           </div>
         </Primitive.Content>

@@ -7,10 +7,11 @@ import type { Route } from "next";
 import type { CaseDossier, CaseListResponse } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { layerOpen } from "@/lib/open-layer";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { PRACTICE_SHORT } from "@/lib/console/labels";
 import {
-  NEXT_UP_PATH,
+  nextUpPath,
   nextUpReason,
   pickNextUp,
   ticketNumber,
@@ -34,14 +35,17 @@ import { isTyping } from "./shortcuts-dialog";
  */
 export function NextUpStrip({
   submittedTotal,
+  officeId,
 }: {
   /** All the submitted cases, assigned or not, when the queue knows it (no filters): it tells
    *  an empty desk from one where everything is already taken. */
   submittedTotal: number | null;
+  /** The office the queue shows, "" for every office: the next number comes from there. */
+  officeId: string;
 }) {
   const operator = useOperator();
   const router = useRouter();
-  const list = useResource<CaseListResponse>(NEXT_UP_PATH);
+  const list = useResource<CaseListResponse>(nextUpPath(officeId));
   const { reload } = list;
   // The case a colleague was quicker on, and the list it was read from: until the queue is read
   // again it is not offered, then it comes back only if it is still waiting (it just changed).
@@ -124,7 +128,7 @@ export function NextUpStrip({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.repeat) return;
       if (isTyping(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      if (layerOpen()) return;
       event.preventDefault();
       takeRef.current();
     };

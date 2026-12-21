@@ -8,14 +8,24 @@ import type {
 } from "@avanti/contracts";
 import { directionOf } from "@/lib/citizen/document-language";
 import { HANDOFF_MESSAGES } from "@/lib/citizen/handoff-messages";
-import { format, messagesFor, plural } from "@/lib/citizen/messages";
+import { cachedCatalog } from "@/lib/citizen/catalog-loader";
+import { format, plural } from "@/lib/citizen/messages-core";
 import { officePlace } from "@/lib/office-place";
 
-export type NoticeKind = "request" | "ready";
+export type NoticeKind = "request" | "ready" | "resume";
 
-/** Only two moments need the citizen to act: something is asked, or the file is ready. */
+/**
+ * Three moments need the citizen to act: something is asked, the file is ready, or they started
+ * and never sent it (P9: «In compilazione» is the fullest tab of a Monday).
+ */
 export function noticeKind(status: CaseStatus): NoticeKind | null {
-  return status === "needs_citizen" ? "request" : status === "ready" ? "ready" : null;
+  return status === "needs_citizen"
+    ? "request"
+    : status === "ready"
+      ? "ready"
+      : status === "intake"
+        ? "resume"
+        : null;
 }
 
 /**
@@ -47,6 +57,17 @@ function requestedTitles(items: CitizenHandoffItem[], language: Language) {
  */
 const mark = (language: Language) => (directionOf(language) === "rtl" ? "‏" : "‎");
 
+/**
+ * The citizen catalog of `language`, loaded beforehand with `loadCatalog`: importing every
+ * catalog here put all eight languages (~44 KB gzip) in the dossier's first load, for a dialog
+ * that needs one.
+ */
+function catalog(language: Language) {
+  const loaded = cachedCatalog(language);
+  if (!loaded) throw new Error(`Citizen catalog not loaded: ${language}`);
+  return loaded;
+}
+
 function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, withLink: boolean) {
   const m = HANDOFF_MESSAGES[language];
   const vars = { org: handoff.organization.name, ref: handoff.reference };
@@ -59,14 +80,22 @@ function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, wi
       lines.push(...titles.slice(0, MAX_LISTED).map((title) => `• ${title}`));
       if (titles.length > MAX_LISTED)
         lines.push(
-          `• ${plural(language, titles.length - MAX_LISTED, messagesFor(language).done.bringMore)}`,
+          `• ${plural(language, titles.length - MAX_LISTED, catalog(language).done.bringMore)}`,
         );
     }
     if (!withLink) lines.push(m.savedLink);
+  } else if (kind === "resume") {
+    lines.push(format(m.resumeIntro, vars));
+    // While the interview is open the list can still grow: no count that would turn out wrong.
+    const documents = handoff.items.filter((item) => item.required).length;
+    if (!handoff.interviewComplete) lines.push(m.resumeQuestions);
+    else if (documents > 0) lines.push(format(m.resumeDocuments, { n: documents }));
+    else lines.push(m.resumeSend);
+    if (!withLink) lines.push(m.resumeSavedLink);
   } else {
     lines.push(format(m.readyIntro, vars));
     if (handoff.office?.bookingUrl) lines.push(`${m.book} ${handoff.office.bookingUrl}`);
-    lines.push(messagesFor(language).done.bring);
+    lines.push(catalog(language).done.bring);
     if (!withLink) lines.push(m.readySavedLink);
   }
   return lines.map((line) => mark(language) + line).join("\n");
@@ -78,6 +107,7 @@ function block(handoff: CitizenHandoff, kind: NoticeKind, language: Language, wi
  * third-party app and must not carry banks or names taken from the citizen's answers. A new
  * link appears once, at the end, after the sentence that introduces it in both languages.
  */
+/** Needs the citizen's catalog loaded first (`loadCatalog(handoff.language)`). */
 export function noticeText(handoff: CitizenHandoff, kind: NoticeKind, link?: string) {
   const languages: Language[] = handoff.language === "it" ? ["it"] : [handoff.language, "it"];
   const blocks = languages.map((language) => block(handoff, kind, language, Boolean(link)));
@@ -91,14 +121,17 @@ export function noticeText(handoff: CitizenHandoff, kind: NoticeKind, link?: str
     );
   }
   if (link) {
-    const key = kind === "request" ? "newLink" : "readyNewLink";
+    const key =
+      kind === "request" ? "newLink" : kind === "ready" ? "readyNewLink" : "resumeNewLink";
     blocks.push(
       [...languages.map((language) => mark(language) + HANDOFF_MESSAGES[language][key]), link].join(
         "\n",
       ),
     );
   }
-  return blocks.join("\n\n");
+  // The app's strings write ’ (DESIGN.md), but this leaves by SMS too: ’ is not in the GSM
+  // 7-bit alphabet and one would make the whole SMS UCS-2, 70 characters per part instead of 160.
+  return blocks.join("\n\n").replace(/(\p{L})’(?=\p{L})/gu, "$1'");
 }
 
 /**
@@ -134,6 +167,7 @@ const NOTICE_CHANNELS: Record<string, Exclude<CitizenHandoffChannel, "print">> =
 const STARTS: Record<NoticeKind, ReadonlySet<string>> = {
   request: new Set(["case.requested", "case.needs_citizen"]),
   ready: new Set(["case.ready"]),
+  resume: new Set(["case.created"]),
 };
 
 /**

@@ -1,6 +1,7 @@
 import type { CaseDossier, NearReadyField, NearReadyReason } from "@avanti/contracts";
 import { CATALOG_VERSION, getQuestions, practiceYear, type Answers } from "./catalog";
 import { calendarDate, calendarYear } from "./calendar";
+import { isReminderFinding } from "./evaluation";
 import { nextQuestion } from "./interview";
 import { requirements, type RequirementId } from "./requirements";
 
@@ -224,7 +225,8 @@ export function evaluateNearReady(i: NearReadyInput) {
     ![...d.findings, ...d.documents.flatMap((doc) => doc.analysis?.findings ?? [])].some(
       (f) =>
         ["blocker", "warning"].includes(f.severity) &&
-        !["document.unchecked", "practice.provisional_year"].includes(f.code),
+        f.code !== "document.unchecked" &&
+        !isReminderFinding(f.code),
     ),
     "rule_issues",
   );

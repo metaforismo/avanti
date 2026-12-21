@@ -33,6 +33,7 @@ export const ro: M = {
     understoodTitle: "Asta am înțeles",
     understoodHint: "Devine răspuns doar când confirmi.",
     confirmAll: "Da, e corect",
+    accountTypes: { deposit: "cont sau card", investment: "investiții", unknown: "altul" },
     confirmOne: "Confirmă",
     fix: "Corectează",
     drop: "Nu e corect",
@@ -91,7 +92,7 @@ export const ro: M = {
   start: {
     pageTitle: "Pregătește-ți cererea",
     title: "Să pregătim împreună cererea ta",
-    lead: "Răspunde la câteva întrebări și încarcă documentele de pe telefon. Când ajungi la ghișeu, totul este gata.",
+    lead: "Răspunde la întrebări și încarcă documentele de pe telefon. Când ajungi la ghișeu, totul este gata.",
     chooseLanguage: "În ce limbă preferi?",
     privacy:
       "Răspunsurile și documentele tale servesc doar la pregătirea cererii și sunt trimise către {org}.",
@@ -106,9 +107,16 @@ export const ro: M = {
     officeNotFoundHint:
       "Linkul poate fi incomplet: scanează din nou codul QR sau cere un link nou la ghișeu.",
     noAccount: "Nu trebuie să te înregistrezi.",
-    time: "Aproximativ 10 minute. Poți să te oprești și să continui când vrei.",
+    time: "Durata depinde de familie. Poți să te oprești și să continui când vrei.",
     aiNotice:
       "Te ghidează un asistent automat bazat pe inteligență artificială. Un operator CAF verifică totul înainte de a se ocupa de cerere.",
+    keepHandy: "Ține la îndemână",
+    keepHandyItems: [
+      "Actul de identitate",
+      "Cardurile de sănătate (tessera sanitaria) ale familiei",
+      "CU sau alte venituri",
+      "Extrase de cont sau aplicația băncii",
+    ],
   },
   need: {
     title: "Ce trebuie să faci?",

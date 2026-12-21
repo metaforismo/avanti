@@ -84,7 +84,7 @@ export function MfaSetupFlow({
     } catch (err) {
       setFormError(
         err instanceof ApiRequestError && err.status === 401
-          ? "Il codice non corrisponde. Controlla che l'ora del telefono sia automatica e usa il codice che vedi adesso."
+          ? "Il codice non corrisponde. Controlla che l’ora del telefono sia automatica e usa il codice che vedi adesso."
           : message(err, "Attivazione non riuscita. Riprova."),
       );
       (form.elements.namedItem("code") as HTMLInputElement | null)?.select();
@@ -104,7 +104,7 @@ export function MfaSetupFlow({
       <form onSubmit={start} noValidate className="grid max-w-md gap-4">
         <Field
           label="La tua password"
-          hint="La chiediamo di nuovo perché questa impostazione protegge l'accesso."
+          hint="La chiediamo di nuovo perché questa impostazione protegge l’accesso."
           error={error}
         >
           {(p) => (
@@ -139,18 +139,18 @@ export function MfaSetupFlow({
           <div className="grid justify-items-center md:justify-items-start">
             <QrCode
               value={step.setup.otpauthUri}
-              label="Codice QR da inquadrare con l'app di autenticazione"
+              label="Codice QR da inquadrare con l’app di autenticazione"
               className="size-48 overflow-hidden rounded-md border border-line [&_svg]:size-full"
             />
           </div>
           <div className="grid gap-3">
             <p>
-              <strong>1.</strong> Apri l&apos;app di autenticazione sul telefono (per esempio Google
+              <strong>1.</strong> Apri l’app di autenticazione sul telefono (per esempio Google
               Authenticator, Microsoft Authenticator o Aegis) e inquadra il codice QR.
             </p>
             <details className="text-sm text-ink-2">
               <summary className="cursor-pointer text-stamp">Non puoi inquadrarlo?</summary>
-              <p className="mt-2">Nell&apos;app scegli «Inserisci una chiave» e scrivi:</p>
+              <p className="mt-2">Nell’app scegli «Inserisci una chiave» e scrivi:</p>
               <p
                 translate="no"
                 className="font-code mt-2 w-fit rounded-sm bg-sunk px-3 py-2 text-base tracking-wider text-ink select-all"
@@ -160,10 +160,10 @@ export function MfaSetupFlow({
               <p className="mt-2">Tipo: basato sul tempo. Nome account: la tua email.</p>
             </details>
             <p>
-              <strong>2.</strong> Scrivi qui il codice di 6 cifre che compare nell&apos;app.
+              <strong>2.</strong> Scrivi qui il codice di 6 cifre che compare nell’app.
             </p>
             <div className="max-w-xs">
-              <CodeField kind="totp" error={error} autoFocus label="Codice dell'app" />
+              <CodeField kind="totp" error={error} autoFocus label="Codice dell’app" />
             </div>
           </div>
         </div>

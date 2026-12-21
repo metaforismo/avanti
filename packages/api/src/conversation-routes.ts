@@ -1,4 +1,4 @@
-import { renewalPending } from "@avanti/core";
+import { readableAnswer, renewalPending } from "@avanti/core";
 import { appendConversationTurns, turnStillLatest } from "./conversation-messages";
 import { eq } from "drizzle-orm";
 import { cases, settings } from "@avanti/db";
@@ -11,7 +11,7 @@ import {
   type Language,
 } from "@avanti/contracts";
 import { deterministicReply, converseTask, outputViolations, type ConverseInput } from "@avanti/ai";
-import { applyValidatedAnswer, assertProposalCurrent } from "./citizen-turn";
+import { applyValidatedAnswer, assertProposalCurrent, toldHousehold } from "./citizen-turn";
 import { citizenView, audit, type CaseRow } from "./dossier";
 import {
   openQuestions,
@@ -20,6 +20,7 @@ import {
   mergeProposals,
   pendingProposals,
   confirmedContext,
+  inCatalogOrder,
 } from "./conversation-state";
 import { currentCitizenLink } from "./citizen-link";
 import { idempotent, remember, replayOf } from "./idempotency";
@@ -240,34 +241,34 @@ export function mountConversationRoutes(app: App, s: Services) {
           409,
           "Le proposte sono cambiate. Rileggi la conversazione.",
         );
-      let answers = current.answers;
       const confirmed = new Set(current.confirmedAnswers);
-      // Catalog order makes validation independent of the order of cards in the request.
       const accepted = pending.filter((p) => input.accept.some((a) => a.proposalId === p.id));
-      const order = openQuestions(current).map((q) => q.id);
-      accepted.sort((a, b) => order.indexOf(a.questionId) - order.indexOf(b.questionId));
       const confirmations: { questionId: string; text: string }[] = [];
-      for (const proposal of accepted) {
+      // Catalog order makes validation independent of the order of cards in the request; a line
+      // whose question closed with a dropped one (a bank without its accounts) is left out.
+      const answers = inCatalogOrder(current, accepted, current.language, (proposal, q, before) => {
         const value =
           input.accept.find((a) => a.proposalId === proposal.id)!.value ?? proposal.value;
-        answers = applyValidatedAnswer(
+        let next = applyValidatedAnswer(
           current.practiceId!,
-          answers,
+          before,
           proposal.questionId,
           value,
           current.language,
           s.clock(),
         );
+        if (proposal.questionId === "household_count" && !Array.isArray(next.members))
+          next = {
+            ...next,
+            ...toldHousehold(proposal.evidence, current, next.household_count),
+          };
         confirmed.add(proposal.questionId);
-        const { readableAnswer, getQuestions } = await import("@avanti/core");
-        const q = getQuestions(current.practiceId!, current.answers, current.language).find(
-          (q) => q.id === proposal.questionId,
-        )!;
         confirmations.push({
           questionId: q.id,
-          text: readableAnswer(answers[q.id]!, q, current.language),
+          text: readableAnswer(next[q.id]!, q, current.language),
         });
-      }
+        return next;
+      });
       const remaining = pending.filter((p) => !ids.includes(p.id));
       const members = MemberInput.array().safeParse(answers.members);
       const editingQuestion =

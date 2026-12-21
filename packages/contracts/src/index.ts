@@ -805,6 +805,10 @@ export const DsuSource = z.discriminatedUnion("kind", [
     checklistItemId: Id.optional(),
   }),
   z.object({ kind: z.literal("caf") }),
+  /** Typed by the operator in the console (fiscal code, a relative's surname). */
+  z.object({ kind: z.literal("operator") }),
+  /** Read from the fiscal code: correct only if the code is, never a verification. */
+  z.object({ kind: z.literal("tax_code") }),
 ]);
 export type DsuSource = z.infer<typeof DsuSource>;
 
@@ -818,6 +822,8 @@ export const DsuRow = z
   .refine(
     (row) =>
       row.source.kind === "answer" ||
+      row.source.kind === "operator" ||
+      row.source.kind === "tax_code" ||
       (row.source.kind === "document" && row.source.operatorConfirmed)
         ? row.value !== null
         : row.value === null,
@@ -1117,6 +1123,23 @@ export const UpdateCaseRequest = z.object({
 });
 export type UpdateCaseRequest = z.infer<typeof UpdateCaseRequest>;
 
+/**
+ * PATCH /cases/:id/members/:memberId. The operator completes a member for the DSU: the fiscal
+ * code (check character verified by the API) and the surname. null removes the value.
+ */
+export const UpdateMemberRequest = z
+  .object({
+    /** Required by the API for writes; use updatedAt from the dossier and reload on 409. */
+    expectedUpdatedAt: IsoDateTime.optional(),
+    taxCode: SafeName.trim().max(40).nullable().optional(),
+    lastName: SafeName.trim().min(1).max(80).nullable().optional(),
+  })
+  .strict()
+  .refine((input) => input.taxCode !== undefined || input.lastName !== undefined, {
+    message: "Indica il codice fiscale o il cognome.",
+  });
+export type UpdateMemberRequest = z.infer<typeof UpdateMemberRequest>;
+
 export const ReviewChecklistItemRequest = z.object({
   /** Required by the API for writes; use updatedAt from the dossier and reload on 409. */
   expectedUpdatedAt: IsoDateTime.optional(),
@@ -1342,6 +1365,7 @@ export const AuditAction = z.enum([
   "case.reopened",
   "case.assigned",
   "case.note_updated",
+  "household.member_updated",
   "checklist.verified",
   "checklist.rejected",
   "checklist.waived",
@@ -1528,6 +1552,17 @@ export const UpdateSettingsRequest = OrganizationSettings.omit({
     citizenReminderDays: CitizenReminderDays.optional(),
   });
 export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequest>;
+
+/**
+ * The body of `PATCH /settings`: the fields to change and, in `expected`, the value each had when
+ * the client read it. The server refuses (409) a field someone else changed in the meantime
+ * instead of overwriting it. Optional: a client that does not send it keeps working, but cannot
+ * resume a suspended «quasi pronta».
+ */
+export const PatchSettingsRequest = UpdateSettingsRequest.extend({
+  expected: UpdateSettingsRequest.optional(),
+});
+export type PatchSettingsRequest = z.infer<typeof PatchSettingsRequest>;
 
 export const OperatorSummary = z.object({
   mfaEnabled: z.boolean().default(false),

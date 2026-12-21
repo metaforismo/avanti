@@ -24,6 +24,7 @@ describe("readQueueParams", () => {
       longestWaiting: true,
       erasure: true,
       q: "Rossi",
+      office: "",
     });
   });
 
@@ -37,6 +38,7 @@ describe("readQueueParams", () => {
         longestWaiting: false,
         erasure: false,
         q: "",
+        office: "",
       },
     );
   });
@@ -51,6 +53,11 @@ describe("readQueueParams", () => {
   it("sorts by waiting time only on the submitted tab", () => {
     expect(read("stato=closed&ordina=attesa").longestWaiting).toBe(false);
     expect(read("ordina=attesa").longestWaiting).toBe(true);
+  });
+
+  it("keeps the office as linked, cut to an id's length; the page checks it exists", () => {
+    expect(read("sportello=loreto").office).toBe("loreto");
+    expect(read(`sportello=${"x".repeat(80)}`).office).toHaveLength(64);
   });
 
   it("cuts an over-long search to what the API accepts", () => {
@@ -84,6 +91,15 @@ describe("queueApiPath", () => {
 
   it("lists the erasure requests in every status, whatever else the address had", () => {
     expect(queueApiPath(read("cancellazioni=1&stato=ready&q=Rossi"))).toBe(
+      "/api/cases?erasure=requested&limit=50",
+    );
+  });
+
+  it("narrows to one office, also in the erasure list only by its own rule", () => {
+    expect(queueApiPath(read("sportello=loreto&assegnatario=none"))).toBe(
+      "/api/cases?status=submitted&limit=50&officeId=loreto&assignee=none",
+    );
+    expect(queueApiPath(read("sportello=loreto&cancellazioni=1"))).toBe(
       "/api/cases?erasure=requested&limit=50",
     );
   });

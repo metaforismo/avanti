@@ -1,4 +1,4 @@
-import { RENEWAL_CONSENT_VERSIONS } from "@avanti/core";
+import { RENEWAL_CONSENT_VERSIONS, type DsuContext } from "@avanti/core";
 import { nearReadyView, type NearReadyViewData } from "./near-ready-view";
 import { conversationState } from "./conversation-state";
 import { copilotDossier } from "./copilot-context";
@@ -24,6 +24,7 @@ import {
   AssistantTurn,
   type CaseDossier,
   type CitizenCase,
+  type MemberInput,
   type DocumentSummary,
   type Language,
 } from "@avanti/contracts";
@@ -35,6 +36,8 @@ import {
   buildHousehold,
   buildChecklist,
   buildDsuSheet,
+  calendarDate,
+  operatorLastNameKey,
   applyConfirmedPrefill,
   evaluateDossier,
   nextQuestion,
@@ -292,6 +295,25 @@ export async function loadViewData(
   return { organization, office, storedDocs, reviews, chat };
 }
 
+/**
+ * What the CAF added for the DSU (fiscal codes, the marker of a surname it typed) stays out of
+ * the link: whoever holds it does not read relatives' codes, and storeMemberIds keeps them.
+ */
+function citizenAnswers(answers: CaseRow["answers"]): CaseRow["answers"] {
+  const visible: CaseRow["answers"] = {};
+  for (const [key, value] of Object.entries(answers)) {
+    if (key.startsWith(operatorLastNameKey(""))) continue;
+    visible[key] =
+      key === "members" && Array.isArray(value)
+        ? (value as MemberInput[]).map((member) => {
+            if (!member || typeof member !== "object") return member;
+            const { taxCode: _taxCode, ...rest } = member;
+            return rest;
+          })
+        : value;
+  }
+  return visible;
+}
 export async function citizenView(
   db: Database,
   row: CaseRow,
@@ -330,7 +352,7 @@ export async function citizenView(
     office: office ? officeView(office) : null,
     progress: evaluation.progress,
     nextQuestion: question,
-    answers: row.answers,
+    answers: operatorView ? row.answers : citizenAnswers(row.answers),
     answered: renewalPending(row.answers)
       ? []
       : answeredQuestions(
@@ -342,7 +364,9 @@ export async function citizenView(
     contact: CitizenContact.safeParse(row.contact).success
       ? CitizenContact.parse(row.contact)
       : null,
-    household,
+    household: operatorView
+      ? household
+      : household.map(({ taxCode: _taxCode, ...member }) => member),
     checklist,
     documents: docViews,
     renewal: row.renewalYear
@@ -408,6 +432,18 @@ export async function citizenView(
       await citizenMayDelete(db, row),
     ),
   };
+}
+/** The cadastral table is large: load it on the first sheet that has a fiscal code. */
+let birthPlaces: Promise<DsuContext["birthPlace"]> | undefined;
+function birthPlaceLookup() {
+  birthPlaces ??= import("@avanti/core/codici-catastali").then(
+    (module) => module.lookupBirthPlace,
+    (error: unknown) => {
+      birthPlaces = undefined;
+      throw error;
+    },
+  );
+  return birthPlaces;
 }
 export async function dossierView(
   db: Database,
@@ -485,6 +521,13 @@ export async function dossierView(
       view.household,
       view.checklist,
       view.documents,
+      {
+        contact: row.contact,
+        today: calendarDate(now),
+        birthPlace: view.household.some((member) => member.taxCode)
+          ? await birthPlaceLookup()
+          : undefined,
+      },
     ),
     findings: view.findings,
     messages: view.messages,

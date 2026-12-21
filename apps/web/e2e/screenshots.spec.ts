@@ -49,7 +49,7 @@ test("landing", async ({ page }) => {
 test("citizen flow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/s/demo-milano-centro");
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   await page.screenshot({ path: `${OUT}/cittadino-ingresso.png` });
   await page.getByRole("button", { name: "Inizia" }).click();
   await page.waitForURL(/\/pratica\//);

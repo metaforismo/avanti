@@ -25,7 +25,10 @@ export function ProposalsCard({
   onConfirm: (accept: string[], reject: string[]) => void;
 }) {
   const [dropped, setDropped] = useState<string[]>([]);
-  const kept = proposals.filter((p) => !dropped.includes(p.id));
+  const { lines, details } = foldAccounts(proposals);
+  // A line dropped takes the bank and type of its accounts with it.
+  const droppedIds = dropped.flatMap((id) => [id, ...(details.get(id) ?? []).map((p) => p.id)]);
+  const kept = proposals.filter((p) => !droppedIds.includes(p.id));
   if (proposals.length === 0) return null;
   // A quote helps only when it points at a few words. The first story is quoted whole for every
   // fact drawn from it, and it is already on screen just above.
@@ -48,8 +51,9 @@ export function ProposalsCard({
         {m.conversation.understoodHint}
       </p>
       <ul className="mt-2 divide-y divide-line">
-        {proposals.map((proposal) => {
+        {lines.map((proposal) => {
           const isDropped = dropped.includes(proposal.id);
+          const accounts = details.get(proposal.id) ?? [];
           return (
             <li key={proposal.id} className="flex items-start gap-2 py-2">
               <div
@@ -64,7 +68,20 @@ export function ProposalsCard({
                 {/* bdi, not dir=auto on the line: a bare number would align it to the left in RTL. */}
                 <p className="text-[1.0625rem] font-semibold break-words">
                   <bdi>{isDropped ? <s>{proposal.display}</s> : proposal.display}</bdi>
+                  {accounts.length > 0 && (
+                    <span className="text-[0.9375rem] font-normal text-ink-2">
+                      {" · "}
+                      {accountSummaries(accounts, m).map((summary, index) => (
+                        <span key={summary.key}>
+                          {index > 0 && ", "}
+                          <bdi className="font-semibold text-ink">{summary.bank}</bdi>
+                          {summary.type && ` (${summary.type})`}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </p>
+
                 {/* The citizen's words on their own line, in their own direction: inline in an
                     Arabic sentence an Italian quote broke across the label. */}
                 {showEvidence(proposal) && (
@@ -110,7 +127,7 @@ export function ProposalsCard({
         onClick={() =>
           onConfirm(
             kept.map((p) => p.id),
-            dropped,
+            droppedIds,
           )
         }
       >
@@ -119,4 +136,44 @@ export function ProposalsCard({
       </Button>
     </section>
   );
+}
+
+const ACCOUNT_DETAIL = /^account_(bank|type)_(\d+)$/;
+
+/**
+ * Bank and type of each account told in the story sit under the number of accounts, one short
+ * line per account instead of two cards' worth of questions: at 320 px the key stays in reach.
+ */
+function foldAccounts(proposals: Proposal[]) {
+  const count = proposals.find((p) => p.questionId === "accounts_count");
+  const folded = count ? proposals.filter((p) => ACCOUNT_DETAIL.test(p.questionId)) : [];
+  return {
+    lines: proposals.filter((p) => !folded.includes(p)),
+    details: new Map(count && folded.length ? [[count.id, folded]] : []),
+  };
+}
+
+function accountSummaries(details: Proposal[], m: Widen<CitizenMessages>) {
+  const byIndex = new Map<string, { bank?: string; type?: string }>();
+  for (const p of details) {
+    const [, field, index] = ACCOUNT_DETAIL.exec(p.questionId)!;
+    const entry = byIndex.get(index!) ?? {};
+    // The type in two words: the long option label is for the question, not for a recap.
+    entry[field as "bank" | "type"] =
+      field !== "type"
+        ? p.display
+        : p.value === "deposit" || p.value === "investment"
+          ? m.conversation.accountTypes[p.value]
+          : p.value === "other"
+            ? m.conversation.accountTypes.unknown
+            : p.display;
+    byIndex.set(index!, entry);
+  }
+  return [...byIndex.entries()]
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([key, { bank, type }]) => ({
+      key,
+      bank: bank ?? type ?? "",
+      type: bank ? type : undefined,
+    }));
 }

@@ -32,18 +32,46 @@ const method = [
   "Tempi: medie degli intervalli creazione-primo invio e inizio revisione-ultimo pronto registrato nel periodo sulla coorte. Includono pause e attese; non sono minuti attivi del cittadino o lavoro netto dell'operatore. Le revisioni prive di durata registrata sono escluse: il timestamp mutabile della pratica non ricostruisce un vecchio inizio revisione.",
   "Baseline: minuti manuali dichiarati nelle impostazioni attuali del CAF, comuni agli sportelli. Campione, periodo, completezza verificata e timer attivi con assistenza e copia nel gestionale non sono registrati. Nessuna differenza fra baseline e tempi di calendario dimostra risparmio netto.",
   "Soglie operative: 5 minuti netti risparmiati, +15 punti di completezza verificata, 70% consegne/avvii. Minimo 50 casi per gruppo e 50 nel confronto, proposto dal playbook; non garantisce significatività statistica. Per la conversione servono 50 avvii e periodo concluso. Nessun arrotondamento prima della decisione.",
-  "Lingue e tipi: distribuzione degli avvii secondo la lingua e il tipo attualmente salvati; tipo non classificato incluso. Non è lo storico dei cambi di lingua.",
-  "Riservatezza: conteggi positivi inferiori a 5 sono <5. null indica dato non misurato o oscurato; le altre celle di una distribuzione e i totali ricostruibili sono oscurati. Quote con numeratore o complemento piccolo e tempi con meno di 5 osservazioni sono oscurati. Zero resta zero. Il minimo di 50 è pubblico, non è un conteggio di cittadini.",
+  "Lingue e tipi: distribuzione degli avvii secondo la lingua e il tipo attualmente salvati; tipo non classificato incluso. Non è lo storico dei cambi di lingua. Lingue e tipi con meno di 5 avvii in un gruppo sono accorpati in «altre» (null nella riga, uguale in ogni sportello e nel totale); se «altre» avrebbe meno di 5 avvii vi si aggiunge la voce visibile più piccola. Avvii meno righe visibili danno il conteggio di «altre», zero o almeno 5.",
+  "Riservatezza: conteggi positivi inferiori a 5 sono <5. null indica dato non misurato, oscurato o accorpato in «altre»; i totali ricostruibili sono oscurati. Quote con numeratore o complemento piccolo e tempi con meno di 5 osservazioni sono oscurati. Zero resta zero. Il minimo di 50 è pubblico, non è un conteggio di cittadini.",
   "Limiti: solo dati ancora conservati in Avanti alla generazione, osservati fino al minore fra fine periodo e ora di generazione; cancellazioni e retention riducono la coorte. Periodi futuri o incompleti non producono un esito di conversione. Confronti fra esportazioni sovrapposte richiedono cautela: la soppressione delle celle non garantisce anonimato contro interrogazioni ripetute.",
 ];
 
-function partition<K extends string | null>(values: K[]) {
+function tally<K>(values: K[]) {
   const groups = new Map<K, number>();
   for (const key of values) groups.set(key, (groups.get(key) ?? 0) + 1);
-  const suppress = [...groups.values()].some(small);
-  return [...groups]
+  return groups;
+}
+/**
+ * Keys pooled into «altre» before anything else is hidden, so a pilot with one language
+ * of 1–4 cases keeps its totals. The set is the same in every office and in the total: a key
+ * visible in one and hidden in another would be recovered by subtraction. A group whose «altre»
+ * would itself be under 5 also gives up its smallest visible key, until no group is left small.
+ */
+export function pooledKeys<K>(groups: K[][]): Set<K> {
+  const tallies = groups.map(tally);
+  const hidden = new Set<K>();
+  for (const counts of tallies) for (const [key, n] of counts) if (small(n)) hidden.add(key);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const counts of tallies) {
+      const rest = [...counts].reduce((sum, [key, n]) => sum + (hidden.has(key) ? n : 0), 0);
+      if (!small(rest)) continue;
+      const [next] = [...counts]
+        .filter(([key]) => !hidden.has(key))
+        .sort(([a, n], [b, m]) => n - m || String(a).localeCompare(String(b)));
+      // Nothing left to add: the whole group is under 5 and its count is «<5» anyway.
+      if (!next) continue;
+      hidden.add(next[0]);
+      changed = true;
+    }
+  }
+  return hidden;
+}
+function partition<K extends string | null>(values: K[], hidden: Set<K>, suppress: boolean) {
+  return [...tally(values)]
     .sort(([a], [b]) => String(a).localeCompare(String(b)))
-    .map(([key, n]) => ({ key, count: count(n, suppress) }));
+    .map(([key, n]) => ({ key, count: hidden.has(key) ? null : count(n, suppress) }));
 }
 function summary(label: string, values: number[], suppress: boolean) {
   return {
@@ -59,6 +87,7 @@ function group(
   events: MetricEvent[],
   end: number,
   periodFinished: boolean,
+  hidden: { languages: Set<Language>; practices: Set<PracticeId | null> },
   suppress = false,
 ): PilotReportGroup {
   const delivered = rows.filter((r) => r.submittedAt !== null && Date.parse(r.submittedAt) < end);
@@ -177,16 +206,16 @@ function group(
         ),
       },
     ],
-    byLanguage: partition<Language>(rows.map((r) => r.language)).map(({ key, count: n }) => ({
-      language: key,
-      count: suppress && typeof n === "number" && n > 0 ? null : n,
-    })),
-    byPractice: partition<PracticeId | null>(rows.map((r) => r.practiceId)).map(
-      ({ key, count: n }) => ({
-        practiceId: key,
-        count: suppress && typeof n === "number" && n > 0 ? null : n,
-      }),
-    ),
+    byLanguage: partition(
+      rows.map((r) => r.language),
+      hidden.languages,
+      suppress,
+    ).map(({ key, count: n }) => ({ language: key, count: n })),
+    byPractice: partition(
+      rows.map((r) => r.practiceId),
+      hidden.practices,
+      suppress,
+    ).map(({ key, count: n }) => ({ practiceId: key, count: n })),
     thresholds: [
       threshold(
         "net_minutes_saved",
@@ -246,26 +275,28 @@ export function calculatePilotReport(
     bucket.push(event);
     eventsByOffice.set(officeId, bucket);
   }
-  const groups = offices
-    .filter((o) => !q.office || o.id === q.office)
-    .map((o) =>
-      group(
-        o,
-        rowsByOffice.get(o.id) ?? [],
-        eventsByOffice.get(o.id) ?? [],
-        observedEnd,
-        now >= end,
-      ),
-    );
-  // A total and other offices must not reveal a suppressed office by subtraction (including weighted means).
+  const selected = offices.filter((o) => !q.office || o.id === q.office);
+  const officeRows = selected.map((o) => rowsByOffice.get(o.id) ?? []);
+  const hidden = {
+    languages: pooledKeys([cohort, ...officeRows].map((rows) => rows.map((r) => r.language))),
+    practices: pooledKeys([cohort, ...officeRows].map((rows) => rows.map((r) => r.practiceId))),
+  };
+  const groups = selected.map((o, i) =>
+    group(o, officeRows[i]!, eventsByOffice.get(o.id) ?? [], observedEnd, now >= end, hidden),
+  );
+  // A total and other offices must not reveal a suppressed office by subtraction (including
+  // weighted means). Pooled languages and types are safe: the set is shared by every group.
+  //
+  // DA DECIDERE (fondatore, P7): il CAF è titolare dei dati. Oggi il rapporto a schermo, letto
+  // solo dagli amministratori, sopprime come quello da condividere. In alternativa la
+  // soppressione potrebbe valere solo per l'export PDF/CSV, con i conteggi esatti a schermo:
+  // servirebbe una seconda forma del contratto (`PilotCount` rifiuta 1–4), quindi non è qui.
   const sensitive = groups.some(
     (g) =>
       JSON.stringify(g).includes('"<5"') ||
       g.deliveries === null ||
       g.completeness.sample === null ||
-      g.times.some((t) => t.sample === null) ||
-      g.byLanguage.some((v) => v.count === null) ||
-      g.byPractice.some((v) => v.count === null),
+      g.times.some((t) => t.sample === null),
   );
   return PilotReport.parse({
     version: 1,
@@ -286,7 +317,7 @@ export function calculatePilotReport(
         "Baseline manuale dichiarata dal CAF nelle impostazioni attuali; campione e periodo non registrati",
     },
     method,
-    total: group(null, cohort, cohortEvents, observedEnd, now >= end, sensitive),
+    total: group(null, cohort, cohortEvents, observedEnd, now >= end, hidden, sensitive),
     offices: groups,
   });
 }

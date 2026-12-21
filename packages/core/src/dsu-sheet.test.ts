@@ -1,7 +1,15 @@
 import { DsuRow, DsuSheet, type DocumentSummary, type Member } from "@avanti/contracts";
 import { describe, expect, it } from "vitest";
 import { buildChecklist } from "./checklist";
-import { buildDsuSheet, formatDsuAmount, formatDsuDate } from "./dsu-sheet";
+import {
+  buildDsuSheet,
+  formatDsuAmount,
+  formatDsuDate,
+  operatorLastNameKey,
+  type DsuContext,
+} from "./dsu-sheet";
+import { taxCodeCheckCharacter } from "./codice-fiscale";
+import { lookupBirthPlace } from "./codici-catastali";
 import type { Answers } from "./catalog";
 
 const applicant: Member = {
@@ -409,5 +417,171 @@ describe("DSU formatting", () => {
     expect(formatDsuAmount(1234.567)).toBe("1234,57");
     for (const value of [NaN, Infinity, -1, Number.MAX_SAFE_INTEGER])
       expect(formatDsuAmount(value)).toBeNull();
+  });
+});
+
+describe("DSU sheet with what Avanti already knows", () => {
+  const withCheck = (first15: string) => first15 + taxCodeCheckCharacter(first15);
+  // Ada Esempio, born in Rome on 1 January 1980; Carlo, born in the United States in 1978.
+  const adaCode = withCheck("SMPDAA80A41H501");
+  const carloCode = withCheck("RSSCRL78C12Z404");
+  const context: DsuContext = {
+    today: "2026-12-02",
+    contact: {
+      firstName: "Ada",
+      lastName: "Esempio",
+      phone: "3331234567",
+      email: "ada@example.it",
+    },
+    birthPlace: lookupBirthPlace,
+  };
+  const rows = (sheet: ReturnType<typeof buildDsuSheet>, quadro: string, memberId: string) =>
+    Object.fromEntries(
+      sheet!.sections
+        .filter((section) => section.quadro === quadro && section.memberId === memberId)
+        .flatMap((section) => section.rows)
+        .map((row) => [row.label, row]),
+    );
+  const build = (household: Member[], extra: Answers = {}, ctx: DsuContext | undefined = context) =>
+    DsuSheet.parse(
+      buildDsuSheet("isee_ordinario", { members: household, ...extra }, household, [], [], ctx),
+    );
+
+  it("fills the applicant's phone and e-mail from the contact, as the citizen's answer", () => {
+    const fc1 = rows(build([applicant, spouse]), "FC1", applicant.id);
+    expect(fc1["Telefono (facoltativo)"]).toEqual({
+      label: "Telefono (facoltativo)",
+      value: "3331234567",
+      source: { kind: "answer", questionId: "contact" },
+    });
+    expect(fc1["E-mail (facoltativa)"]?.value).toBe("ada@example.it");
+    // Only the applicant's quadro: a relative is not reached at the sender's number.
+    expect(
+      rows(build([applicant, spouse]), "FC1", spouse.id)["E-mail (facoltativa)"]?.source,
+    ).toEqual({ kind: "missing" });
+  });
+
+  it("flags a contact left by someone with another name, and leaves it out without context", () => {
+    const other = build(
+      [applicant],
+      {},
+      { ...context, contact: { firstName: "Bruno", email: "b@example.it" } },
+    );
+    expect(rows(other, "FC1", applicant.id)["E-mail (facoltativa)"]?.note).toMatch(/conferma/);
+    const none = DsuSheet.parse(
+      buildDsuSheet("isee_ordinario", { members: [applicant] }, [applicant], [], []),
+    );
+    expect(rows(none, "FC1", applicant.id)["E-mail (facoltativa)"]?.value).toBeNull();
+  });
+
+  it("takes the applicant's surname from the contact only when the first names agree", () => {
+    const noSurname = { ...applicant, lastName: undefined };
+    expect(rows(build([noSurname]), "A", applicant.id).Cognome).toMatchObject({
+      value: "Esempio",
+      source: { kind: "answer", questionId: "contact" },
+    });
+    const stranger = build(
+      [noSurname],
+      {},
+      { ...context, contact: { firstName: "Bruno", lastName: "Altro" } },
+    );
+    expect(rows(stranger, "A", applicant.id).Cognome?.value).toBeNull();
+  });
+
+  it("derives birth date, place and sex from a valid fiscal code, marked as derived", () => {
+    const sheet = build([
+      { ...applicant, taxCode: adaCode },
+      { ...spouse, lastName: "Rossi", taxCode: carloCode, birthYear: 1978 },
+    ]);
+    const ada = rows(sheet, "A", applicant.id);
+    expect(ada["Codice fiscale"]).toEqual({
+      label: "Codice fiscale",
+      value: adaCode,
+      source: { kind: "operator" },
+    });
+    expect(ada["Data di nascita"]).toEqual({
+      label: "Data di nascita",
+      value: "01/01/1980",
+      source: { kind: "tax_code" },
+    });
+    expect(ada["Comune o Stato estero di nascita"]?.value).toBe("ROMA (RM)");
+    expect(ada.Sesso?.value).toBe("F");
+    const carlo = rows(sheet, "A", spouse.id);
+    expect(carlo["Comune o Stato estero di nascita"]?.value).toBe("STATI UNITI D'AMERICA");
+    expect(carlo.Sesso?.value).toBe("M");
+    expect(rows(sheet, "FC1", spouse.id)["Codice fiscale"]?.value).toBe(carloCode);
+  });
+
+  it("warns when the citizen's data and the code disagree, without blocking the values", () => {
+    const sheet = build([{ ...applicant, firstName: "Ida", birthYear: 1981, taxCode: adaCode }]);
+    const ada = rows(sheet, "A", applicant.id);
+    expect(ada["Codice fiscale"]?.note).toMatch(/non corrispondono al nome indicato/);
+    expect(ada["Data di nascita"]).toMatchObject({
+      value: "01/01/1980",
+      note: "Il cittadino ha indicato 1981: controlla sul documento.",
+    });
+    const both = rows(
+      build([{ ...applicant, lastName: "Bianchi", firstName: "Ida", taxCode: adaCode }]),
+      "A",
+      applicant.id,
+    );
+    expect(both["Codice fiscale"]?.note).toMatch(/a nome e cognome indicati/);
+  });
+
+  it("keeps a code with a wrong check character out of every derived field", () => {
+    const wrong = adaCode.slice(0, 15) + (adaCode[15] === "A" ? "B" : "A");
+    const ada = rows(build([{ ...applicant, taxCode: wrong }]), "A", applicant.id);
+    expect(ada["Codice fiscale"]).toMatchObject({
+      value: null,
+      source: { kind: "missing" },
+      note: "Il codice fiscale non torna: controlla l'ultima lettera.",
+    });
+    for (const label of ["Data di nascita", "Comune o Stato estero di nascita", "Sesso"])
+      expect(ada[label]?.value).toBeNull();
+  });
+
+  it("says when the birth place is not in the table instead of guessing", () => {
+    const ceasedState = withCheck("SMPDAA80A41Z118");
+    const ada = rows(build([{ ...applicant, taxCode: ceasedState }]), "A", applicant.id);
+    expect(ada["Comune o Stato estero di nascita"]).toMatchObject({
+      value: null,
+      note: expect.stringMatching(/Stato estero non presente/),
+    });
+    expect(ada["Data di nascita"]?.value).toBe("01/01/1980");
+    // A renamed comune: the name at birth, with today's name in the note.
+    const biscari = rows(
+      build([{ ...applicant, birthYear: 1930, taxCode: withCheck("SMPDAA30A41A014") }]),
+      "A",
+      applicant.id,
+    );
+    expect(biscari["Comune o Stato estero di nascita"]).toMatchObject({
+      value: "BISCARI (RG)",
+      note: expect.stringMatching(/Oggi si chiama ACATE/),
+    });
+  });
+
+  it("labels a surname typed by the operator as such, until the citizen changes it", () => {
+    const typed = { ...spouse, lastName: "Rossi" };
+    const byOperator = build([applicant, typed], { [operatorLastNameKey(spouse.id)]: "Rossi" });
+    expect(rows(byOperator, "A", spouse.id).Cognome?.source).toEqual({ kind: "operator" });
+    const changed = build([applicant, { ...typed, lastName: "Russo" }], {
+      [operatorLastNameKey(spouse.id)]: "Rossi",
+    });
+    expect(rows(changed, "A", spouse.id).Cognome?.source).toEqual({
+      kind: "answer",
+      questionId: "members",
+    });
+  });
+
+  it("accepts values only from answers, the operator, the code or confirmed documents", () => {
+    expect(
+      DsuRow.safeParse({ label: "Sesso", value: "F", source: { kind: "tax_code" } }).success,
+    ).toBe(true);
+    expect(
+      DsuRow.safeParse({ label: "Sesso", value: null, source: { kind: "tax_code" } }).success,
+    ).toBe(false);
+    expect(
+      DsuRow.safeParse({ label: "CF", value: null, source: { kind: "operator" } }).success,
+    ).toBe(false);
   });
 });

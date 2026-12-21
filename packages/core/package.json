@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./codice-fiscale": "./src/codice-fiscale.ts",
+    "./codici-catastali": "./src/codici-catastali.ts",
     "./demo-stories": "./src/demo-stories.ts",
     "./document-archive": "./src/document-archive.ts",
     "./plural": "./src/plural.ts",

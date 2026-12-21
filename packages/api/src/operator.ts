@@ -23,7 +23,16 @@ import {
   gte,
   inArray,
 } from "drizzle-orm";
-import { queueWaitCutoff, queueWaitDays, withRequestLabels } from "@avanti/core";
+import {
+  buildHousehold,
+  calendarDate,
+  operatorLastNameKey,
+  parseTaxCode,
+  queueWaitCutoff,
+  queueWaitDays,
+  taxCodeErrors,
+  withRequestLabels,
+} from "@avanti/core";
 import { enqueueCitizen, scheduleNotificationDelivery } from "./notifications";
 import { observeAi } from "./operational-telemetry";
 import {
@@ -41,6 +50,8 @@ import {
   CaseListQuery,
   CreateCaseRequest,
   UpdateCaseRequest,
+  UpdateMemberRequest,
+  MemberInput,
   ReviewChecklistItemRequest,
   RequestFromCitizenRequest,
   ExportFormat,
@@ -475,6 +486,65 @@ export function mountOperatorRoutes(app: App, s: Services) {
       return updated;
     });
     scheduleNotificationDelivery(s, notificationId);
+    return c.json(await dossierView(s.db, row, s.clock(), operator.id, profile));
+  });
+  // The operator completes a member for the DSU. The fiscal code is personal data: it is
+  // validated here, stored in the household answer and never written to logs or the audit.
+  app.patch("/cases/:id/members/:memberId", async (c) => {
+    const { expectedUpdatedAt, ...input } = await body(c, UpdateMemberRequest);
+    const id = parse(Id, c.req.param("id"));
+    const memberId = parse(Id, c.req.param("memberId"));
+    const operator = c.get("operator");
+    const row = await s.db.transaction(async (tx) => {
+      await lockOperatorAccess(tx, c, s);
+      const current = await caseById(tx, id, operator.organizationId, true);
+      assertCaseVersion(current, expectedUpdatedAt);
+      if (current.status === "closed")
+        throw new ApiFailure("conflict", 409, "La pratica è chiusa: riaprila per modificarla.");
+      const household = buildHousehold(current.answers);
+      const stored = Array.isArray(current.answers.members) ? current.answers.members : [];
+      // buildHousehold skips entries that no longer parse: map its ids back to stored positions.
+      let valid = -1;
+      const position = stored.findIndex(
+        (entry) => MemberInput.safeParse(entry).success && household[++valid]?.id === memberId,
+      );
+      const original = MemberInput.safeParse(stored[position]);
+      if (position < 0 || !original.success) throw notFound();
+      const now = s.clock();
+      const member: MemberInput = { ...original.data };
+      if (input.taxCode === null) delete member.taxCode;
+      else if (input.taxCode !== undefined) {
+        const result = parseTaxCode(input.taxCode, calendarDate(now), member.birthYear);
+        if (!result.ok)
+          throw new ApiFailure("bad_request", 400, taxCodeErrors[result.error], {
+            taxCode: taxCodeErrors[result.error],
+          });
+        member.taxCode = result.data.code;
+      }
+      const answers = { ...current.answers };
+      if (input.lastName === null) {
+        delete member.lastName;
+        delete answers[operatorLastNameKey(memberId)];
+      } else if (input.lastName !== undefined) {
+        member.lastName = input.lastName;
+        answers[operatorLastNameKey(memberId)] = input.lastName;
+      }
+      answers.members = stored.map((entry, index) =>
+        index === position ? MemberInput.parse(member) : entry,
+      ) as MemberInput[];
+      await markOperatorWork(tx);
+      const [updated] = await tx
+        .update(cases)
+        .set({ answers, updatedAt: nextCaseUpdate(current, now) })
+        .where(and(eq(cases.id, current.id), eq(cases.organizationId, operator.organizationId)))
+        .returning();
+      if (!updated) throw notFound();
+      await audit(tx, updated, "operator", "household.member_updated", now, operator.id, {
+        taxCode: input.taxCode !== undefined,
+        lastName: input.lastName !== undefined,
+      });
+      return updated;
+    });
     return c.json(await dossierView(s.db, row, s.clock(), operator.id, profile));
   });
   app.post("/cases/:id/checklist/:itemId/review", async (c) => {

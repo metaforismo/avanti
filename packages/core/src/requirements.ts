@@ -101,6 +101,17 @@ const sources = {
     "من الجهة المصدرة. أحضر القرار الرسمي كاملًا؛ يراجع CAF الحالة دون طلب تشخيصات إضافية.",
     "যে কর্তৃপক্ষ দিয়েছে সেখান থেকে। সম্পূর্ণ সরকারি সিদ্ধান্ত দিন; CAF অতিরিক্ত রোগনির্ণয় চাইবে না।",
   ],
+  // MB.2 quadro D asks for the other parent's details and any court orders (dsu-prospetto.md).
+  otherParent: [
+    "Porta nome, cognome e codice fiscale dell’altro genitore e, se ci sono, i provvedimenti del giudice su separazione, affidamento o mantenimento. Il CAF valuta se e come indicarlo nella DSU.",
+    "Bring the other parent’s name, surname and tax code and, if any, court orders on separation, custody or maintenance. The CAF decides whether and how to include them in the DSU.",
+    "Apportez les nom, prénom et code fiscal de l’autre parent et, s’il y en a, les décisions du juge sur la séparation, la garde ou la pension. Le CAF décide s’il faut l’indiquer dans la DSU et comment.",
+    "Trae nombre, apellido y código fiscal del otro progenitor y, si las hay, las resoluciones del juez sobre separación, custodia o manutención. El CAF decide si se indica en la DSU y cómo.",
+    "Adu numele, prenumele și codul fiscal al celuilalt părinte și, dacă există, hotărârile judecătorului privind separarea, custodia sau pensia de întreținere. CAF decide dacă și cum se trece în DSU.",
+    "Принесіть ім’я, прізвище та податковий код іншого з батьків і, якщо є, рішення суду щодо окремого проживання, опіки чи аліментів. CAF вирішить, чи і як зазначити це в DSU.",
+    "أحضر اسم الوالد الآخر ولقبه ورمزه الضريبي، وإن وُجدت، قرارات القاضي بشأن الانفصال أو الحضانة أو النفقة. يقرر CAF إن كان يجب ذكره في DSU وكيف.",
+    "অন্য বাবা বা মায়ের নাম, পদবি ও কর কোড আনুন, আর থাকলে বিচ্ছেদ, হেফাজত বা ভরণপোষণ নিয়ে আদালতের সিদ্ধান্ত। DSU-তে কীভাবে দেখাতে হবে, CAF ঠিক করবে।",
+  ],
   professional: [
     "Chiedi al commercialista o usa i documenti contabili. Il CAF verifica quali dati dell’attività servono per la DSU.",
     "Ask your accountant or use your business records. The CAF checks which business data DSU needs.",
@@ -351,7 +362,7 @@ export const requirements = {
       "والد يعيش في مكان آخر: يتحقق CAF من الحالة",
       "আলাদা থাকা বাবা বা মা: CAF পরিস্থিতি যাচাই করবে",
     ],
-    "authority",
+    "otherParent",
   ),
   business: r(
     "business",

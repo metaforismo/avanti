@@ -96,7 +96,8 @@ test("a story Avanti cannot place keeps the citizen's words and offers the pract
 }) => {
   const token = await startCase(page);
   await page.goto(`/pratica/${token}`);
-  const story = "ISEE per l'assegno unico, vivo con mia moglie e due figli";
+  // Two needs side by side: «ISEE per l’assegno unico» is the ISEE (P1), this is a choice.
+  const story = "ISEE e assegno unico, vivo con mia moglie e due figli";
   const field = page.getByLabel("Cosa devi fare?");
   await field.fill(story);
   await page.getByRole("button", { name: "Continua" }).click();

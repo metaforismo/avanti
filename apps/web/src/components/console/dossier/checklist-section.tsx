@@ -94,7 +94,7 @@ export function ChecklistSection({
       />
       {readOnly && dossier.status === "intake" && (
         <p className="mt-2 text-sm text-ink-3">
-          Il cittadino sta ancora compilando: potrai verificare dopo l&apos;invio.
+          Il cittadino sta ancora compilando: potrai verificare dopo l’invio.
         </p>
       )}
 
@@ -147,7 +147,7 @@ const LONG_FINDING = 140;
 /** What the ZIP will hold, said before the download so nobody is surprised by what is missing. */
 function archiveSummary({ plan }: DossierActions["archive"]) {
   const parts = [
-    `${plural("it", plan.entries.length, { one: "{n} documento", other: "{n} documenti" })} in un file ZIP (${formatBytes(plan.totalBytes)}), nell'ordine del fascicolo`,
+    `${plural("it", plan.entries.length, { one: "{n} documento", other: "{n} documenti" })} in un file ZIP (${formatBytes(plan.totalBytes)}), nell’ordine del fascicolo`,
   ];
   if (plan.unverified)
     parts.push(
@@ -412,7 +412,7 @@ function ChecklistRow({
             name="note"
             autoFocus
             maxLength={500}
-            placeholder="es. Manca il retro della carta d'identità…"
+            placeholder="es. Manca il retro della carta d’identità…"
             className="h-9 min-w-0 flex-1 basis-64 rounded-sm bg-surface px-3 text-sm ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-stamp focus:outline-none"
           />
           <Button type="submit" size="sm" variant="danger" loading={busy}>
@@ -453,7 +453,7 @@ function recognition(doc: DocumentSummary) {
       }
     : {
         label: "incerto",
-        detail: `Tipo riconosciuto dall'AI con certezza ${Math.round(analysis.confidence * 100)}%: controlla a vista`,
+        detail: `Tipo riconosciuto dall’AI con certezza ${Math.round(analysis.confidence * 100)}%: controlla a vista`,
       };
 }
 

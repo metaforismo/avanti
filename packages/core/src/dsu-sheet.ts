@@ -1,5 +1,6 @@
 import type {
   ChecklistItem,
+  CitizenContact,
   DocumentSummary,
   DsuRow,
   DsuSection,
@@ -9,6 +10,31 @@ import type {
 } from "@avanti/contracts";
 import { boundedCount, referenceYearFor, type Answers } from "./catalog";
 import type { RequirementId } from "./requirements";
+import {
+  nameLetters,
+  parseTaxCode,
+  surnameLetters,
+  taxCodeErrors,
+  type TaxCodeData,
+} from "./codice-fiscale";
+import type { BirthPlace } from "./codici-catastali";
+
+/** What Avanti knows besides the answers. Without it the sheet reads only answers and documents. */
+export type DsuContext = {
+  /** Contact details the citizen left when sending the case. */
+  contact?: Partial<CitizenContact> | null;
+  /** ISO date of today: resolves the century of a fiscal code. */
+  today: string;
+  /** Cadastral code lookup (server only, see codici-catastali.ts). */
+  birthPlace?: (code: string, birthDate: string) => BirthPlace | null;
+};
+
+/**
+ * Answer key holding the surname the operator typed for a member: the surname itself lives in
+ * the household answer, this tells whether it is still the operator's or the citizen changed it.
+ * Ends with the member id, so it disappears with the member.
+ */
+export const operatorLastNameKey = (memberId: string) => `operator_lastname_${memberId}`;
 
 export function formatDsuDate(value: string): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -72,6 +98,7 @@ export function buildDsuSheet(
   household: Member[],
   checklist: ChecklistItem[],
   documents: DocumentSummary[],
+  context?: DsuContext,
 ): DsuSheet | null {
   if (practiceId !== "isee_ordinario") return null;
   const referenceYear = referenceYearFor("isee_ordinario", answers)!;
@@ -166,13 +193,126 @@ export function buildDsuSheet(
       ? answer(label, value ? "Sì" : "No", questionId, note)
       : { ...missing(label, note), source: { kind: "missing", questionId } };
   }
+  const contact = context?.contact ?? null;
+  const same = (a: string | undefined, b: string | undefined) =>
+    !!a && !!b && a.trim().toLocaleLowerCase("it") === b.trim().toLocaleLowerCase("it");
+  // The contact form names whoever sent the case: it is the applicant's only if the names agree.
+  const contactIsApplicant = (member: Member) =>
+    member.role === "richiedente" && same(contact?.firstName, member.firstName);
+  function surname(member: Member): { value: string; row: DsuRow } | null {
+    const typed = answers[operatorLastNameKey(member.id)];
+    const value = member.lastName?.trim();
+    if (value)
+      return {
+        value,
+        row:
+          typed === value
+            ? { label: "Cognome", value, source: { kind: "operator" } }
+            : answer("Cognome", value, "members"),
+      };
+    const given = contact?.lastName?.trim();
+    return given && contactIsApplicant(member)
+      ? { value: given, row: answer("Cognome", given, "contact") }
+      : null;
+  }
+  const taxCodes = new Map<string, TaxCodeData | null>();
+  function taxCode(member: Member): TaxCodeData | null {
+    if (!taxCodes.has(member.id)) {
+      const result =
+        context && member.taxCode
+          ? parseTaxCode(member.taxCode, context.today, member.birthYear)
+          : null;
+      taxCodes.set(member.id, result?.ok ? result.data : null);
+    }
+    return taxCodes.get(member.id)!;
+  }
+  function taxCodeRow(member: Member): DsuRow {
+    if (!context || !member.taxCode) return fromDocument("Codice fiscale", "tax_code", member);
+    const result = parseTaxCode(member.taxCode, context.today, member.birthYear);
+    if (!result.ok)
+      return {
+        ...fromDocument("Codice fiscale", "tax_code", member),
+        note: taxCodeErrors[result.error],
+      };
+    const data = result.data;
+    const known = surname(member)?.value;
+    const wrongSurname = !!known && surnameLetters(known) !== data.surnameCode;
+    const wrongName = nameLetters(member.firstName) !== data.nameCode;
+    const notes = [
+      ...(wrongSurname || wrongName
+        ? [
+            `Le lettere del codice non corrispondono ${
+              wrongSurname && wrongName
+                ? "a nome e cognome indicati"
+                : wrongSurname
+                  ? "al cognome indicato"
+                  : "al nome indicato"
+            }: controlla sul documento.`,
+          ]
+        : []),
+      ...(data.omocode
+        ? ["Codice con omocodia: data e luogo ricavati dalle cifre originali."]
+        : []),
+    ];
+    return {
+      label: "Codice fiscale",
+      value: data.code,
+      source: { kind: "operator" },
+      ...(notes.length ? { note: notes.join(" ") } : {}),
+    };
+  }
   function identity(member: Member): DsuRow[] {
     return [
-      member.lastName
-        ? answer("Cognome", member.lastName.trim(), "members")
-        : fromDocument("Cognome", "identity", member),
+      surname(member)?.row ?? fromDocument("Cognome", "identity", member),
       answer("Nome", member.firstName.trim(), "members"),
-      fromDocument("Codice fiscale", "tax_code", member),
+      taxCodeRow(member),
+    ];
+  }
+  const derived = (label: string, value: string, note?: string): DsuRow => ({
+    label,
+    value,
+    source: { kind: "tax_code" },
+    ...(note ? { note } : {}),
+  });
+  function birth(member: Member): DsuRow[] {
+    const data = taxCode(member);
+    if (!data)
+      return [
+        fromDocument("Data di nascita", "identity", member),
+        fromDocument("Comune o Stato estero di nascita", "identity", member),
+        fromDocument("Sesso", "identity", member),
+      ];
+    const declared =
+      member.birthDate && member.birthDate !== data.birthDate
+        ? formatDsuDate(member.birthDate)
+        : member.birthYear && String(member.birthYear) !== data.birthDate.slice(0, 4)
+          ? String(member.birthYear)
+          : null;
+    const place = context?.birthPlace?.(data.placeCode, data.birthDate) ?? null;
+    const placeNote = place?.ceased
+      ? "Comune che oggi non esiste più: controlla sul documento."
+      : place?.currentName
+        ? `Oggi si chiama ${place.currentName}: scegli sul documento il nome da indicare.`
+        : undefined;
+    return [
+      derived(
+        "Data di nascita",
+        formatDsuDate(data.birthDate)!,
+        declared ? `Il cittadino ha indicato ${declared}: controlla sul documento.` : undefined,
+      ),
+      place
+        ? derived(
+            "Comune o Stato estero di nascita",
+            place.province ? `${place.name} (${place.province})` : place.name,
+            placeNote,
+          )
+        : {
+            ...fromDocument("Comune o Stato estero di nascita", "identity", member),
+            note: data.foreign
+              ? "Stato estero non presente nella tabella ANPR (forse cessato): leggi il documento."
+              : "Luogo non presente nella tabella dei codici catastali: leggi il documento.",
+          },
+      derived("Sesso", data.sex),
     ];
   }
   if (!people.length)
@@ -182,9 +322,7 @@ export function buildDsuSheet(
       "A",
       [
         ...identity(member),
-        fromDocument("Data di nascita", "identity", member),
-        fromDocument("Comune o Stato estero di nascita", "identity", member),
-        fromDocument("Sesso", "identity", member),
+        ...birth(member),
         caf(
           "Assenza di redditi, trattamenti e patrimoni del minore",
           "L'assenza di redditi dichiarata nell'intervista non prova l'assenza di patrimoni; verificare anche l'età esatta.",
@@ -373,6 +511,19 @@ export function buildDsuSheet(
     }
   }
   const uniqueApplicant = people.filter((m) => m.role === "richiedente").length === 1;
+  function contactRows(member: Member): DsuRow[] {
+    const mine = uniqueApplicant && member.role === "richiedente";
+    const note =
+      contact && !contactIsApplicant(member)
+        ? "Contatto lasciato all'invio da chi ha compilato: conferma che sia del dichiarante."
+        : undefined;
+    const row = (label: string, value: string | undefined) =>
+      mine && value?.trim() ? answer(label, value.trim(), "contact", note) : missing(label);
+    return [
+      row("Telefono (facoltativo)", contact?.phone),
+      row("E-mail (facoltativa)", contact?.email),
+    ];
+  }
   for (const member of people) {
     const relation = uniqueApplicant
       ? ({ richiedente: "D", coniuge: "C", genitore: "P", altro: "P", figlio: null } as const)[
@@ -401,11 +552,9 @@ export function buildDsuSheet(
           "CAP",
           "Comune",
           "Provincia",
-          "Telefono (facoltativo)",
-          "E-mail (facoltativa)",
-          "Convivenza anagrafica",
-          "Attività lavorativa",
         ].map((label) => missing(label)),
+        ...contactRows(member),
+        ...["Convivenza anagrafica", "Attività lavorativa"].map((label) => missing(label)),
         flag(
           "Redditi o trattamenti presenti (supporto Avanti)",
           `income_present_${member.id}`,

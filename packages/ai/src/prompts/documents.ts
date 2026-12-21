@@ -1,6 +1,6 @@
 import { constitution } from "./constitution";
 
-export const DOCUMENT_ANALYSIS_VERSION = 1;
+export const DOCUMENT_ANALYSIS_VERSION = 2;
 export const TRANSLATE_VERSION = 3;
 
 /**
@@ -16,7 +16,7 @@ A citizen uploaded a photo or PDF for their CAF practice. You receive the file a
 ## What to report
 - Which expected document this is, by id, or null if it is none of them or you cannot tell. Do not stretch a match: a bank statement is not a "giacenza media" certificate unless it states the average balance.
 - The holder's name exactly as printed (the person the document belongs to), or null.
-- The reference year the document is about (for income documents, the tax year, not the issue year), or null.
+- The reference year the data are about, or null. For income documents, the tax year, not the issue year (a "CU 2026" certifies 2025 income). For bank, postal or investment certificates, the year of the 31 December balance and of the average balance, not the ISEE or DSU year printed in the title (a certificate "per ISEE 2027" usually carries 2025 data). If the data year is not printed, null.
 - The expiry date for identity and residence documents, as YYYY-MM-DD, or null.
 - The number of pages you received, and whether numbered pages appear to be missing (e.g. "pagina 1 di 3" with only one page).
 - Legibility: whether an operator could read the key fields without asking for a new photo. Glare over numbers, cut corners or blur on names and amounts make it not legible.

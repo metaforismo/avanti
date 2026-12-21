@@ -176,7 +176,7 @@ test("choices made before the page is interactive are kept, and «Inizia» still
   // Chosen and sent while only the server's HTML is there: React's state still says Italian
   // and no consent.
   await page.getByText("English", { exact: true }).click();
-  await page.getByLabel(/Ho letto l'informativa/).check();
+  await page.getByLabel(/Ho letto l[’']informativa/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
 
   const started = page.waitForRequest((r) => r.url().endsWith("/api/intake"), { timeout: 30_000 });
@@ -195,7 +195,7 @@ test("a language picked before the page is interactive survives a start that fai
   );
   await page.goto("/s/demo-milano-centro", { waitUntil: "domcontentloaded" });
   await page.getByText("English", { exact: true }).click();
-  await page.getByLabel(/Ho letto l'informativa/).check();
+  await page.getByLabel(/Ho letto l[’']informativa/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
   release();
 

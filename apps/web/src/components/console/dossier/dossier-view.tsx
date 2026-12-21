@@ -31,6 +31,7 @@ import type {
   ReplyDraftResponse,
   ReviewChecklistItemRequest,
   UpdateCaseRequest,
+  UpdateMemberRequest,
 } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -40,6 +41,7 @@ import { PageContainer } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
+import { layerOpen } from "@/lib/open-layer";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { CASE_STATUS, fullName, LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
 import { forgetCase, rememberCase, useQueueHref } from "@/lib/console/recent-cases";
@@ -82,7 +84,7 @@ function mayLeave() {
 }
 
 const CONFLICT_MESSAGE =
-  "La pratica è cambiata nel frattempo (un collega, il cittadino o un'analisi appena conclusa). Ti mostriamo la versione aggiornata: controlla e ripeti l'azione se serve.";
+  "La pratica è cambiata nel frattempo (un collega, il cittadino o un’analisi appena conclusa). Ti mostriamo la versione aggiornata: controlla e ripeti l’azione se serve.";
 
 export type DossierActions = {
   /** The dossier as the decision left it, or null if it failed. */
@@ -90,6 +92,11 @@ export type DossierActions = {
   /** `key` separates background saves (notes) from button spinners. */
   update: (input: UpdateCaseRequest, key?: string) => Promise<boolean>;
   openDocument: (doc: DocumentSummary) => void;
+  /** Fiscal code or surname of a member, typed by the operator in the DSU sheet. */
+  updateMember: (
+    memberId: string,
+    input: Omit<UpdateMemberRequest, "expectedUpdatedAt">,
+  ) => Promise<boolean>;
   /** Confirms or discards a value the AI read from a document for the DSU sheet. */
   decidePrefill: (fieldId: string, decision: "accept" | "reject") => Promise<boolean>;
   /** Near-ready actions; every one carries the version the suggestion was computed on. */
@@ -391,6 +398,16 @@ export function DossierView({ caseId }: { caseId: string }) {
           });
         }),
       ),
+    updateMember: (memberId, input) =>
+      succeeded(
+        mutate(`member:${memberId}`, async () => {
+          const expectedUpdatedAt = await startReview();
+          return apiFetch(`${base}/members/${encodeURIComponent(memberId)}`, {
+            method: "PATCH",
+            body: { ...input, expectedUpdatedAt },
+          });
+        }),
+      ),
     review: (itemId, input) =>
       mutate(`review:${itemId}`, async () => {
         const expectedUpdatedAt = await startReview();
@@ -621,7 +638,7 @@ export function DossierView({ caseId }: { caseId: string }) {
                 setWithdraw("ask");
               }}
             >
-              Revoca l&apos;avviso di rinnovo…
+              Revoca l’avviso di rinnovo…
             </MenuItem>
           )}
           {assignedToMe && (
@@ -823,7 +840,7 @@ export function DossierView({ caseId }: { caseId: string }) {
           onDismiss={() => setWithdraw(null)}
           dismissLabel="Chiudi avviso"
         >
-          Avviso di rinnovo revocato: il cittadino non riceverà l&apos;email per il rinnovo.
+          Avviso di rinnovo revocato: il cittadino non riceverà l’email per il rinnovo.
         </Notice>
       )}
 
@@ -906,8 +923,8 @@ export function DossierView({ caseId }: { caseId: string }) {
           setWithdrawError(null);
         }}
         returnFocusTo={moreButton}
-        title="Revocare l'avviso di rinnovo?"
-        description="Usalo quando il cittadino chiede allo sportello di non ricevere più l'email per il rinnovo dell'ISEE. Vale per tutta la famiglia in questo CAF e cancella subito l'eventuale promemoria conservato."
+        title="Revocare l’avviso di rinnovo?"
+        description="Usalo quando il cittadino chiede allo sportello di non ricevere più l’email per il rinnovo dell’ISEE. Vale per tutta la famiglia in questo CAF e cancella subito l’eventuale promemoria conservato."
       >
         {withdrawError && (
           <Notice tone="danger" className="mb-4">
@@ -945,7 +962,7 @@ export function DossierView({ caseId }: { caseId: string }) {
               }
             }}
           >
-            Revoca l&apos;avviso
+            Revoca l’avviso
           </Button>
         </div>
       </Dialog>
@@ -1142,7 +1159,7 @@ function DossierShortcuts({ keys, onAsk }: { keys: Shortcuts; onAsk?: () => void
         !event.shiftKey &&
         event.key.toLowerCase() === "j"
       ) {
-        if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+        if (layerOpen()) return;
         event.preventDefault();
         onAsk();
         return;
@@ -1150,7 +1167,7 @@ function DossierShortcuts({ keys, onAsk }: { keys: Shortcuts; onAsk?: () => void
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if (isTyping(event.target)) return;
       // The document viewer, menus and dialogs have keys of their own.
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      if (layerOpen()) return;
       const run = keys[event.key.toLowerCase() as keyof Shortcuts];
       if (!run) return;
       event.preventDefault();

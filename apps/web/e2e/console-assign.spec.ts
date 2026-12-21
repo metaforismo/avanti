@@ -79,6 +79,6 @@ test("l'amministratore assegna due pratiche a un operatore", async ({ page }) =>
   await page.getByRole("button", { name: "Assegna a…" }).click();
   const undo = page.getByRole("dialog", { name: "Assegna 2 pratiche" });
   await undo.getByRole("radio", { name: /Nessuno/ }).check();
-  await undo.getByRole("button", { name: "Togli l'assegnazione a 2 pratiche" }).click();
+  await undo.getByRole("button", { name: /Togli l[’']assegnazione a 2 pratiche/ }).click();
   await expect(page.getByText("2 pratiche sono di nuovo senza assegnazione.")).toBeVisible();
 });

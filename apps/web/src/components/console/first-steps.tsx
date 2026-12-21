@@ -80,13 +80,13 @@ export function FirstSteps({
     office: {
       icon: MapPin,
       title: "Completa i dati dello sportello",
-      body: "Orari, telefono e link per prenotare: il cittadino li vede all'inizio e dopo l'invio.",
+      body: "Orari, telefono e link per prenotare: il cittadino li vede all’inizio e dopo l’invio.",
       action: { label: "Completa lo sportello", href: "/console/impostazioni#sportelli" },
       doneAction: { label: "Modifica", href: "/console/impostazioni#sportelli" },
     },
     poster: {
       icon: Printer,
-      title: "Appendi il cartello in sala d'attesa",
+      title: "Appendi il cartello in sala d’attesa",
       body: "Un A4 con il QR dello sportello e il titolo in otto lingue.",
       action: { label: "Vai al cartello", href: "/console/sportelli" },
       doneAction: { label: "Ristampa", href: "/console/sportelli" },
@@ -110,14 +110,14 @@ export function FirstSteps({
     baseline: {
       icon: Timer,
       title: "Misura i tempi di oggi",
-      body: "Quanti minuti richiede una pratica senza Avanti? Serve alle metriche per confrontare.",
+      body: "Quanti minuti richiede una pratica senza Avanti? Lo vedrai accanto ai tempi misurati.",
       action: { label: "Scrivi i minuti per pratica", href: "/console/impostazioni#baseline" },
       doneAction: { label: "Modifica", href: "/console/impostazioni#baseline" },
     },
     mfa: {
       icon: ShieldCheck,
       title: "Proteggi il tuo accesso",
-      body: "Con la verifica in due passaggi, oltre alla password serve un codice dall'app sul telefono.",
+      body: "Con la verifica in due passaggi, oltre alla password serve un codice dall’app sul telefono.",
       action: { label: "Attiva la verifica", href: "/console/account#verifica" },
     },
     guide: {

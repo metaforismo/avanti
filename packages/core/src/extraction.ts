@@ -34,6 +34,8 @@ import {
   BENGALI_SUBJECT_TERMS,
   ARABIC_TRAILING_COUNTS,
   ARABIC_COUNTABLE_CHILDREN,
+  DEPOSIT_ACCOUNT_NAMES,
+  ISEE_PURPOSE_PATTERNS,
   type Relation,
 } from "./extraction-lexicons";
 
@@ -58,8 +60,8 @@ const markers: Record<PracticeId, RegExp[]> = {
   ],
   red: [/\bred\b/u, /dichiarazione.{0,15}pension/u],
   assegno_unico: [
-    /assegno unico|child allowance|allocation.{0,10}enfant|ayuda.{0,8}hijos|alocatie.{0,12}copii/u,
-    /допомога на дітей|إعانة الأطفال|সন্তানের ভাতা/u,
+    /assegno unico|child allowance|child benefit|allocation.{0,10}enfant|ayuda.{0,8}hijos|alocati[ae].{0,12}copii/u,
+    /допомог[аиу] на дітей|إعانة الأطفال|সন্তানের ভাতা/u,
   ],
   successione_semplice: [/succession|inheritance|herencia|mostenire|спадщин|ميراث|উত্তরাধিকার/u],
   permesso_soggiorno: [
@@ -136,6 +138,23 @@ const bankPatterns = BANK_ALIASES.map((bank) => ({
     "u",
   ),
 }));
+const iseeToken = "(?:isee|исее|ісее|ايزي|আইএসইই)";
+const benefit = markers.assegno_unico.map((marker) => normalizedMarker(marker).source).join("|");
+// The benefit after a purpose word («ISEE per l'assegno unico», «ISEE لإعانة الأطفال»), or
+// before «জন্য» in Bengali, where the purpose comes first.
+const iseePurpose = new RegExp(
+  `${iseeToken}[\\s,]+(?:(?:${LANGUAGES.flatMap((language) => ISEE_PURPOSE_PATTERNS[language])
+    .map(normalize)
+    .join(
+      "|",
+    )})\\s+|ل)(?:${benefit})|(?:${benefit})[\\p{L}\\p{M}]{0,3}\\s+জন্য\\s+(?:[\\p{L}\\p{M}]+\\s+)?${iseeToken}`,
+  "u",
+);
+const depositAccount = new RegExp(`^(?:${alternatives(DEPOSIT_ACCOUNT_NAMES)})(?:$|\\s)`, "u");
+/** The type of an account whose name alone says it: a Postepay or a savings book is a deposit. */
+export function obviousAccountType(name: string): "deposit" | undefined {
+  return depositAccount.test(normalize(name.trim())) ? "deposit" : undefined;
+}
 const exactPropertyNoun = new RegExp(`^(?:${propertyNoun.source})$`, "u");
 function numericWord(word: string): number | undefined {
   if (/^\d{1,2}$/.test(word)) return Number(word);
@@ -416,6 +435,18 @@ export function extractFacts(
   }
   const university = scores.find((score) => score.id === "isee_universitario");
   if (
+    practiceId !== "isee_ordinario" &&
+    iseePurpose.test(normalized) &&
+    scores.every(
+      (score) =>
+        score.score === 0 ||
+        ["isee_ordinario", "isee_universitario", "assegno_unico"].includes(score.id),
+    )
+  ) {
+    practiceId = "isee_ordinario";
+    confidence = 0.9;
+  }
+  if (
     university &&
     university.score > 0 &&
     scores.every(
@@ -491,6 +522,9 @@ export function extractFacts(
     for (let index = 0; index < answers.accounts_count; index++)
       if (!matchedBanks[index]?.wallet) answers[`account_type_${index}`] = "deposit";
   }
+  matchedBanks.forEach((bank, index) => {
+    if (bank.deposit && answers.accounts_count !== 0) answers[`account_type_${index}`] = "deposit";
+  });
   if (
     /in affitto|rent my home|renting|en location|alquil|in chirie|оренд|ايجار|إيجار|ভাড়া/u.test(
       normalized,

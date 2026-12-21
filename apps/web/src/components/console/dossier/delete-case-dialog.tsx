@@ -57,7 +57,7 @@ export function DeleteCaseDialog({
         onOpenChange(next);
       }}
       title="Eliminare definitivamente il fascicolo?"
-      description="Risposte, documenti e messaggi vengono cancellati da Avanti e non si possono recuperare. Resta solo una traccia anonima dell'operazione. Usalo per le richieste di cancellazione degli interessati, dopo aver verificato gli obblighi di conservazione del CAF."
+      description="Risposte, documenti e messaggi vengono cancellati da Avanti e non si possono recuperare. Resta solo una traccia anonima dell’operazione. Usalo per le richieste di cancellazione degli interessati, dopo aver verificato gli obblighi di conservazione del CAF."
     >
       <form onSubmit={onSubmit} className="grid gap-4">
         <Field label={`Per confermare scrivi il codice ${dossier.reference}`}>

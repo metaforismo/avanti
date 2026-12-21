@@ -1,6 +1,14 @@
-import type { AnswerValue, CitizenCase, IntakeTurn, Language, PracticeId } from "@avanti/contracts";
+import {
+  MemberRole,
+  type AnswerValue,
+  type CitizenCase,
+  type IntakeTurn,
+  type Language,
+  type PracticeId,
+} from "@avanti/contracts";
 import {
   CLASSIFICATION_THRESHOLD,
+  extractFacts,
   applyAnswer,
   editAnswer,
   getPractice,
@@ -44,6 +52,26 @@ export function applyValidatedAnswer(
   if (questionId === "household_count" && answers.members)
     updated = { ...answers, household_count: updated.household_count! };
   return storeMemberIds(updated, answers);
+}
+
+/**
+ * The relatives told in the words a household size came from, once the citizen confirms that
+ * size: the household list then starts with their roles instead of empty rows. Read again with
+ * the rules whatever engine proposed the size, and only when they fit in it.
+ */
+export function toldHousehold(
+  evidence: string,
+  row: Pick<CaseRow, "language" | "practiceId">,
+  count: AnswerValue | undefined,
+): Record<string, AnswerValue> {
+  if (!row.practiceId || typeof count !== "number") return {};
+  const told = extractFacts(evidence, row.language, row.practiceId).answers;
+  const roles = MemberRole.array().min(1).safeParse(told.household_roles);
+  if (!roles.success || roles.data.length > count) return {};
+  return {
+    household_roles: roles.data,
+    household_relations: Array.isArray(told.household_relations) ? told.household_relations : [],
+  };
 }
 
 export function applyTurn(

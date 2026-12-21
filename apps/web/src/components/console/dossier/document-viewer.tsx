@@ -418,7 +418,7 @@ export function DocumentViewer({
                     )}
                     <p className="mt-5 text-[0.8125rem] text-ink-3">
                       Il controllo automatico può sbagliare: la verifica finale spetta
-                      all&apos;operatore.
+                      all’operatore.
                     </p>
                   </section>
                 </aside>
@@ -615,7 +615,7 @@ function Decision({
             name="note"
             autoFocus
             maxLength={500}
-            placeholder="es. Manca il retro della carta d'identità…"
+            placeholder="es. Manca il retro della carta d’identità…"
             className="h-9 rounded-sm bg-surface px-3 text-sm ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-stamp focus:outline-none"
           />
           <div className="flex gap-2">

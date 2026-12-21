@@ -69,8 +69,9 @@ it("counts per person, per account and per vehicle in advance", () => {
   };
   const before = questionEstimate("isee_ordinario", base, "it");
   expect(before.min).toBe(before.max);
+  // Incomes are one question for the whole household, however many people it has.
   expect(questionEstimate("isee_ordinario", { ...base, household_count: 4 }, "it").max).toBe(
-    before.max + 2,
+    before.max,
   );
   expect(questionEstimate("isee_ordinario", { ...base, accounts_count: 2 }, "it").max).toBe(
     before.max + 7,
@@ -110,5 +111,7 @@ it("projects declared people still unnamed after a partial narrative", () => {
   const members = [{ id: "a", role: "richiedente" as const, firstName: "Ada" }];
   const small = questionEstimate("isee_ordinario", { members, household_count: 1 }, "it");
   const partial = questionEstimate("isee_ordinario", { members, household_count: 5 }, "it");
-  expect(partial.max).toBe(small.max + 4);
+  // Alone: one income question and no question about a child's parent. With four people still
+  // to name: the household income question and the parent one, whoever they turn out to be.
+  expect(partial.max).toBe(small.max + 1);
 });

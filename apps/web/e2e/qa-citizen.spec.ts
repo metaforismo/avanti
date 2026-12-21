@@ -115,7 +115,7 @@ test("eliminare un documento già eliminato altrove non dichiara il link non val
   }
   // La seconda scheda riceve 404 per il documento: la pratica però esiste ancora.
   await expect(other.getByRole("heading", { name: "Link non valido" })).toHaveCount(0);
-  await expect(other.getByText(/Questo elemento non c'è più/)).toBeVisible();
+  await expect(other.getByText(/Questo elemento non c[’']è più/)).toBeVisible();
   await expect(other.getByRole("button", { name: "Elimina: doppio.png" })).toHaveCount(0);
   // The case is still remembered on this phone.
   expect(await other.evaluate(() => JSON.stringify(localStorage))).toContain(token);
@@ -179,7 +179,7 @@ test("lo stesso file caricato due volte sulla stessa voce non viene duplicato", 
     documents: { fileName: string }[];
   };
   expect(data.documents.filter((d) => d.fileName === "stesso.png")).toHaveLength(1);
-  await expect(page.getByText("Questo file c'era già")).toBeVisible();
+  await expect(page.getByText(/Questo file c[’']era già/)).toBeVisible();
 });
 
 // QA-09: l'errore del foglio «I tuoi dati» resta lì quando lo si chiude e riapre.
@@ -206,11 +206,11 @@ test("il consenso al promemoria di rinnovo sopravvive al ritorno ai documenti", 
 }) => {
   await openDocuments(page);
   await page.getByRole("button", { name: "Vai al riepilogo" }).click();
-  const consent = page.getByRole("checkbox", { name: /rinnovare l'ISEE/ });
+  const consent = page.getByRole("checkbox", { name: /rinnovare l[’']ISEE/ });
   await consent.check();
   await page.getByRole("button", { name: /Modifica documenti/ }).click();
   await page.getByRole("button", { name: "Vai al riepilogo" }).click();
-  await expect(page.getByRole("checkbox", { name: /rinnovare l'ISEE/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /rinnovare l[’']ISEE/ })).toBeChecked();
   await page.locator("input[name=firstName]").fill("Consenso");
   await page.locator("input[name=lastName]").fill("Tenuto");
   await page.locator("input[name=email]").fill("consenso@example.test");
@@ -333,7 +333,7 @@ test("in arabo una frase italiana del cittadino resta da sinistra a destra", asy
 test("le scelte del primo passo mostrano un anello di focus", async ({ page }) => {
   const token = await startCase(page);
   await page.goto(`/pratica/${token}`);
-  const example = page.getByRole("button", { name: /Devo fare l'ISEE/ }).first();
+  const example = page.getByRole("button", { name: /Devo fare l[’']ISEE/ }).first();
   await example.focus();
   await expect(example).toBeFocused();
   // The stamp colour, inset: 8:1 on the row, not a background shift of 1.06:1.
@@ -349,16 +349,18 @@ test("con forced-colors la casella del consenso si vede", async ({ page }) => {
   const box = page.locator("#consent + span");
   await expect(box).toHaveCSS("border-top-style", "solid");
   expect(parseFloat(await box.evaluate((el) => getComputedStyle(el).borderTopWidth))).toBe(2);
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
-  expect(await box.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(
-    await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
-  );
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
+  // Polled: the fill fades in over 150 ms.
+  const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await expect
+    .poll(() => box.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .not.toBe(paper);
 });
 
 // P3: titolo e sottotitolo dell'ingresso non partono trasparenti né in ritardo.
 test("il titolo dell'ingresso non aspetta una dissolvenza", async ({ page }) => {
   await page.goto("/s/demo-milano-centro");
-  for (const text of ["Prepariamo insieme la tua pratica", "Rispondi a poche domande"]) {
+  for (const text of ["Prepariamo insieme la tua pratica", "Rispondi alle domande e carica"]) {
     const node = page.getByText(text).first();
     await expect(node).toBeVisible();
     expect(await node.evaluate((el) => getComputedStyle(el).animationDelay)).toBe("0s");
