@@ -9,6 +9,12 @@ import {
 } from "@avanti/contracts";
 import { romeMidnight, type MetricCase, type MetricEvent } from "./operator-metrics";
 import { minutes } from "./dossier";
+import {
+  reportTimings,
+  timingFacts,
+  timingThresholds,
+  type PilotRegister,
+} from "./pilot-timing-stats";
 
 export type PilotCase = MetricCase & { officeId: string };
 export type PilotOffice = { id: string; name: string };
@@ -30,10 +36,13 @@ const method = [
   "Completezza alla consegna: quota di primi invii con zero segnalazioni bloccanti, salvata al primo invio. Non è la verifica umana al primo appuntamento. I valori mancanti sono esclusi dal denominatore e dichiarati.",
   "Integrazioni: eventi case.requested o citizen.requested dopo il primo invio, entro il periodo, e numero di pratiche consegnate interessate. Non contiamo il testo dei messaggi o contatti fuori Avanti.",
   "Tempi: medie degli intervalli creazione-primo invio e inizio revisione-ultimo pronto registrato nel periodo sulla coorte. Includono pause e attese; non sono minuti attivi del cittadino o lavoro netto dell'operatore. Le revisioni prive di durata registrata sono escluse: il timestamp mutabile della pratica non ricostruisce un vecchio inizio revisione.",
-  "Baseline: minuti manuali dichiarati nelle impostazioni attuali del CAF, comuni agli sportelli. Campione, periodo, completezza verificata e timer attivi con assistenza e copia nel gestionale non sono registrati. Nessuna differenza fra baseline e tempi di calendario dimostra risparmio netto.",
-  "Soglie operative: 5 minuti netti risparmiati, +15 punti di completezza verificata, 70% consegne/avvii. Minimo 50 casi per gruppo e 50 nel confronto, proposto dal playbook; non garantisce significatività statistica. Per la conversione servono 50 avvii e periodo concluso. Nessun arrotondamento prima della decisione.",
+  "Minuti attivi: tempo di lavoro contato dal cronometro del fascicolo, o scritto a mano, per le pratiche chiuse e lavorate fino in fondo. Il cronometro somma gli intervalli fra due azioni nella pagina fino a 5 minuti, e fino a 15 minuti quando la scheda è nascosta (per esempio la copia nel gestionale); oltre si ferma e conta solo ciò che l'operatore aggiunge. Il lavoro fatto con il cronometro spento non è contato: un cronometro avviato tardi abbassa il tempo con Avanti.",
+  "Percorso abituale: casi lavorati senza Avanti, registrati a mano uno per uno con pratica, minuti ed esito, senza dati del cittadino. Il confronto usa solo l'ISEE ordinario, in entrambi i percorsi e nelle stesse settimane; le altre pratiche sono contate a parte. Le settimane che toccano il periodo contano per intero.",
+  "Pronte al primo appuntamento: risposta dell'operatore alla chiusura («aveva tutto?»), facoltativa. Chi non risponde resta fuori dal denominatore.",
+  "Baseline: minuti manuali dichiarati nelle impostazioni attuali del CAF, comuni agli sportelli. È un dato dichiarato: non entra in nessuna differenza e in nessuna soglia.",
+  "Soglie operative: 5 minuti netti risparmiati, +15 punti di completezza verificata, 70% consegne/avvii. Le prime due confrontano le mediane (tempo) e le quote (completezza) dei due percorsi del registro, con almeno 50 casi per percorso; il minimo viene dal protocollo e non garantisce significatività statistica. La media serve alla stima economica, non all'esito. Per la conversione servono 50 avvii e periodo concluso. Nessun arrotondamento prima della decisione.",
   "Lingue e tipi: distribuzione degli avvii secondo la lingua e il tipo attualmente salvati; tipo non classificato incluso. Non è lo storico dei cambi di lingua. Lingue e tipi con meno di 5 avvii in un gruppo sono accorpati in «altre» (null nella riga, uguale in ogni sportello e nel totale); se «altre» avrebbe meno di 5 avvii vi si aggiunge la voce visibile più piccola. Avvii meno righe visibili danno il conteggio di «altre», zero o almeno 5.",
-  "Riservatezza: conteggi positivi inferiori a 5 sono <5. null indica dato non misurato, oscurato o accorpato in «altre»; i totali ricostruibili sono oscurati. Quote con numeratore o complemento piccolo e tempi con meno di 5 osservazioni sono oscurati. Zero resta zero. Il minimo di 50 è pubblico, non è un conteggio di cittadini.",
+  "Riservatezza: conteggi positivi inferiori a 5 sono <5. null indica dato non misurato, oscurato o accorpato in «altre»; i totali ricostruibili sono oscurati. Quote con numeratore o complemento piccolo e tempi con meno di 5 osservazioni sono oscurati. Zero resta zero. Il minimo di 50 è pubblico, non è un conteggio di cittadini. Mediane, quartili e medie dei minuti richiedono almeno 5 casi e non sono mai per operatore. Con almeno 50 risposte la quota di chi aveva tutto è pubblicata anche se un lato ha meno di 5 casi: le righe del registro non sono collegate a persone.",
   "Limiti: solo dati ancora conservati in Avanti alla generazione, osservati fino al minore fra fine periodo e ora di generazione; cancellazioni e retention riducono la coorte. Periodi futuri o incompleti non producono un esito di conversione. Confronti fra esportazioni sovrapposte richiedono cautela: la soppressione delle celle non garantisce anonimato contro interrogazioni ripetute.",
 ];
 
@@ -216,21 +225,7 @@ function group(
       hidden.practices,
       suppress,
     ).map(({ key, count: n }) => ({ practiceId: key, count: n })),
-    thresholds: [
-      threshold(
-        "net_minutes_saved",
-        5,
-        "minutes",
-        "Minuti attivi netti, handoff e numerosità della baseline non registrati; i tempi di calendario non sono confrontabili.",
-      ),
-      threshold(
-        "completeness_gain_pp",
-        15,
-        "percentage_points",
-        "Baseline di completezza e completezza verificata al primo appuntamento non registrate; il proxy automatico non dimostra +15 punti.",
-      ),
-      conversionThreshold,
-    ],
+    thresholds: [conversionThreshold],
   };
 }
 
@@ -241,6 +236,7 @@ export function calculatePilotReport(
   offices: PilotOffice[],
   baselineMinutesPerCase: number | null,
   now: Date,
+  register: PilotRegister = { enabled: false, rows: [] },
 ): PilotReport {
   const q = PilotReportQuery.parse(query);
   const { start, end } = pilotReportRange(q);
@@ -298,6 +294,19 @@ export function calculatePilotReport(
       g.completeness.sample === null ||
       g.times.some((t) => t.sample === null),
   );
+  const officeIds = selected.map((o) => o.id);
+  const timings = reportTimings(register, officeIds);
+  const withTimings = (
+    g: PilotReportGroup,
+    summary: PilotReport["timings"]["total"],
+    rows: PilotRegister["rows"],
+  ): PilotReportGroup => ({
+    ...g,
+    thresholds: [
+      ...timingThresholds(summary, timingFacts(rows), register.enabled),
+      ...g.thresholds,
+    ],
+  });
   return PilotReport.parse({
     version: 1,
     generatedAt: now.toISOString(),
@@ -317,7 +326,20 @@ export function calculatePilotReport(
         "Baseline manuale dichiarata dal CAF nelle impostazioni attuali; campione e periodo non registrati",
     },
     method,
-    total: group(null, cohort, cohortEvents, observedEnd, now >= end, hidden, sensitive),
-    offices: groups,
+    timings,
+    // The register masks its own cells (see maskAcross): it is added after `sensitive`, so a
+    // small register does not hide the counts of the cases.
+    total: withTimings(
+      group(null, cohort, cohortEvents, observedEnd, now >= end, hidden, sensitive),
+      timings.total,
+      register.rows.filter((row) => officeIds.includes(row.officeId)),
+    ),
+    offices: groups.map((g, i) =>
+      withTimings(
+        g,
+        timings.offices[i]!.summary,
+        register.rows.filter((row) => row.officeId === officeIds[i]),
+      ),
+    ),
   });
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LANGUAGES, PRACTICE_IDS } from "./constants";
+import { LANGUAGES, PILOT_MISSING_GROUPS, PRACTICE_IDS } from "./constants";
 
 const date = z.iso.date();
 export const PilotReportQuery = z
@@ -65,6 +65,31 @@ export const PilotReportGroup = z.object({
   byPractice: z.array(z.object({ practiceId: z.enum(PRACTICE_IDS).nullable(), count: PilotCount })),
   thresholds: z.array(PilotThreshold),
 });
+/** Quartiles by linear interpolation; hidden (null) under 5 timed cases. */
+const pathMinutes = z.object({
+  sample: PilotCount,
+  /** Timed cases whose minutes were typed or corrected by hand. */
+  manual: PilotCount,
+  median: z.number().nonnegative().nullable(),
+  q1: z.number().nonnegative().nullable(),
+  q3: z.number().nonnegative().nullable(),
+  /** For the economic estimate only: the threshold is decided on medians. */
+  mean: z.number().nonnegative().nullable(),
+});
+const pathFirstVisit = z.object({ sample: PilotCount, share: z.number().min(0).max(1).nullable() });
+export const PilotPathSummary = z.object({ minutes: pathMinutes, firstVisit: pathFirstVisit });
+export const PilotTimingSummary = z.object({
+  avanti: PilotPathSummary.extend({
+    /** Finished cases nobody timed: they are missing from the median. */
+    untimed: PilotCount,
+    /** Closed without being finished: their time is not in the median. */
+    interrupted: PilotCount,
+  }),
+  abituale: PilotPathSummary,
+});
+export type PilotPathSummary = z.infer<typeof PilotPathSummary>;
+export type PilotTimingSummary = z.infer<typeof PilotTimingSummary>;
+
 export const PilotReport = z.object({
   version: z.literal(1),
   generatedAt: z.iso.datetime({ offset: true }),
@@ -83,6 +108,18 @@ export const PilotReport = z.object({
     label: z.string(),
   }),
   method: z.array(z.string()),
+  /** The pilot's register of work times, by path and office: never by operator. */
+  timings: z.object({
+    enabled: z.boolean(),
+    /** Both paths are compared on this practice only: the protocol's main cohort. */
+    practiceId: z.enum(PRACTICE_IDS),
+    /** Rows of other practices in the period, left out of the comparison. */
+    otherPractices: PilotCount,
+    /** Kinds of document missing at the first appointment, most frequent first. */
+    missing: z.array(z.object({ group: z.enum(PILOT_MISSING_GROUPS), count: PilotCount })),
+    total: PilotTimingSummary,
+    offices: z.array(z.object({ officeId: z.string(), summary: PilotTimingSummary })),
+  }),
   total: PilotReportGroup,
   offices: z.array(PilotReportGroup),
 });

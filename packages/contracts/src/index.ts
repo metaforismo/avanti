@@ -14,6 +14,9 @@ export {
   IDEMPOTENCY_HEADER,
   LANGUAGES,
   PASSWORD_MIN_LENGTH,
+  PILOT_CODE_PATTERN,
+  PILOT_MAX_MINUTES,
+  PILOT_MISSING_GROUPS,
   PRACTICE_IDS,
   RTL_LANGUAGES,
   UPLOAD_LIMITS,
@@ -608,6 +611,8 @@ export const Operator = z.object({
   mustChangePassword: z.boolean().default(false),
   mfaEnabled: z.boolean().default(false),
   mustSetupMfa: z.boolean().default(false),
+  /** The CAF keeps the pilot's register of work times: the console shows the stopwatch. */
+  pilotTimings: z.boolean().default(false),
 });
 export type Operator = z.infer<typeof Operator>;
 
@@ -1408,6 +1413,8 @@ export const AuditAction = z.enum([
   "operator.password_reset",
   "settings.updated",
   "near_ready.resumed",
+  "pilot_timings.enabled",
+  "pilot_timings.disabled",
   "quick_reply.created",
   "quick_reply.updated",
   "quick_reply.deleted",
@@ -1526,6 +1533,8 @@ export const OrganizationSettings = z.object({
   notifyCitizenReminders: z.boolean().default(false),
   /** First delay after the request, then additional days after the first delivery. */
   citizenReminderDays: CitizenReminderDays.default([3, 4]),
+  /** The pilot's register of work times. Off: it concerns the staff, the CAF decides first. */
+  pilotTimings: z.boolean().default(false),
 });
 export type OrganizationSettings = z.infer<typeof OrganizationSettings>;
 
@@ -1550,6 +1559,7 @@ export const UpdateSettingsRequest = OrganizationSettings.omit({
     notifyOperatorDigest: z.boolean().optional(),
     notifyCitizenReminders: z.boolean().optional(),
     citizenReminderDays: CitizenReminderDays.optional(),
+    pilotTimings: z.boolean().optional(),
   });
 export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequest>;
 
@@ -1701,6 +1711,7 @@ export type ApiError = z.infer<typeof ApiError>;
 export const IdempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/);
 
 export * from "./pilot-report";
+export * from "./pilot-timings";
 
 /* Copilota: le proposte non sono decisioni sulla pratica. */
 export const Evidence = z.object({

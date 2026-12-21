@@ -4,6 +4,7 @@ import { PilotReportQuery } from "@avanti/contracts";
 import { parse, type App, type Services } from "../context";
 import { ApiFailure, notFound } from "../security";
 import { recordActivity } from "../audit-log";
+import { pilotRegister } from "../pilot-timings";
 import { calculatePilotReport, pilotReportRange } from "../pilot-report";
 import { pilotReportCsv, pilotReportPdf } from "../pilot-report-export";
 
@@ -86,6 +87,7 @@ export function mountPilotReportRoutes(app: App, s: Services) {
         officeRows,
         config?.baseline ?? null,
         now,
+        await pilotRegister(tx, actor.organizationId, q),
       );
       const content =
         q.format === "pdf"

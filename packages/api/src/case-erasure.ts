@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { cases, documents, events, settings, storageDeletions, type Database } from "@avanti/db";
 import { lockRenewalConsent, withdrawRenewalConsent } from "./renewal-consent";
 import { preserveRenewalReminder, purgeRenewalReminders } from "./renewal-reminders";
+import { eraseOpenTiming, purgePilotTimings } from "./pilot-timings";
 import type { Services } from "./context";
 import type { CaseRow } from "./dossier";
 
@@ -41,6 +42,7 @@ export async function eraseCase(
     .update(events)
     .set({ caseId: null, deletedCaseId: row.id, caseReference: row.reference })
     .where(and(eq(events.caseId, row.id), eq(events.organizationId, row.organizationId)));
+  await eraseOpenTiming(db, row.id);
   await db.delete(cases).where(eq(cases.id, row.id));
   await db.insert(events).values({
     id: crypto.randomUUID(),
@@ -64,6 +66,7 @@ export function pastRetention(now: Date) {
 
 export async function purgeRetainedCases(s: Pick<Services, "db">, now: Date): Promise<number> {
   await purgeRenewalReminders(s.db, now);
+  await purgePilotTimings(s.db, now);
   return s.db.transaction(async (tx) => {
     // Discover tenants without case locks, then follow the global tenant -> case order.
     const candidates = await tx

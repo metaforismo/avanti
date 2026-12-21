@@ -7,6 +7,7 @@ import {
   offices,
   operators,
   settings,
+  pilotTimings,
   quickReplies,
   prefillDecisions,
   nearReadyEvaluations,
@@ -129,6 +130,7 @@ export async function exportOrganization(
     const { tokenHash: _tokenHash, ...caseColumns } = getTableColumns(cases);
     const { withdrawalTokenHash: _withdrawalHash, ...reminderColumns } =
       getTableColumns(renewalReminders);
+    const { caseId: _timedCase, ...timingColumns } = getTableColumns(pilotTimings);
     const reminderRows = await tx
       .select(reminderColumns)
       .from(renewalReminders)
@@ -193,6 +195,12 @@ export async function exportOrganization(
       settings:
         (await tx.select().from(settings).where(eq(settings.organizationId, organization.id)))[0] ??
         null,
+      // Without the case: joined to the events below it would say who worked, and how long.
+      pilotTimings: await tx
+        .select(timingColumns)
+        .from(pilotTimings)
+        .where(eq(pilotTimings.organizationId, organization.id))
+        .orderBy(pilotTimings.week, pilotTimings.seq),
       quickReplies: await tx
         .select()
         .from(quickReplies)

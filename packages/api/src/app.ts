@@ -30,6 +30,7 @@ import { mountOperatorRoutes } from "./operator";
 import { mountCaseAssignment } from "./case-assignment";
 import { mountCitizenHandoff } from "./citizen-handoff";
 import { mountPilotReportRoutes } from "./routes/pilot-report";
+import { mountPilotTimings } from "./pilot-timings";
 import { mountAuditRoutes } from "./audit-log";
 import { mountNearReady } from "./near-ready";
 import { mountCopilot } from "./copilot";
@@ -90,6 +91,7 @@ export function createApp(options: ApiOptions) {
     "/quick-replies/*",
     "/operators/*",
     "/audit/*",
+    "/pilot-timings/*",
   ]) {
     app.use(path, authenticated);
     if (!path.startsWith("/auth/")) app.use(path, limited);
@@ -129,6 +131,7 @@ export function createApp(options: ApiOptions) {
   mountQuickReplyRoutes(app, services);
   mountAuditRoutes(app, services);
   mountPilotReportRoutes(app, services);
+  mountPilotTimings(app, services);
   mountSystemStatus(app, services);
   mountCopilot(app, services);
   mountNearReady(app, services);

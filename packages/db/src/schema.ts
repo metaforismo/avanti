@@ -15,6 +15,7 @@ import {
   doublePrecision,
   bigint,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -460,6 +461,7 @@ export const settings = pgTable(
       .notNull()
       .default([3, 4]),
     lastDigestDate: text("last_digest_date"),
+    pilotTimings: boolean("pilot_timings").notNull().default(false),
   },
   (t) => [
     check(
@@ -935,5 +937,74 @@ export const usageQuotaAlerts = pgTable(
   (t) => [
     primaryKey({ columns: [t.organizationId, t.month, t.threshold] }),
     check("usage_quota_threshold_check", sql`${t.threshold} in (70,90,100)`),
+  ],
+);
+
+/**
+ * The pilot's register of work times. On purpose it holds no operator, no instant and no day (a
+ * week at most), so it cannot become a per-person record of work: see
+ * docs/research/tempi-lavoro.md. `caseId` lets a reopened case add to its own time; it is
+ * emptied when the case is erased, and what is left says nothing about a citizen.
+ */
+export const pilotTimings = pgTable(
+  "pilot_timings",
+  {
+    id: text("id").primaryKey(),
+    /** Order of arrival without a timestamp, to list the latest rows first. */
+    seq: bigint("seq", { mode: "number" }).generatedAlwaysAsIdentity(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    officeId: text("office_id").notNull(),
+    path: text("path").$type<import("@avanti/contracts").PilotTimingPath>().notNull(),
+    practiceId: text("practice_id").$type<PracticeId>(),
+    caseId: text("case_id")
+      .unique()
+      .references(() => cases.id, { onDelete: "set null" }),
+    seconds: integer("seconds"),
+    source: text("source").$type<import("@avanti/contracts").PilotTimingSource>(),
+    completeAtFirst: boolean("complete_at_first"),
+    missing: jsonb("missing")
+      .$type<import("@avanti/contracts").UsualCase["missing"]>()
+      .notNull()
+      .default([]),
+    /** Null while the case is open: only finished rows reach the report. */
+    outcome: text("outcome").$type<"worked" | "interrupted">(),
+    /** Monday of the week the case was closed. */
+    week: date("week", { mode: "string" }),
+    code: text("code"),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.officeId, t.organizationId],
+      foreignColumns: [offices.id, offices.organizationId],
+      name: "pilot_timings_office_org_fk",
+    }).onDelete("cascade"),
+    index("pilot_timings_org_week_idx").on(t.organizationId, t.week),
+    check("pilot_timings_path_check", sql`${t.path} in ('avanti', 'abituale')`),
+    check("pilot_timings_source_check", sql`${t.source} in ('timer', 'manual')`),
+    check(
+      "pilot_timings_practice_check",
+      sql`${t.practiceId} in ('isee_ordinario', 'isee_universitario', 'modello_730', 'red', 'assegno_unico', 'successione_semplice', 'permesso_soggiorno', 'cittadinanza', 'naspi')`,
+    ),
+    check(
+      "pilot_timings_seconds_check",
+      sql`${t.seconds} between 1 and 36000 and (${t.seconds} is null) = (${t.source} is null)`,
+    ),
+    check(
+      "pilot_timings_outcome_check",
+      sql`${t.outcome} in ('worked', 'interrupted') and (${t.outcome} is null) = (${t.week} is null)`,
+    ),
+    check("pilot_timings_week_check", sql`extract(isodow from ${t.week}) = 1`),
+    check(
+      "pilot_timings_missing_check",
+      sql`jsonb_typeof(${t.missing}) = 'array' and (${t.missing} = '[]'::jsonb or ${t.completeAtFirst} is false)`,
+    ),
+    check(
+      "pilot_timings_usual_check",
+      sql`${t.path} = 'avanti' and ${t.code} is null or ${t.path} = 'abituale' and ${t.caseId} is null and ${t.practiceId} is not null and ${t.seconds} is not null and ${t.outcome} is not null and ${t.outcome} = 'worked'`,
+    ),
+    // The last gate against a name or a fiscal code in the only typed field.
+    check("pilot_timings_code_check", sql`${t.code} ~ '^[A-Z]{0,2}-?[0-9]{1,4}$'`),
   ],
 );

@@ -35,3 +35,25 @@ export const ASSIGN_CASES_MAX = 100;
  * retry with the result of the first attempt instead of doing it again (24 hours).
  */
 export const IDEMPOTENCY_HEADER = "Idempotency-Key";
+
+/** Kinds of document only (the checklist's own groups): never the name of a document or person. */
+export const PILOT_MISSING_GROUPS = [
+  "identita",
+  "nucleo",
+  "casa",
+  "redditi",
+  "patrimonio_mobiliare",
+  "patrimonio_immobiliare",
+  "veicoli",
+  "lavoro",
+  "soggiorno",
+  "altro",
+] as const;
+/** Ten hours: more than any case takes, so a slipped digit is refused. */
+export const PILOT_MAX_MINUTES = 600;
+
+/**
+ * The office's own number for a case on paper: at most two letters and four digits («B-014»).
+ * A name has no digits and a fiscal code has sixteen characters: neither can be written here.
+ */
+export const PILOT_CODE_PATTERN = /^[A-Z]{0,2}-?\d{1,4}$/;

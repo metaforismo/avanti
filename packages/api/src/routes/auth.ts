@@ -37,6 +37,7 @@ export async function operatorView(
     mustChangePassword: operator.mustChangePassword,
     mfaEnabled: operator.mfaEnabledAt !== null,
     mustSetupMfa: setupPending || ((policy?.mfaRequired ?? false) && !operator.mfaEnabledAt),
+    pilotTimings: policy?.pilotTimings ?? false,
     organization: organizationView(organization),
     offices: rows.map(officeView),
   };
