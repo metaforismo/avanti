@@ -41,6 +41,7 @@ import { PageContainer } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
+import { layerOpen } from "@/lib/open-layer";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { CASE_STATUS, fullName, LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
 import { forgetCase, rememberCase, useQueueHref } from "@/lib/console/recent-cases";
@@ -1158,7 +1159,7 @@ function DossierShortcuts({ keys, onAsk }: { keys: Shortcuts; onAsk?: () => void
         !event.shiftKey &&
         event.key.toLowerCase() === "j"
       ) {
-        if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+        if (layerOpen()) return;
         event.preventDefault();
         onAsk();
         return;
@@ -1166,7 +1167,7 @@ function DossierShortcuts({ keys, onAsk }: { keys: Shortcuts; onAsk?: () => void
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if (isTyping(event.target)) return;
       // The document viewer, menus and dialogs have keys of their own.
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      if (layerOpen()) return;
       const run = keys[event.key.toLowerCase() as keyof Shortcuts];
       if (!run) return;
       event.preventDefault();

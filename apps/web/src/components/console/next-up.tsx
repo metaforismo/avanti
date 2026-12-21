@@ -7,6 +7,7 @@ import type { Route } from "next";
 import type { CaseDossier, CaseListResponse } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { layerOpen } from "@/lib/open-layer";
 import { apiFetch, ApiRequestError } from "@/lib/api";
 import { PRACTICE_SHORT } from "@/lib/console/labels";
 import {
@@ -127,7 +128,7 @@ export function NextUpStrip({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.repeat) return;
       if (isTyping(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      if (layerOpen()) return;
       event.preventDefault();
       takeRef.current();
     };
