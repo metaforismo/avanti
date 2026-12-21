@@ -29,6 +29,7 @@ import {
   NEAR_READY_RULES_VERSION,
   NEAR_READY_SCHEMA_VERSION,
   evaluateNearReady,
+  isReminderFinding,
   nearReadySlots,
   nearReadyValidUntil,
 } from "@avanti/core";
@@ -159,7 +160,7 @@ async function screenNearReady(s: Services, row: CaseRow) {
         (issue) =>
           issue.severity !== "info" &&
           !issue.id.startsWith("document.unchecked") &&
-          !issue.id.startsWith("practice.provisional_year"),
+          !isReminderFinding(issue.id),
       ),
     );
   let aiOk = aiAvailable,

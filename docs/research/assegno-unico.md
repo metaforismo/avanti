@@ -29,6 +29,15 @@ l'ISEE e non trasformare l'assenza di documenti di lavoro in inammissibilità de
 studente. La documentazione deve corrispondere alla condizione dichiarata.
 [INPS, scheda AUU aggiornata il 10 settembre 2026](https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-unico-e-universale-per-i-figli-a-carico-55984.assegno-unico-e-universale-per-i-figli-a-carico.html).
 
+Ricontrollo del **2 dicembre 2026** sulla stessa scheda (aggiornata il 10 settembre 2026):
+i figli maggiorenni fino a 21 anni rientrano se hanno un reddito complessivo inferiore a
+8.000 euro annui e una delle condizioni previste (studio, formazione, lavoro, servizio
+civile…); la verifica resta al patronato. Senza ISEE si ricevono gli importi minimi.
+Per i residenti in Italia l'INPS continua a pagare senza nuova domanda, ma variazioni e
+ISEE vanno aggiornati; i lavoratori non residenti ripresentano la domanda ogni anno.
+Importi e soglie 2027 non sono ancora pubblicati: non riportarli dal 2026.
+[INPS, scheda AUU](https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.assegno-unico-e-universale-per-i-figli-a-carico-55984.assegno-unico-e-universale-per-i-figli-a-carico.html).
+
 Le domande accolte degli anni precedenti continuano nel 2026: chiedere variazioni e
 aggiornamento ISEE, evitando una nuova domanda non necessaria.
 [INPS, AUU 2026 e circolare 7/2026](https://www.inps.it/content/dam/inps-site/it/scorporati/comunicati-stampa/2026/02/Allegati/4002_CS_Assegno_unico_2026.pdf).
