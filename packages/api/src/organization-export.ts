@@ -1,6 +1,6 @@
 import { consumeMfaCode, mfaCipher, recordMfaFailure } from "./mfa";
 import { createHmac } from "node:crypto";
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import {
   renewalReminders,
   organizations,
@@ -27,6 +27,7 @@ import { OrganizationExportRequest } from "@avanti/contracts";
 import { verifyPassword } from "./security";
 import { AdminCommandFailure } from "./admin-bootstrap";
 import { recordActivity } from "./audit-log";
+import { isMonthClosed, monthOf, registerCells, type PilotTimingRow } from "./pilot-timing-stats";
 
 export async function exportOrganization(
   db: Database,
@@ -130,7 +131,6 @@ export async function exportOrganization(
     const { tokenHash: _tokenHash, ...caseColumns } = getTableColumns(cases);
     const { withdrawalTokenHash: _withdrawalHash, ...reminderColumns } =
       getTableColumns(renewalReminders);
-    const { caseId: _timedCase, ...timingColumns } = getTableColumns(pilotTimings);
     const reminderRows = await tx
       .select(reminderColumns)
       .from(renewalReminders)
@@ -195,12 +195,22 @@ export async function exportOrganization(
       settings:
         (await tx.select().from(settings).where(eq(settings.organizationId, organization.id)))[0] ??
         null,
-      // Without the case: joined to the events below it would say who worked, and how long.
-      pilotTimings: await tx
-        .select(timingColumns)
-        .from(pilotTimings)
-        .where(eq(pilotTimings.organizationId, organization.id))
-        .orderBy(pilotTimings.week, pilotTimings.seq),
+      // Never row by row: next to the events below, a case's minutes would say whose they were.
+      pilotRegister: registerCells(
+        (
+          await tx
+            .select()
+            .from(pilotTimings)
+            .where(
+              and(
+                eq(pilotTimings.organizationId, organization.id),
+                isNotNull(pilotTimings.outcome),
+              ),
+            )
+        ).filter((row): row is typeof row & PilotTimingRow =>
+          isMonthClosed(monthOf(row.week!), now),
+        ),
+      ),
       quickReplies: await tx
         .select()
         .from(quickReplies)

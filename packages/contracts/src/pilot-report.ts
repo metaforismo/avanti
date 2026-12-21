@@ -2,14 +2,22 @@ import { z } from "zod";
 import { LANGUAGES, PILOT_MISSING_GROUPS, PRACTICE_IDS } from "./constants";
 
 const date = z.iso.date();
-const withinAYear = (q: { from: string; to: string }) => {
-  if (q.from > q.to) return false;
-  const anniversary = new Date(`${q.from}T00:00:00Z`);
-  anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
-  // Inclusive dates: the final day must precede the first anniversary.
-  return Date.parse(`${q.to}T00:00:00Z`) < anniversary.getTime();
+/**
+ * Whole calendar months, at most twelve. With free dates, two reports that differ by one day
+ * would give that day's cases by subtraction, and on a rota one day is one person's work.
+ */
+const wholeMonths = (q: { from: string; to: string }) => {
+  if (q.from > q.to || !q.from.endsWith("-01")) return false;
+  const after = new Date(`${q.to}T00:00:00Z`);
+  after.setUTCDate(after.getUTCDate() + 1);
+  const start = new Date(`${q.from}T00:00:00Z`);
+  const months =
+    (after.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    after.getUTCMonth() -
+    start.getUTCMonth();
+  return after.getUTCDate() === 1 && months <= 12;
 };
-const PERIOD_MESSAGE = "Scegli un periodo valido di massimo un anno.";
+const PERIOD_MESSAGE = "Scegli mesi interi, al massimo dodici.";
 export const PilotReportQuery = z
   .object({
     from: date,
@@ -18,12 +26,12 @@ export const PilotReportQuery = z
     format: z.enum(["json", "csv", "pdf"]).default("json"),
   })
   .strict()
-  .refine(withinAYear, { message: PERIOD_MESSAGE });
-/** The register row by row: whole CAF only, so `office` is refused. */
+  .refine(wholeMonths, { message: PERIOD_MESSAGE });
+/** The register's aggregates by month: whole CAF only, so `office` is refused. */
 export const PilotRegisterQuery = z
   .object({ from: date, to: date })
   .strict()
-  .refine(withinAYear, { message: PERIOD_MESSAGE });
+  .refine(wholeMonths, { message: PERIOD_MESSAGE });
 export type PilotReportQuery = z.infer<typeof PilotReportQuery>;
 
 /** null means complementary suppression; zero is public, positive cells below five are masked. */
@@ -59,12 +67,6 @@ export const PilotReportGroup = z.object({
   deliveryRate: measurement,
   completeness: measurement.extend({ complete: PilotCount, missing: PilotCount }),
   integrations: z.object({ requests: PilotCount, cases: PilotCount }),
-  times: z.array(
-    measurement.extend({
-      id: z.enum(["creation_to_submission", "review_to_ready"]),
-      unit: z.literal("minutes"),
-    }),
-  ),
   byLanguage: z.array(z.object({ language: z.enum(LANGUAGES), count: PilotCount })),
   byPractice: z.array(z.object({ practiceId: z.enum(PRACTICE_IDS).nullable(), count: PilotCount })),
   thresholds: z.array(PilotThreshold),
@@ -115,6 +117,12 @@ export const PilotReport = z.object({
   /** The pilot's register of work times, by path and office: never by operator. */
   timings: z.object({
     enabled: z.boolean(),
+    /** Closed months of the period: the only ones in the figures, and they no longer change. */
+    months: z.array(z.string().regex(/^\d{4}-\d{2}$/)),
+    /** The first month still to come, and the day its cases enter the report. */
+    next: z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), from: date }),
+    /** Some cases are in no figure: their month had too few of them, all offices together. */
+    withheld: z.boolean(),
     /** Both paths are compared on this practice only: the protocol's main cohort. */
     practiceId: z.enum(PRACTICE_IDS),
     /** Rows of other practices in the period, left out of the comparison. */

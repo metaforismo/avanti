@@ -108,7 +108,6 @@ it("pilot: 2,000 cases / 20,000 documents have bounded request query counts and 
       casesStarted: 200,
       casesSubmitted: 200,
       casesReady: 200,
-      avgReviewMinutes: 5,
       needsCitizenRate: 1,
     });
     for (const limit of [1, 100]) {

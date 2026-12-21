@@ -152,13 +152,6 @@ export const MISSING_GROUP_IT: Record<UsualCase["missing"][number], string> = {
   altro: "Altro",
 };
 
-/**
- * What the console's calendar times mean, in the same words wherever they appear: pauses are in
- * them, so they are never subtracted from minutes of work. Those come from the pilot's register.
- */
-export const CALENDAR_TIMES_NOTE =
-  "Sono tempi di calendario, con pause e attese: non si confrontano con i minuti di lavoro del registro dei tempi.";
-
 export function formatMinutes(minutes: number | null) {
   if (minutes === null || !Number.isFinite(minutes)) return "—";
   if (minutes < 1) return "< 1 min";

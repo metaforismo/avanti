@@ -480,7 +480,7 @@ export function mountOperatorRoutes(app: App, s: Services) {
         const eventType = current.status === "closed" ? "case.reopened" : `case.${input.status}`;
         await audit(tx, updated, "operator", eventType, now, operator.id);
       }
-      await recordTimingStatus(tx, current, updated);
+      await recordTimingStatus(tx, current, updated, now);
       if (input.assigneeId !== undefined && input.assigneeId !== current.assigneeId)
         await audit(tx, updated, "operator", "case.assigned", now, operator.id);
       if (input.internalNotes !== undefined)

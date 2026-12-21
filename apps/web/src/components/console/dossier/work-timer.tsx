@@ -78,6 +78,10 @@ function CaseTimer({ dossier }: { dossier: CaseDossier }) {
   const minutes = countedMinutes(timer);
 
   if (!timing.data) return null;
+  // A colleague's case: this page counts what is done here, but not what they did.
+  const { visible, final } = timing.data;
+  // Its month is in the report: nothing it says there changes any more, reopened or not.
+  if (final) return null;
   const dialog = (
     <TimeDialog
       open={editing}
@@ -104,7 +108,7 @@ function CaseTimer({ dossier }: { dossier: CaseDossier }) {
             setDone(answered);
           }}
           minutes={minutes}
-          onEdit={() => setEditing(true)}
+          onEdit={visible ? () => setEditing(true) : null}
         />
         {dialog}
       </>
@@ -131,16 +135,19 @@ function CaseTimer({ dossier }: { dossier: CaseDossier }) {
       {(timer.running || minutes > 0) && (
         <span className="tabular">
           {minutes < 1 ? "meno di 1 min" : `${minutes} min`} di lavoro
+          {!visible && " aggiunti da te"}
           {!timer.running && ", in pausa"}
         </span>
       )}
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="inline-flex min-h-11 items-center rounded-sm px-2 text-ink-2 underline underline-offset-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none lg:min-h-8"
-      >
-        {minutes > 0 ? "Correggi" : "Scrivi i minuti"}
-      </button>
+      {visible && (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="inline-flex min-h-11 items-center rounded-sm px-2 text-ink-2 underline underline-offset-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none lg:min-h-8"
+        >
+          {minutes > 0 ? "Correggi" : "Scrivi i minuti"}
+        </button>
+      )}
       {/* Polite and rare: only when a long silence was left out. */}
       <span role="status" className="contents">
         {timer.gapMs !== null && (
@@ -400,7 +407,7 @@ function FirstVisit({
   onAnswered: () => void;
   onDismiss: () => void;
   minutes: number;
-  onEdit: () => void;
+  onEdit: (() => void) | null;
 }) {
   const titleId = useId();
   const [incomplete, setIncomplete] = useState(false);
@@ -513,13 +520,15 @@ function FirstVisit({
           ) : (
             "Nessun tempo contato"
           )}
-          <button
-            type="button"
-            onClick={onEdit}
-            className="ms-1 inline-flex min-h-11 items-center rounded-sm px-1 font-semibold text-stamp hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none lg:min-h-8"
-          >
-            {minutes > 0 ? "Correggi" : "Scrivi i minuti"}
-          </button>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="ms-1 inline-flex min-h-11 items-center rounded-sm px-1 font-semibold text-stamp hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none lg:min-h-8"
+            >
+              {minutes > 0 ? "Correggi" : "Scrivi i minuti"}
+            </button>
+          )}
         </p>
       )}
     </section>

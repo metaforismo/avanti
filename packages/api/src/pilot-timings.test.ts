@@ -150,7 +150,7 @@ it("adds up the time of a case, corrects it by hand and stops returning it once 
   await call("POST", "/cases/one/timing", { seconds: 300 });
   await call("POST", "/cases/one/timing", { seconds: 120 }, "admin");
   const open = (await (await call("GET", "/cases/one/timing")).json()) as CaseTiming;
-  expect(open).toEqual({ seconds: 420, final: false, completeAtFirst: null });
+  expect(open).toEqual({ seconds: 420, visible: true, final: false, completeAtFirst: null });
   await call("PUT", "/cases/one/timing", { minutes: 12 });
   expect(await timingOf("one")).toMatchObject({ seconds: 720, source: "manual", outcome: null });
 
@@ -163,7 +163,17 @@ it("adds up the time of a case, corrects it by hand and stops returning it once 
     week: "2027-01-18",
   });
   const closed = (await (await call("GET", "/cases/one/timing")).json()) as CaseTiming;
-  expect(closed).toEqual({ seconds: null, final: true, completeAtFirst: null });
+  expect(closed).toEqual({ seconds: null, visible: true, final: false, completeAtFirst: null });
+});
+
+it("shows the time of an open case only to the operator who has it", async () => {
+  await enable();
+  await db.update(cases).set({ assigneeId: "normal" }).where(eq(cases.id, "one"));
+  await call("POST", "/cases/one/timing", { seconds: 300 });
+  const seen = async (who: string) =>
+    (await (await call("GET", "/cases/one/timing", undefined, who)).json()) as CaseTiming;
+  expect(await seen("normal")).toMatchObject({ seconds: 300, visible: true });
+  expect(await seen("admin")).toMatchObject({ seconds: null, visible: false });
 });
 
 it("keeps no operator, no instant and no trace in the activity log", async () => {
@@ -264,7 +274,8 @@ it("records, lists and removes usual cases inside the CAF only", async () => {
   });
   expect(created.status).toBe(201);
   const row = await created.json();
-  expect(row).toMatchObject({ code: "B-014", week: "2027-01-11", minutes: 40 });
+  expect(row).toMatchObject({ code: "B-014", week: "2027-01-11", published: false });
+  expect(row).not.toHaveProperty("minutes");
   expect(
     (await call("POST", "/pilot-timings", { ...usualCase, officeId: "office-b" })).status,
   ).toBe(404);
@@ -293,47 +304,117 @@ it("erasing a case drops its open time and keeps a finished one without the case
   const left = await db.select().from(pilotTimings);
   expect(left).toHaveLength(1);
   expect(left[0]).toMatchObject({ caseId: null, outcome: "worked", seconds: 60 });
-  // A year later the retention job removes it.
-  await purgeRetainedCases({ db }, new Date("2028-01-20T10:00:00Z"));
-  expect(await db.select().from(pilotTimings)).toHaveLength(1);
+  // A year later the retention job removes it, with the whole of its month.
   await purgeRetainedCases({ db }, new Date("2028-01-28T10:00:00Z"));
+  expect(await db.select().from(pilotTimings)).toHaveLength(1);
+  await purgeRetainedCases({ db }, new Date("2028-02-02T10:00:00Z"));
   expect(await db.select().from(pilotTimings)).toHaveLength(0);
 });
 
-it("the report reads the weeks that touch the period, and the CSV holds no case nor person", async () => {
+const usualRows = (id: string, week: string, minutes: number[]) =>
+  minutes.map((value, i) => ({
+    id: `${id}-${i}`,
+    organizationId: "a",
+    officeId: "office-a",
+    path: "abituale" as const,
+    practiceId: "isee_ordinario" as const,
+    seconds: value * 60,
+    source: "manual" as const,
+    outcome: "worked" as const,
+    week,
+    code: "B-014",
+  }));
+const register = "/reports/pilot/register?from=2027-01-01&to=2027-02-28";
+const read = async (path: string) => {
+  const response = await call("GET", path, undefined, "admin");
+  expect(response.status).toBe(200);
+  return response.text();
+};
+/** The same report asked twice differs only by the instant it was generated. */
+const january = async () => {
+  const text = await read("/reports/pilot?from=2027-01-01&to=2027-01-31");
+  return (JSON.parse(text) as PilotReport).timings;
+};
+
+it("refuses adjacent windows: neither the report nor the register takes part of a month", async () => {
   await enable();
-  await db.insert(pilotTimings).values(
-    ["2026-12-21", "2026-12-28", "2027-01-25", "2027-02-01"].flatMap((week, w) =>
-      Array.from({ length: 5 }, (_, i) => ({
-        id: `t${w}-${i}`,
-        organizationId: "a",
-        officeId: "office-a",
-        path: "abituale" as const,
-        practiceId: "isee_ordinario" as const,
-        seconds: 1800 + w * 600,
-        source: "manual" as const,
-        outcome: "worked" as const,
-        week,
-        code: "B-014",
-      })),
-    ),
-  );
-  const path = "/reports/pilot?from=2027-01-01&to=2027-01-31";
-  const report = (await (await call("GET", path, undefined, "admin")).json()) as PilotReport;
-  expect(report.timings.total.abituale.minutes).toMatchObject({ sample: 10, median: 45 });
-  const csv = await (await call("GET", `${path}&format=csv`, undefined, "admin")).text();
-  expect(csv).toContain("abituale.minutes.median");
-  expect(csv).not.toMatch(/B-014|PRIVATE|AV-one/);
-  const rows = path.replace("pilot?", "pilot/register?");
-  const register = await call("GET", rows, undefined, "admin");
-  const lines = (await register.text()).trim().split("\r\n");
-  expect(lines).toHaveLength(11);
-  expect(lines[1]).toBe('"Percorso abituale","40,0","a mano","",""');
-  expect(lines.join()).not.toMatch(/B-014|PRIVATE|office|Sportello|2026-12|2027-01/);
-  expect((await call("GET", rows)).status).toBe(403);
-  expect((await call("GET", `${rows}&office=office-a`, undefined, "admin")).status).toBe(400);
-  expect((await call("GET", `${path}&format=pdf`, undefined, "admin")).status).toBe(200);
+  for (const base of ["/reports/pilot", "/reports/pilot/register"])
+    for (const period of [
+      "from=2027-01-01&to=2027-01-30",
+      "from=2027-01-02&to=2027-01-31",
+      "from=2027-01-11&to=2027-01-11",
+      "from=2027-01-11&to=2027-01-17",
+    ])
+      expect((await call("GET", `${base}?${period}`, undefined, "admin")).status).toBe(400);
+  expect((await call("GET", register)).status).toBe(403);
+  expect((await call("GET", `${register}&office=office-a`, undefined, "admin")).status).toBe(400);
 });
+
+it("publishes a month at once and never changes it: asking every day gives no single case", async () => {
+  await enable();
+  await db.insert(pilotTimings).values(usualRows("jan", "2027-01-11", [20, 30, 40, 50, 60]));
+  await call("POST", "/cases/one/timing", { seconds: 1234 });
+  await setStatus("one", "closed");
+  await db.insert(cases).values([caseRow("late"), caseRow("untimed")]);
+  await setStatus("untimed", "closed");
+
+  // The month is not closed: whatever is recorded, the report says nothing of it.
+  const running = await january();
+  expect(running).toMatchObject({ months: [], next: { month: "2027-01", from: "2027-02-08" } });
+  expect(running.total.abituale.minutes.sample).toBe(0);
+  expect((await read(register)).trim().split("\r\n")).toHaveLength(1);
+
+  now = new Date("2027-02-08T10:00:00Z");
+  await db.update(sessions).set({ createdAt: now.toISOString(), expiresAt: "2027-02-08T10:30Z" });
+  const published = await january();
+  expect(published.total.abituale.minutes).toMatchObject({ sample: 5, median: 40 });
+  // One case with Avanti: fewer than five, in no figure.
+  expect(published).toMatchObject({ withheld: true });
+  expect(published.total.avanti.minutes).toMatchObject({ sample: null, median: null });
+
+  // Everything that could move one case out of the month, or change it, is refused or ignored.
+  expect((await call("PUT", "/cases/one/timing", { minutes: 1 })).status).toBe(409);
+  expect((await call("POST", "/cases/one/timing", { seconds: 60 })).status).toBe(409);
+  expect((await call("PUT", "/cases/untimed/timing", { minutes: 9 })).status).toBe(409);
+  expect(
+    (await call("PUT", "/cases/one/first-visit", { completeAtFirst: true, missing: [] })).status,
+  ).toBe(409);
+  expect((await call("DELETE", "/pilot-timings/jan-0")).status).toBe(409);
+  const before = await timingOf("one");
+  expect((await setStatus("one", "in_review")).status).toBe(200);
+  expect(await timingOf("one")).toEqual(before);
+  const reopened = (await (await call("GET", "/cases/one/timing")).json()) as CaseTiming;
+  expect(reopened).toMatchObject({ seconds: null, final: true });
+  expect((await setStatus("one", "closed")).status).toBe(200);
+  expect(await timingOf("one")).toEqual(before);
+  const [row] = await db.select().from(cases).where(eq(cases.id, "one"));
+  await db.transaction((tx) => eraseCase(tx, row!, now, "admin"));
+  expect(await january()).toEqual(published);
+});
+
+it("the register and the report hold no case, no code and no person", async () => {
+  await enable();
+  await db
+    .insert(pilotTimings)
+    .values([
+      ...usualRows("a", "2027-01-11", [20, 30, 40, 50, 60]),
+      ...usualRows("b", "2027-02-08", [21, 33, 47]),
+    ]);
+  now = new Date("2027-03-08T10:00:00Z");
+  await db.update(sessions).set({ createdAt: now.toISOString(), expiresAt: "2027-03-08T10:30Z" });
+  const csv = await read(register);
+  expect(csv.trim().split("\r\n").slice(1)).toEqual([
+    '"2027-01","Sportello a","Percorso abituale","5","40,0","30,0","50,0","0",""',
+  ]);
+  for (const format of ["json", "csv"])
+    expect(await read(`/reports/pilot?from=2027-01-01&to=2027-02-28&format=${format}`)).not.toMatch(
+      /B-014|PRIVATE|AV-one|2027-01-11/,
+    );
+  await read("/reports/pilot?from=2027-01-01&to=2027-02-28&format=pdf");
+  const list = JSON.stringify(await (await call("GET", "/pilot-timings")).json());
+  expect(list).not.toMatch(/minutes|seconds/);
+});
+
 it("turning the register off keeps what was measured and closes what was open", async () => {
   await enable();
   await call("POST", "/cases/one/timing", { seconds: 60 });

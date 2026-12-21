@@ -27,7 +27,9 @@ export const PilotMissingGroups = z
 /** What the dossier may show while the case is open. Once closed the minutes are not returned. */
 export const CaseTiming = z.object({
   seconds: z.number().int().nonnegative().nullable(),
-  /** The case is closed: its minutes only live on in the office's aggregates. */
+  /** False when a colleague has the case: how long they took on it is not shown to others. */
+  visible: z.boolean(),
+  /** Its month is in the report: nothing about the case can be added or changed any more. */
   final: z.boolean(),
   completeAtFirst: z.boolean().nullable(),
 });
@@ -75,22 +77,24 @@ export const CreateUsualCaseRequest = z
   .refine(missingOnlyWhenIncomplete, { path: ["missing"] });
 export type CreateUsualCaseRequest = z.input<typeof CreateUsualCaseRequest>;
 
+/** Never its minutes: a list of cases with their time, read as it grows, is a time sheet. */
 export const UsualCase = z.object({
   id: z.string(),
   officeId: z.string(),
   practiceId: z.enum(PRACTICE_IDS),
-  minutes: z.number().int(),
   completeAtFirst: z.boolean().nullable(),
   missing: z.array(z.enum(PILOT_MISSING_GROUPS)),
   /** Monday of the week, as a calendar day. */
   week: z.iso.date(),
   code: z.string().nullable(),
+  /** Its month is in the report already: the row can no longer be removed. */
+  published: z.boolean(),
 });
 export type UsualCase = z.infer<typeof UsualCase>;
 
 /**
  * The register as the desk sees it: exact counts for internal use (how many are still missing),
- * no minutes per case of Avanti, no author. The report publishes medians and masks small counts.
+ * no minutes of any case, no author. The report publishes medians and holds back small groups.
  */
 export const PilotTimingsOverview = z.object({
   practiceId: z.enum(PRACTICE_IDS),

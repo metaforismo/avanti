@@ -7,7 +7,8 @@ const ADMIN = { email: "admin@demo.avanti.local", password: "DemoAvanti2027!" };
 
 const PAGES = [
   { path: "/console/rinnovi", heading: "Rinnovi ISEE" },
-  { path: "/console/metriche", heading: "Metriche" },
+  { path: "/console/metriche", heading: "Questa settimana" },
+  { path: "/console/tempi", heading: "Registro dei tempi" },
   { path: "/console/stato", heading: "Stato del sistema" },
   { path: "/console/rapporto", heading: "Rapporto del pilota" },
   { path: "/console/sportelli", heading: "Sportelli e QR" },

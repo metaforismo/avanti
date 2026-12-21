@@ -36,9 +36,14 @@ const report = (
   running = false,
 ) =>
   ({
-    timings: { enabled, total: { avanti, abituale } },
+    timings: {
+      enabled,
+      total: { avanti, abituale },
+      next: { month: running ? "2027-01" : "2027-04", from: "2027-02-08" },
+    },
     total: { thresholds },
     period: {
+      to: "2027-03-31",
       observedUntilExclusive: running ? "2027-02-01" : "2027-04-01",
       endExclusive: "2027-04-01",
     },
@@ -56,6 +61,7 @@ describe("stillMissing", () => {
     expect(items.map((item) => item.text)).toEqual([
       "Con Avanti: mancano 9 casi su 50 con la risposta sul primo appuntamento.",
       "Percorso abituale: mancano quasi tutti i 50 casi con il tempo e quasi tutti i 50 casi con la risposta sul primo appuntamento.",
+      "I casi di gennaio entrano tutti insieme l’8 febbraio.",
       "Pratiche avviate: mancano 38 casi su 50.",
     ]);
   });

@@ -695,7 +695,6 @@ describe("authentication and tenant isolation", () => {
     expect(result.casesSubmitted).toBe(0);
     expect(result.completeAtFirstSubmission).toBeNull();
     expect(result.avgCitizenMinutes).toBeNull();
-    expect(result.avgReviewMinutes).toBeNull();
     expect(result.needsCitizenRate).toBeNull();
     expect(result.baselineMinutesPerCase).toBe(30);
   });

@@ -1,25 +1,10 @@
 "use client";
 
-import {
-  CalendarDays,
-  CheckCircle2,
-  ChevronDown,
-  CircleDashed,
-  Download,
-  FileText,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, ChevronDown, CircleDashed, Download, FileText, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
-import {
-  Suspense,
-  useMemo,
-  useState,
-  type ComponentProps,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { Suspense, useMemo, useState, type ReactNode } from "react";
 import type {
   PilotCount,
   PilotPathSummary,
@@ -28,13 +13,12 @@ import type {
   PilotThreshold,
 } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
-import { Input, Select } from "@/components/ui/field";
+import { Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  CALENDAR_TIMES_NOTE,
   formatDateTime,
   formatMinutes,
   LANGUAGE_IT,
@@ -44,6 +28,16 @@ import {
 import { useOperator } from "@/lib/console/operator-context";
 import { useDownload } from "@/lib/console/use-download";
 import { useResource } from "@/lib/console/use-resource";
+import {
+  linkedMonths,
+  monthAndYear,
+  monthName,
+  monthOptions,
+  monthRange,
+  presets,
+  withFirst,
+  withLast,
+} from "@/lib/console/report-months";
 import { cn } from "@/lib/cn";
 import { NearReadyPilot } from "@/components/console/near-ready-pilot";
 import { PANEL, PanelTitle } from "@/components/console/admin/panel";
@@ -52,30 +46,8 @@ import { hiddenBecause } from "./hidden-reason";
 import { pooled } from "./pooled";
 import { stillMissing, verdict } from "./verdict";
 
-// Calendar days in Italian time, as the report counts them.
+// The current month in Italian time, as the report counts it.
 const romeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
-const isoDay = (date: Date) => romeDay.format(date);
-const shiftMonths = (day: string, months: number) => {
-  const [y, m] = day.split("-").map(Number) as [number, number];
-  const d = new Date(Date.UTC(y, m - 1 + months, 1));
-  return d.toISOString().slice(0, 10);
-};
-const lastDayOf = (firstDay: string) => {
-  const d = new Date(`${shiftMonths(firstDay, 1)}T00:00:00Z`);
-  d.setUTCDate(0);
-  return d.toISOString().slice(0, 10);
-};
-
-function presets(today: string) {
-  const thisMonth = `${today.slice(0, 7)}-01`;
-  const lastMonth = shiftMonths(thisMonth, -1);
-  const ninety = isoDay(new Date(Date.parse(`${today}T12:00:00Z`) - 89 * 86_400_000));
-  return [
-    { key: "90", label: "Ultimi 90 giorni", from: ninety, to: today },
-    { key: "mese", label: "Questo mese", from: thisMonth, to: today },
-    { key: "scorso", label: "Mese scorso", from: lastMonth, to: lastDayOf(lastMonth) },
-  ];
-}
 
 const numbers = new Intl.NumberFormat("it-IT");
 const decimal = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
@@ -87,15 +59,6 @@ const longDay = (day: string) =>
     new Date(`${day}T00:00:00Z`),
   );
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** The API's own rule, checked before asking: start before end, at most one year. */
-function periodError(from: string, to: string) {
-  if (!ISO_DAY.test(from) || !ISO_DAY.test(to)) return "Scegli le due date del periodo.";
-  if (from > to) return "La data di inizio viene dopo quella di fine.";
-  const [y, m, d] = from.split("-");
-  if (to >= `${Number(y) + 1}-${m}-${d}`) return "Il periodo può durare al massimo un anno.";
-  return null;
-}
 const percent = (share: number | null) => (share === null ? "—" : `${Math.round(share * 100)}%`);
 
 const THRESHOLD: Record<PilotThreshold["id"], { title: string; target: string }> = {
@@ -154,13 +117,12 @@ function ReportView() {
   const operator = useOperator();
   const router = useRouter();
   const params = useSearchParams();
-  const today = isoDay(new Date());
-  const choices = useMemo(() => presets(today), [today]);
+  const thisMonth = romeDay.format(new Date()).slice(0, 7);
+  const choices = useMemo(() => presets(thisMonth), [thisMonth]);
   // The period lives in the URL, like the queue filters: a report can be linked and reloaded.
-  // A hand-edited or outdated link with an impossible period opens the default one instead of
-  // waiting forever for a report that is never requested.
-  const linked = { from: params.get("dal") ?? "", to: params.get("al") ?? "" };
-  const { from, to } = periodError(linked.from, linked.to) ? choices[0]! : linked;
+  // A link with free dates opens the months it touches, an impossible one the default period.
+  const { first, last } = linkedMonths(params.get("dal"), params.get("al")) ?? choices[0]!;
+  const { from, to } = monthRange(first, last);
   const linkedOffice = params.get("sportello") ?? "";
   const officeId = operator.offices.some((office) => office.id === linkedOffice)
     ? linkedOffice
@@ -172,34 +134,20 @@ function ReportView() {
       else search.delete(key);
     router.replace(`/console/rapporto?${search.toString()}` as Route, { scroll: false });
   };
-  // Typed dates are drafts until the field is left or Enter is pressed: every keystroke in a
-  // year field is a valid date, and each request is audited and counts toward the export limit.
-  const [draft, setDraft] = useState<{ from: string; to: string } | null>(null);
-  const shown = draft ?? { from, to };
-  const commit = () => {
-    if (!draft) return;
-    if (!periodError(draft.from, draft.to)) apply({ dal: draft.from, al: draft.to });
-    else return;
-    setDraft(null);
+  const applyMonths = (period: { first: string; last: string }) => {
+    const range = monthRange(period.first, period.last);
+    apply({ dal: range.from, al: range.to });
   };
-  const onDateKey = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      commit();
-    }
-  };
-  const invalid = periodError(shown.from, shown.to);
-  const validApplied = !periodError(from, to);
+  const months = monthOptions(thisMonth, [first, last]);
 
   const query = useMemo(() => {
     const q = new URLSearchParams({ from, to });
     if (officeId) q.set("office", officeId);
     return q.toString();
   }, [from, to, officeId]);
-  const report = useResource<PilotReport>(validApplied ? `/api/reports/pilot?${query}` : null);
+  const report = useResource<PilotReport>(`/api/reports/pilot?${query}`);
   const data = report.data;
-  const active = choices.find((c) => c.from === from && c.to === to)?.key;
-  const downloadable = validApplied && !draft;
+  const active = choices.find((c) => c.first === first && c.last === last)?.key;
   const files = useDownload();
   const [saveError, setSaveError] = useState<string | null>(null);
   const register = `/api/reports/pilot/register?${new URLSearchParams({ from, to })}`;
@@ -214,8 +162,7 @@ function ReportView() {
       <Button
         variant="secondary"
         size="sm"
-        disabled={!downloadable}
-        loading={downloadable && files.pending?.endsWith("format=pdf")}
+        loading={files.pending?.endsWith("format=pdf")}
         onClick={() => void save(`/api/reports/pilot?${query}&format=pdf`, "rapporto-pilota.pdf")}
       >
         <FileText className="size-4" aria-hidden />
@@ -224,8 +171,7 @@ function ReportView() {
       <Button
         variant="secondary"
         size="sm"
-        disabled={!downloadable}
-        loading={downloadable && files.pending?.endsWith("format=csv")}
+        loading={files.pending?.endsWith("format=csv")}
         onClick={() => void save(`/api/reports/pilot?${query}&format=csv`, "rapporto-pilota.csv")}
       >
         <Download className="size-4" aria-hidden />
@@ -255,32 +201,32 @@ function ReportView() {
           options={choices.map((choice) => ({ value: choice.key, label: choice.label }))}
           onChange={(key) => {
             const choice = choices.find((c) => c.key === key);
-            if (!choice) return;
-            setDraft(null);
-            apply({ dal: choice.from, al: choice.to });
+            if (choice) applyMonths(choice);
           }}
         />
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <DateField
-            label="Dal"
-            value={shown.from}
-            max={shown.to || undefined}
-            onChange={(e) => setDraft({ ...shown, from: e.target.value })}
-            onBlur={commit}
-            onKeyDown={onDateKey}
-            aria-invalid={draft && invalid ? true : undefined}
-            aria-describedby={draft && invalid ? "period-error" : undefined}
-          />
-          <DateField
-            label="Al"
-            value={shown.to}
-            min={shown.from || undefined}
-            onChange={(e) => setDraft({ ...shown, to: e.target.value })}
-            onBlur={commit}
-            onKeyDown={onDateKey}
-            aria-invalid={draft && invalid ? true : undefined}
-            aria-describedby={draft && invalid ? "period-error" : undefined}
-          />
+        <span className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+          {(
+            [
+              ["Da", first, (month: string) => applyMonths(withFirst(month, last))],
+              ["a", last, (month: string) => applyMonths(withLast(first, month))],
+            ] as const
+          ).map(([label, value, onMonth]) => (
+            <label key={label} className="flex items-center gap-2">
+              {label}
+              <Select
+                value={value}
+                onChange={(e) => onMonth(e.target.value)}
+                compact
+                className="h-8 text-sm"
+              >
+                {months.map((month) => (
+                  <option key={month} value={month}>
+                    {monthAndYear(month)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ))}
         </span>
         {operator.offices.length > 1 && (
           <Select
@@ -309,12 +255,6 @@ function ReportView() {
           {saveError}
         </Notice>
       )}
-      {draft && invalid && (
-        <Notice tone="danger" id="period-error" className="mt-3">
-          {invalid}
-        </Notice>
-      )}
-
       {report.status === "error" && !data ? (
         <Notice
           tone="danger"
@@ -360,9 +300,6 @@ function ReportView() {
           {data.offices.length > 1 && !officeId && <Offices report={data} />}
           <Who group={data.total} />
           <div className="grid gap-3">
-            <Fold title="Tempi di calendario e stima del CAF">
-              <CalendarTimes group={data.total} report={data} />
-            </Fold>
             <Fold title="Pratica «quasi pronta»">
               <NearReadyPilot />
             </Fold>
@@ -371,19 +308,26 @@ function ReportView() {
                 {data.method.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
+                {data.baseline.manualMinutesPerCase !== null && (
+                  <li>
+                    Minuti per pratica prima di Avanti, stimati dal CAF:{" "}
+                    {formatMinutes(data.baseline.manualMinutesPerCase)}. Fuori da ogni confronto.
+                  </li>
+                )}
               </ul>
               {data.timings.enabled && (
                 <p className="mt-4 text-sm text-ink-2">
                   Per rifare i conti:{" "}
                   <button
                     type="button"
-                    disabled={!downloadable || files.pending !== null}
+                    disabled={files.pending !== null}
                     onClick={() => void save(register, "registro-tempi.csv")}
                     className="min-h-11 rounded-sm font-semibold text-stamp underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none disabled:opacity-50 lg:min-h-8"
                   >
-                    scarica i casi del registro (CSV)
+                    scarica il registro per mese (CSV)
                   </button>
-                  , una riga per caso e per tutto il CAF, senza sportello, settimana o nomi.
+                  , mediane e quartili di ogni sportello. Mai i singoli casi: con i turni, un caso o
+                  un giorno sarebbero una persona.
                 </p>
               )}
             </Fold>
@@ -399,32 +343,6 @@ function ReportView() {
         </div>
       )}
     </PageContainer>
-  );
-}
-
-/**
- * The native date input (keyboard, screen readers and the phone's own picker come with it),
- * with the calendar icon of the rest of the console in place of the browser's.
- */
-function DateField({ label, ...props }: { label: string } & Omit<ComponentProps<"input">, "type">) {
-  return (
-    <label className="flex items-center gap-2 text-sm text-ink-2">
-      <span>{label}</span>
-      <span className="relative block">
-        <Input
-          type="date"
-          {...props}
-          className={cn(
-            "tabular h-8 w-[9.5rem] pe-8 text-sm",
-            "[&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-y-0 [&::-webkit-calendar-picker-indicator]:end-0 [&::-webkit-calendar-picker-indicator]:w-8 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0",
-          )}
-        />
-        <CalendarDays
-          className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-ink-3"
-          aria-hidden
-        />
-      </span>
-    </label>
   );
 }
 
@@ -503,12 +421,12 @@ const quartiles = ({ minutes }: PilotPathSummary) =>
  */
 function Thresholds({ group, report }: { group: PilotReportGroup; report: PilotReport }) {
   const missing = stillMissing(report);
-  const { total, practiceId, otherPractices } = report.timings;
+  const { total, practiceId, otherPractices, months: closed, withheld } = report.timings;
   const { avanti, abituale } = total;
   const outside = [
-    avanti.untimed !== 0 && `${count(avanti.untimed)} senza tempo`,
-    avanti.interrupted !== 0 && `${count(avanti.interrupted)} interrotte`,
-    otherPractices !== 0 && `${count(otherPractices)} di altre pratiche`,
+    !!avanti.untimed && `${count(avanti.untimed)} senza tempo`,
+    !!avanti.interrupted && `${count(avanti.interrupted)} interrotte`,
+    !!otherPractices && `${count(otherPractices)} di altre pratiche`,
   ].filter(Boolean);
   const topMissing = report.timings.missing.filter((m) => typeof m.count === "number").slice(0, 3);
   return (
@@ -591,12 +509,14 @@ function Thresholds({ group, report }: { group: PilotReportGroup; report: PilotR
           <Link href="/console/tempi" className="text-stamp underline underline-offset-2">
             registro dei tempi
           </Link>
-          : mediane, solo {PRACTICE_SHORT[practiceId]}.
+          : mediane, solo {PRACTICE_SHORT[practiceId]}
+          {closed.length > 0 && `, mesi chiusi (${closed.map(monthName).join(", ")})`}.
           {outside.length > 0 && ` Fuori dal conto: ${outside.join(", ")}.`}
           {topMissing.length > 0 &&
             ` Con Avanti mancava più spesso: ${topMissing
               .map((m) => `${MISSING_GROUP_IT[m.group].toLowerCase()} (${count(m.count)})`)
               .join(", ")}.`}
+          {withheld && " Alcuni casi non compaiono: nel loro mese erano meno di 5."}
         </p>
       </div>
       {missing.length > 0 && (
@@ -646,56 +566,6 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
       </summary>
       <div className="px-5 pb-5">{opened && children}</div>
     </details>
-  );
-}
-
-/** Kept apart from the thresholds on purpose: neither of these is time worked. */
-function CalendarTimes({ group, report }: { group: PilotReportGroup; report: PilotReport }) {
-  const [toSubmission, review] = group.times;
-  const baseline = report.baseline.manualMinutesPerCase;
-  return (
-    <>
-      <dl className="grid divide-line border-y border-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
-        <Tile
-          label="Dalla creazione al primo invio"
-          value={formatMinutes(toSubmission?.value ?? null)}
-          note={
-            toSubmission?.value == null
-              ? "Servono almeno 5 pratiche misurabili"
-              : "Media, comprese pause e attese del cittadino"
-          }
-        />
-        <Tile
-          label="Revisione dell’operatore"
-          value={formatMinutes(review?.value ?? null)}
-          note={
-            review?.value == null
-              ? "Servono almeno 5 revisioni registrate"
-              : "Media, comprese pause"
-          }
-        />
-        <Tile
-          label="Prima di Avanti (dichiarato)"
-          value={baseline === null ? "—" : formatMinutes(baseline)}
-          note={
-            baseline === null ? (
-              <>
-                Facoltativo:{" "}
-                <Link
-                  href="/console/impostazioni#baseline"
-                  className="text-stamp underline underline-offset-2"
-                >
-                  scrivilo nelle impostazioni
-                </Link>
-              </>
-            ) : (
-              "Minuti per pratica stimati dal CAF, non misurati"
-            )
-          }
-        />
-      </dl>
-      <p className="mt-3 text-[0.8125rem] leading-snug text-ink-3">{CALENDAR_TIMES_NOTE}</p>
-    </>
   );
 }
 

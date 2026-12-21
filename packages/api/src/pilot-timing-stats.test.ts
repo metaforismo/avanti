@@ -2,14 +2,23 @@ import { describe, expect, it } from "vitest";
 import { PilotReportQuery } from "@avanti/contracts";
 import { calculatePilotReport } from "./pilot-report";
 import { pilotRegisterCsv, pilotReportCsv } from "./pilot-report-export";
-import { maskAcross, quantile, weekOf, type PilotTimingRow } from "./pilot-timing-stats";
+import {
+  closedMonths,
+  isMonthClosed,
+  monthClosesOn,
+  monthOf,
+  quantile,
+  registerCells,
+  weekOf,
+  type PilotTimingRow,
+} from "./pilot-timing-stats";
 
 const offices = [
   { id: "a", name: "Centro" },
   { id: "b", name: "Nord" },
 ];
 const q = PilotReportQuery.parse({ from: "2027-01-01", to: "2027-03-31" });
-const now = new Date("2027-04-02T10:00:00Z");
+const now = new Date("2027-04-12T10:00:00Z");
 const rows = (n: number, minutes: number, extra: Partial<PilotTimingRow> = {}): PilotTimingRow[] =>
   Array.from({ length: n }, () => ({
     officeId: "a",
@@ -20,12 +29,17 @@ const rows = (n: number, minutes: number, extra: Partial<PilotTimingRow> = {}): 
     completeAtFirst: true,
     missing: [],
     outcome: "worked",
+    week: "2027-02-08",
     ...extra,
   }));
 const usual = (n: number, minutes: number, extra: Partial<PilotTimingRow> = {}) =>
   rows(n, minutes, { path: "abituale", source: "manual", ...extra });
 const report = (data: PilotTimingRow[], enabled = true, baseline: number | null = 45) =>
-  calculatePilotReport(q, [], [], offices, baseline, now, { enabled, rows: data });
+  calculatePilotReport(q, [], [], offices, baseline, now, {
+    enabled,
+    rows: data,
+    ...closedMonths(q.from, q.to, now),
+  });
 const threshold = (data: PilotTimingRow[], id: string, enabled = true) =>
   report(data, enabled).total.thresholds.find((t) => t.id === id)!;
 
@@ -40,6 +54,18 @@ describe("weeks and quantiles", () => {
     expect(quantile([1, 2, 3, 4], 0.5)).toBe(2.5);
     expect(quantile([1, 2, 3, 4], 0.25)).toBe(1.75);
     expect(quantile([7], 0.75)).toBe(7);
+  });
+  it("closes a month only when nothing can be added to its last week any more", () => {
+    // Sunday 31 January: its week starts on the 25th; cases for it can be typed until 7 February.
+    expect(monthClosesOn("2027-01")).toBe("2027-02-08");
+    // Wednesday 31 March: the week starts on the 29th and goes on into April.
+    expect(monthClosesOn("2027-03")).toBe("2027-04-12");
+    expect(isMonthClosed("2027-03", new Date("2027-04-11T21:59:00Z"))).toBe(false);
+    expect(isMonthClosed("2027-03", new Date("2027-04-11T22:00:00Z"))).toBe(true);
+    expect(closedMonths("2027-01-01", "2027-03-31", new Date("2027-03-20T10:00:00Z"))).toEqual({
+      months: ["2027-01", "2027-02"],
+      next: { month: "2027-03", from: "2027-04-12" },
+    });
   });
 });
 
@@ -120,32 +146,18 @@ describe("threshold 2: complete at the first appointment", () => {
 });
 
 describe("privacy of the register", () => {
-  it("hides minutes under 5 cases and never publishes one person's time", () => {
+  it("holds back a month with fewer than 5 cases: no count, no minutes, and it says so", () => {
     const r = report(rows(4, 33));
+    expect(r.timings.withheld).toBe(true);
     expect(r.timings.total.avanti.minutes).toEqual({
-      sample: "<5",
-      manual: null,
+      sample: null,
+      manual: 0,
       median: null,
       q1: null,
       q3: null,
       mean: null,
     });
     expect(pilotReportCsv(r)).not.toContain("33");
-  });
-  it("masks a second office when one small office could be found by subtraction", () => {
-    expect(maskAcross([20, 3])).toEqual([null, "<5"]);
-    expect(maskAcross([20, 3, 4])).toEqual([20, "<5", "<5"]);
-    expect(maskAcross([20, 9, 1, 0])).toEqual([20, null, "<5", 0]);
-    expect(maskAcross([3, 0])).toEqual(["<5", 0]);
-    for (const values of [
-      [6, 1, 1],
-      [50, 5, 2],
-      [8, 8, 4],
-    ]) {
-      const shown = maskAcross(values);
-      const hidden = values.filter((_, i) => typeof shown[i] !== "number");
-      expect(hidden.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(5);
-    }
   });
   it("a small register in one office does not hide the counts of the cases", () => {
     const cases = Array.from({ length: 20 }, (_, i) => ({
@@ -154,31 +166,136 @@ describe("privacy of the register", () => {
       createdAt: "2027-01-05T10:00:00Z",
       submittedAt: "2027-01-05T10:12:00Z",
       firstSubmissionComplete: true,
-      reviewStartedAt: null,
       language: "it" as const,
       practiceId: "isee_ordinario" as const,
     }));
-    const events = cases.map((row) => ({
-      caseId: row.id,
-      type: "review.completed",
-      at: "2027-01-06T10:00:00Z",
-      metadata: { durationMinutes: 20 },
-    }));
-    const r = calculatePilotReport(q, cases, events, offices, null, now, {
+    const r = calculatePilotReport(q, cases, [], offices, null, now, {
       enabled: true,
       rows: rows(3, 20),
+      ...closedMonths(q.from, q.to, now),
     });
     expect(r.total.starts).toBe(20);
-    expect(r.offices[0]!.thresholds[0]!.sample).toBe("<5");
+    expect(r.offices[0]!.thresholds[0]!.sample).toBeNull();
   });
-  it("publishes the register row by row only from 5 cases per path, sorted by minutes", () => {
-    const csv = pilotRegisterCsv([...rows(2, 30), ...rows(4, 9.5), ...usual(4, 61)]);
-    expect(csv.match(/cronometro/g)).toHaveLength(6);
-    expect(csv.indexOf('"9,5"')).toBeLessThan(csv.indexOf('"30,0"'));
-    expect(csv).toContain("meno di 5 casi");
-    expect(csv).not.toContain("61");
+  it("exports months, never cases: small offices together, or not at all", () => {
+    const csv = pilotRegisterCsv(
+      registerCells([
+        ...rows(6, 30),
+        ...rows(3, 90, { officeId: "b" }),
+        ...rows(4, 61, { week: "2027-01-11" }),
+        ...usual(3, 40),
+        ...usual(2, 44, { officeId: "b" }),
+      ]),
+      offices,
+    );
+    const lines = csv.trim().split("\r\n").slice(1);
+    expect(lines).toEqual([
+      '"2027-02","Centro","Con Avanti","6","30,0","30,0","30,0","6","100,0"',
+      '"2027-02","Sportelli con meno di 5 casi, insieme","Percorso abituale","5","40,0","40,0","44,0","5","100,0"',
+    ]);
   });
   it("says the register is off instead of asking for more cases", () => {
     expect(threshold([], "net_minutes_saved", false).reason).toContain("spento");
+  });
+});
+
+/**
+ * The attack: whoever may ask for reports asks for many and subtracts them. Two offices with a
+ * rota, five weeks a month, every minute different, so any difference would name its cases.
+ */
+describe("no case can be singled out by comparing reports", () => {
+  const months = ["2027-01", "2027-02", "2027-03"];
+  const mondays = ["2027-01-04", "2027-01-11", "2027-02-01", "2027-02-22", "2027-03-29"];
+  /** Deterministic: the counts per office and week go from 0 to 7, with many under 5. */
+  const register = (seed: number): PilotTimingRow[] =>
+    mondays.flatMap((week, w) =>
+      offices.flatMap((office, o) =>
+        (["avanti", "abituale"] as const).flatMap((path, p) =>
+          Array.from({ length: (seed * (w + 2) + o * 3 + p * 5) % 8 }, (_, i) => ({
+            ...rows(1, 0)[0]!,
+            officeId: office.id,
+            path,
+            week,
+            seconds: 60 * (10 + w * 100 + o * 40 + p * 20 + i * 1.37),
+            completeAtFirst: (i + w) % 3 > 0,
+          })),
+        ),
+      ),
+    );
+  const ask = (data: PilotTimingRow[], from: number, to: number, office?: string) => {
+    const last = new Date(Date.UTC(2027, to + 1, 0)).toISOString().slice(0, 10);
+    const query = PilotReportQuery.parse({ from: `${months[from]}-01`, to: last, office });
+    const closed = closedMonths(query.from, query.to, now);
+    return calculatePilotReport(query, [], [], offices, null, now, {
+      enabled: true,
+      rows: data.filter((row) => closed.months.includes(monthOf(row.week))),
+      ...closed,
+    }).timings;
+  };
+  const windows = [
+    [0, 0],
+    [1, 1],
+    [2, 2],
+    [0, 1],
+    [1, 2],
+    [0, 2],
+  ] as const;
+
+  it("every difference between two published counts is 0 or at least 5 cases", () => {
+    let compared = 0;
+    for (let seed = 0; seed < 40; seed++) {
+      const data = register(seed);
+      for (const path of ["avanti", "abituale"] as const) {
+        // Everything one can ask: every window, the whole CAF and each office, alone or listed.
+        const published = windows.flatMap(([from, to]) => {
+          const all = ask(data, from, to);
+          return [
+            { from, to, office: null, minutes: all.total[path].minutes },
+            ...all.offices.map((o) => ({
+              from,
+              to,
+              office: o.officeId as string | null,
+              minutes: o.summary[path].minutes,
+            })),
+            ...offices.map((o) => ({
+              from,
+              to,
+              office: o.id as string | null,
+              minutes: ask(data, from, to, o.id).total[path].minutes,
+            })),
+          ];
+        });
+        for (const wide of published)
+          for (const narrow of published) {
+            const nested =
+              wide.from <= narrow.from &&
+              wide.to >= narrow.to &&
+              (wide.office === null || wide.office === narrow.office);
+            const [a, b] = [wide.minutes, narrow.minutes];
+            if (!nested || typeof a.sample !== "number" || typeof b.sample !== "number") continue;
+            const cases = a.sample - b.sample;
+            expect(cases === 0 || cases >= 5, `${seed} ${path}`).toBe(true);
+            // Weighted means subtract too: the rest is the mean of those 5 or more, or nothing.
+            if (cases === 0 && a.mean !== null) expect(a.mean).toBeCloseTo(b.mean!, 9);
+            compared++;
+          }
+        // All the offices together, taken from the total.
+        for (const [from, to] of windows) {
+          const all = ask(data, from, to);
+          const total = all.total[path].minutes.sample;
+          const own = all.offices.map((o) => o.summary[path].minutes.sample);
+          if (typeof total !== "number") continue;
+          const rest = own.reduce<number>((sum, n) => sum - (typeof n === "number" ? n : 0), total);
+          expect(rest === 0 || rest >= 5).toBe(true);
+        }
+      }
+    }
+    expect(compared).toBeGreaterThan(5000);
+  });
+  it("one more case in an office is invisible until its month has five", () => {
+    const base = [...rows(8, 30, { officeId: "b" }), ...rows(3, 20)];
+    const strip = (data: PilotTimingRow[]) => JSON.stringify(ask(data, 0, 2));
+    expect(strip([...base, ...rows(1, 500)])).toBe(strip(base));
+    expect(strip([...base, ...rows(2, 500)])).not.toBe(strip(base));
   });
 });

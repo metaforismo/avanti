@@ -223,7 +223,7 @@ function Progress({ data }: { data: PilotTimingsOverview }) {
       </div>
       <p className="mt-2 text-[0.8125rem] text-ink-3">
         Solo {PRACTICE_SHORT[data.practiceId]}, dal {week(data.since)}. Mediane e soglie sono nel{" "}
-        <ReportLink />.
+        <ReportLink />: ogni mese vi entra intero, due settimane dopo la fine, e poi non cambia più.
       </p>
     </section>
   );
@@ -360,7 +360,7 @@ function UsualCaseForm({ onAdded }: { onAdded: () => void }) {
       setTimed(false);
       setAnswer("");
       setMissing([]);
-      setSaved(`Aggiunto: ${PRACTICE_SHORT[created.practiceId]}, ${created.minutes} min.`);
+      setSaved(`Aggiunto: ${PRACTICE_SHORT[created.practiceId]}, ${minutes} min.`);
       minutesField.current!.focus();
       onAdded();
     } catch (error) {
@@ -568,7 +568,10 @@ function Recent({ data, onRemoved }: { data: PilotTimingsOverview; onRemoved: ()
       >
         Ultimi casi senza Avanti
       </h2>
-      <p className="mt-1 text-sm text-ink-3">Un errore? Togli la riga e riscrivila.</p>
+      <p className="mt-1 text-sm text-ink-3">
+        Un errore? Togli la riga e riscrivila. I minuti di un caso non si rileggono, e un mese già
+        nel rapporto non si tocca.
+      </p>
       {error && (
         <Notice tone="danger" className="mt-3">
           {error}
@@ -581,11 +584,10 @@ function Recent({ data, onRemoved }: { data: PilotTimingsOverview; onRemoved: ()
       ) : (
         <ul className={cn(PANEL, "mt-4 divide-y divide-line")}>
           {data.recent.map((row) => (
-            <li key={row.id} className="flex items-center gap-3 py-2 ps-4 pe-2">
+            <li key={row.id} className="flex min-h-15 items-center gap-3 py-2 ps-4 pe-2">
               <div className="min-w-0 flex-1">
                 <p className="text-sm">
-                  <span className="tabular font-semibold">{row.minutes} min</span>
-                  <span className="text-ink-2"> · {PRACTICE_SHORT[row.practiceId]}</span>
+                  <span className="font-semibold">{PRACTICE_SHORT[row.practiceId]}</span>
                   {row.code && (
                     <span className="font-mono text-[0.8125rem] text-ink-3" translate="no">
                       {" "}
@@ -606,15 +608,17 @@ function Recent({ data, onRemoved }: { data: PilotTimingsOverview; onRemoved: ()
                     ` · ${offices.find((office) => office.id === row.officeId)?.name ?? "altro sportello"}`}
                 </p>
               </div>
-              <Button
-                variant="ghost"
-                size="icon-lg"
-                aria-label={`Togli il caso da ${row.minutes} minuti`}
-                loading={removing === row.id}
-                onClick={() => void remove(row)}
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </Button>
+              {!row.published && (
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={`Togli il caso ${row.code ?? `${PRACTICE_SHORT[row.practiceId]} della settimana del ${week(row.week)}`}`}
+                  loading={removing === row.id}
+                  onClick={() => void remove(row)}
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </Button>
+              )}
             </li>
           ))}
         </ul>

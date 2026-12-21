@@ -19,6 +19,9 @@ import { ApiFailure, notFound } from "./security";
 import {
   PILOT_MINIMUM_SAMPLE,
   PILOT_PRACTICE,
+  closedMonths,
+  isMonthClosed,
+  monthOf,
   weekOf,
   type PilotRegister,
   type PilotTimingRow,
@@ -58,9 +61,19 @@ const facts = (row: CaseRow) => ({
   officeId: row.officeId,
   practiceId: row.practiceId,
 });
+/**
+ * A published month never changes again: if a case could still leave it or be corrected, the
+ * report of yesterday and the one of today would differ by exactly that case.
+ */
+const published = (week: string | null | undefined, now: Date) =>
+  !!week && isMonthClosed(monthOf(week), now);
+const frozen = (row: CaseRow, stored: Pick<Row, "week"> | undefined, now: Date) =>
+  published(stored?.week, now) || published(closure(row, false).week, now);
+
 /** Always one row per case; `set` overwrites, the closure is brought up to date. */
 async function writeCase(
   tx: Database,
+  now: Date,
   row: CaseRow,
   values: Partial<Pick<Row, "seconds" | "source" | "completeAtFirst" | "missing">>,
 ) {
@@ -69,6 +82,12 @@ async function writeCase(
     .from(pilotTimings)
     .where(eq(pilotTimings.caseId, row.id))
     .for("update");
+  if (frozen(row, existing, now))
+    throw new ApiFailure(
+      "conflict",
+      409,
+      "Il mese di questa pratica è già nel rapporto: i suoi dati non cambiano più.",
+    );
   const answered = (values.completeAtFirst ?? existing?.completeAtFirst ?? null) !== null;
   const set = { ...facts(row), ...values, ...closure(row, answered) };
   if (existing) await tx.update(pilotTimings).set(set).where(eq(pilotTimings.id, existing.id));
@@ -85,20 +104,22 @@ async function writeCase(
 /**
  * Called inside the transaction that changes a case's status. Closing finishes its row, or adds
  * one without a time, so the report can say how many cases nobody timed. Reopening takes the row
- * back: the time spent again on the case is added to the time it already had.
+ * back: the time spent again on the case is added to the time it already had. Once its month is
+ * published the row stays as it was, and what happens to the case later is not measured.
  */
-export async function recordTimingStatus(tx: Database, before: CaseRow, after: CaseRow) {
+export async function recordTimingStatus(tx: Database, before: CaseRow, after: CaseRow, now: Date) {
   if (after.status === before.status || (after.status !== "closed" && before.status !== "closed"))
     return;
   const [existing] = await tx
-    .select({ id: pilotTimings.id })
+    .select({ week: pilotTimings.week })
     .from(pilotTimings)
     .where(eq(pilotTimings.caseId, after.id));
+  if (frozen(after, existing, now)) return;
   if (
     existing ||
     (after.status === "closed" && (await pilotTimingsEnabled(tx, after.organizationId)))
   )
-    await writeCase(tx, after, {});
+    await writeCase(tx, now, after, {});
 }
 
 /** An open row is about a case that no longer exists; a finished one says nothing about it. */
@@ -107,22 +128,24 @@ export async function eraseOpenTiming(tx: Database, caseId: string) {
     .delete(pilotTimings)
     .where(and(eq(pilotTimings.caseId, caseId), sql`${pilotTimings.outcome} is null`));
 }
+/** Whole months at a time: half a month gone would show, by subtraction, the half that left. */
 export async function purgePilotTimings(db: Database, now: Date) {
-  await db
-    .delete(pilotTimings)
-    .where(lt(pilotTimings.week, weekOf(now, PILOT_TIMINGS_RETENTION_WEEKS)));
+  const oldest = monthOf(weekOf(now, PILOT_TIMINGS_RETENTION_WEEKS));
+  await db.delete(pilotTimings).where(lt(pilotTimings.week, `${oldest}-01`));
 }
 
 /**
- * The finished rows of the weeks that touch the period. Never the case nor its reference: the
- * report has no use for them, so they do not leave the table.
+ * The finished rows of the closed months inside the period, for the whole CAF: what an office may
+ * show depends on the others (see `release`). Never the case nor its reference: the report has no
+ * use for them, so they do not leave the table.
  */
 export async function pilotRegister(
   db: Database,
   organizationId: string,
-  period: { from: string; to: string; office?: string },
+  period: { from: string; to: string },
+  now: Date,
 ): Promise<PilotRegister> {
-  const firstWeek = weekOf(new Date(`${period.from}T12:00:00Z`));
+  const { months, next } = closedMonths(period.from, period.to, now);
   const rows = await db
     .select({
       officeId: pilotTimings.officeId,
@@ -133,32 +156,34 @@ export async function pilotRegister(
       completeAtFirst: pilotTimings.completeAtFirst,
       missing: pilotTimings.missing,
       outcome: pilotTimings.outcome,
+      week: pilotTimings.week,
     })
     .from(pilotTimings)
     .where(
       and(
         eq(pilotTimings.organizationId, organizationId),
-        period.office ? eq(pilotTimings.officeId, period.office) : undefined,
         isNotNull(pilotTimings.outcome),
-        gte(pilotTimings.week, firstWeek),
+        gte(pilotTimings.week, period.from),
         lte(pilotTimings.week, period.to),
       ),
     );
   return {
     enabled: await pilotTimingsEnabled(db, organizationId),
-    rows: rows as PilotTimingRow[],
+    rows: (rows as PilotTimingRow[]).filter((row) => months.includes(monthOf(row.week))),
+    months,
+    next,
   };
 }
 
-const usualView = (row: Row): UsualCase => ({
+const usualView = (row: Row, now: Date): UsualCase => ({
   id: row.id,
   officeId: row.officeId,
   practiceId: row.practiceId!,
-  minutes: Math.round(row.seconds! / 60),
   completeAtFirst: row.completeAtFirst,
   missing: row.missing,
   week: row.week!,
   code: row.code,
+  published: published(row.week, now),
 });
 
 /*
@@ -168,13 +193,15 @@ const usualView = (row: Row): UsualCase => ({
  */
 export function mountPilotTimings(app: App, s: Services) {
   app.get("/cases/:id/timing", async (c) => {
-    const { organizationId } = c.get("operator");
+    const { id: operatorId, organizationId } = c.get("operator");
     const row = await caseById(s.db, parse(Id, c.req.param("id")), organizationId);
     await requireEnabled(s.db, organizationId);
     const [timing] = await s.db.select().from(pilotTimings).where(eq(pilotTimings.caseId, row.id));
-    const final = row.status === "closed";
+    const final = frozen(row, timing, s.clock());
+    const visible = !row.assigneeId || row.assigneeId === operatorId;
     return c.json({
-      seconds: final ? null : (timing?.seconds ?? null),
+      seconds: final || !visible || row.status === "closed" ? null : (timing?.seconds ?? null),
+      visible,
       final,
       completeAtFirst: timing?.completeAtFirst ?? null,
     } satisfies CaseTiming);
@@ -196,7 +223,7 @@ export function mountPilotTimings(app: App, s: Services) {
     const { seconds } = await body(c, AddCaseTimeRequest);
     return write(c, async (tx, row) => {
       const [timing] = await tx.select().from(pilotTimings).where(eq(pilotTimings.caseId, row.id));
-      await writeCase(tx, row, {
+      await writeCase(tx, s.clock(), row, {
         seconds: Math.min(MAX_SECONDS, (timing?.seconds ?? 0) + seconds),
         source: timing?.source ?? "timer",
       });
@@ -207,6 +234,7 @@ export function mountPilotTimings(app: App, s: Services) {
     return write(c, (tx, row) =>
       writeCase(
         tx,
+        s.clock(),
         row,
         minutes === null
           ? { seconds: null, source: null }
@@ -216,7 +244,7 @@ export function mountPilotTimings(app: App, s: Services) {
   });
   app.put("/cases/:id/first-visit", async (c) => {
     const input = await body(c, CaseFirstVisitRequest);
-    return write(c, (tx, row) => writeCase(tx, row, input));
+    return write(c, (tx, row) => writeCase(tx, s.clock(), row, input));
   });
 
   app.get("/pilot-timings", async (c) => {
@@ -262,7 +290,7 @@ export function mountPilotTimings(app: App, s: Services) {
           answered: avanti.answered,
         },
         abituale: { timed: usual.timed, answered: usual.answered },
-        recent: recent.map(usualView),
+        recent: recent.map((row) => usualView(row, s.clock())),
       }),
     );
   });
@@ -295,15 +323,16 @@ export function mountPilotTimings(app: App, s: Services) {
         .returning();
       return row!;
     });
-    return c.json(usualView(created), 201);
+    return c.json(usualView(created, s.clock()), 201);
   });
   // Any operator of the CAF can remove a wrong row: the register does not know who wrote it.
   app.delete("/pilot-timings/:id", async (c) => {
     const id = parse(Id, c.req.param("id"));
     await s.db.transaction(async (tx) => {
       const { organizationId } = await lockOperatorAccess(tx, c, s);
-      const removed = await tx
-        .delete(pilotTimings)
+      const [row] = await tx
+        .select({ week: pilotTimings.week })
+        .from(pilotTimings)
         .where(
           and(
             eq(pilotTimings.id, id),
@@ -311,8 +340,15 @@ export function mountPilotTimings(app: App, s: Services) {
             eq(pilotTimings.path, "abituale"),
           ),
         )
-        .returning({ id: pilotTimings.id });
-      if (!removed.length) throw notFound();
+        .for("update");
+      if (!row) throw notFound();
+      if (published(row.week, s.clock()))
+        throw new ApiFailure(
+          "conflict",
+          409,
+          "Il mese di questo caso è già nel rapporto: non si toglie più.",
+        );
+      await tx.delete(pilotTimings).where(eq(pilotTimings.id, id));
     });
     return c.body(null, 204);
   });

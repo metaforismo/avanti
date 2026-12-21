@@ -76,8 +76,8 @@ aprire la stessa cartella PGlite; usare Postgres per un deployment con più work
    problemi bloccanti e avvisi.
 5. **Revisione** — l'operatore verifica/rifiuta voci, chiede integrazioni (tradotte nella lingua
    del cittadino), esporta il fascicolo (PDF/JSON) per il gestionale esistente.
-6. **Metriche** — tempi misurati e completezza al primo invio, confrontati con la baseline
-   dichiarata dal CAF.
+6. **Andamento** — cosa fare questa settimana, se il pilota regge le tre soglie, e il registro dei
+   tempi da cui viene la prova (spento finché il CAF non lo accende).
 
 Vedi [API.md](API.md) per gli endpoint e [DATA_MODEL.md](DATA_MODEL.md) per lo schema.
 

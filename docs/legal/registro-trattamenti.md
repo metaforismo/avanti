@@ -74,6 +74,18 @@ sono campi aggiunti per accountability, oltre ai contenuti obbligatori dell'art.
 | Termini          | Audit 365 giorni dall'evento, purge a lotti; sessioni 30 minuti inattività/max 12 ore, pulizia scadute; bucket eliminati dopo scadenza. Account, copie CSV, log infrastrutturali e telemetria AI **da completare**                  |
 | Misure           | Minimi privilegi, MFA, metadati ammessi, niente contenuti nei log, export admin riservato; necessità/proporzionalità dei 365 giorni e gestione copie da approvare                                                                   |
 
+### CAF-05 — Registro dei tempi del pilota (facoltativo, spento per default)
+
+| Campo            | Contenuto della voce                                                                                                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Finalità         | Stabilire se Avanti riduce il lavoro per pratica rispetto al percorso abituale, per la durata del pilota                                                                                                                                     |
+| Interessati/dati | Operatori: minuti totali per pratica, sportello, settimana; nessun nome, giorno od ora, ma riga collegabile finché la pratica esiste. Cittadini: tipo di pratica, se al primo appuntamento aveva tutto, categorie mancanti; nessun nome o CF |
+| Basi             | **da completare dal CAF** prima dell'attivazione, con verifica dell'art. 4 L. 300/1970 e informativa agli operatori ([ricerca](../research/tempi-lavoro.md))                                                                                 |
+| Destinatari      | Amministratori del CAF per gli aggregati; gestore Avanti; terzi solo tramite rapporto aggregato                                                                                                                                              |
+| Trasferimenti    | Come CAF-01                                                                                                                                                                                                                                  |
+| Termini          | 52 settimane dalla settimana del caso, purge automatica **[da approvare]**                                                                                                                                                                   |
+| Misure           | Attivazione esplicita e registrata, solo mesi interi e chiusi, gruppi da 5 casi in su, nessuna vista per operatore, codice del caso limitato a due lettere e quattro cifre                                                                   |
+
 ## 2. Matrice basi e norme — compilazione a cura CAF/DPO
 
 Non pubblicare una lista alternativa di basi come se fossero tutte applicabili.

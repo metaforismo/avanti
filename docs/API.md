@@ -371,9 +371,8 @@ pronti da eventi review.completed; aggregati per pratica/lingua e giorno. Comple
 tasso integrazioni riferiti ai fascicoli del cohort inviato nell'intervallo; nessun dato → null.
 Baseline deriva esclusivamente dalle impostazioni dichiarate dal CAF (demo esplicitamente fittizia).
 
-Minuti cittadino: creazione → primo invio; revisione: prima apertura → pronto. Sono intervalli
-trascorsi, includono pause/attesa, non misurano minuti di attività continua. Non usare questi
-intervalli come prova di risparmio di lavoro senza un protocollo di misurazione nel pilota.
+Minuti cittadino: creazione → primo invio, intervallo trascorso con pause e attese. Il tempo di
+revisione non è restituito: su un giorno e uno sportello sarebbe il lavoro di una persona.
 
 Rate limit persistente su HMAC di identità/categoria/finestra. Capability come identità
 principale per turni (60/minuto, 400/ora) e upload (30/minuto, 120/ora); tetti IP
@@ -558,12 +557,36 @@ Anche `pnpm admin:export` richiede un codice se l'admin ha MFA attiva; il prompt
 nascosto e non accetta credenziali negli argomenti. `OrganizationExportRequest.login`
 aggiunge `code` opzionale; l'obbligo MFA senza configurazione nega l'export.
 
+## Registro dei tempi del pilota
+
+Attivo solo con `settings.pilotTimings` (default `false`, `PATCH /settings` dell'admin): altrimenti
+ogni endpoint risponde 409. Aperto a operatori e admin del CAF; una pratica o uno sportello di un
+altro CAF danno 404. `Operator.pilotTimings` dice alla console se mostrare il cronometro. Schemi in
+`@avanti/contracts` (`pilot-timings.ts`).
+
+| Endpoint                      | Cosa fa                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /cases/:id/timing`       | Secondi della pratica aperta, solo a chi l'ha in carico (`visible`); `null` a pratica chiusa; `final` quando il mese è nel rapporto           |
+| `POST /cases/:id/timing`      | `{seconds}` 1–7200, **aggiunti**: due colleghi possono lavorare la stessa pratica                                                             |
+| `PUT /cases/:id/timing`       | `{minutes}` 1–600 sostituisce il totale; `null` lo toglie                                                                                     |
+| `PUT /cases/:id/first-visit`  | `{completeAtFirst, missing[]}`: solo categorie della checklist                                                                                |
+| `GET /pilot-timings`          | Conteggi delle ultime 13 settimane e ultimi 20 casi senza Avanti, senza minuti                                                                |
+| `POST /pilot-timings`         | Caso del percorso abituale. Schema `strict`: un campo in più è rifiutato; `code` accetta solo due lettere e quattro cifre (`B-014`)           |
+| `DELETE /pilot-timings/:id`   | Toglie un caso del percorso abituale                                                                                                          |
+| `GET /reports/pilot/register` | Admin. CSV per mese chiuso, sportello e percorso (casi, mediana, quartili, quota): mai un caso. `from` e `to` mesi interi, `office` rifiutato |
+
+Alla chiusura la riga diventa definitiva: `worked` se la pratica è stata segnata pronta o la domanda
+ha una risposta, altrimenti `interrupted`, fuori dalle mediane. Una pratica chiusa senza tempo ha
+comunque la sua riga: è così che il rapporto conta quelle mancanti. Quando il mese è nel rapporto ogni
+modifica risponde 409 e una riapertura non lo tocca. Le scritture non entrano nel
+registro attività ([perché](research/tempi-lavoro.md)); accensione e spegnimento sì.
+
 ## Rapporto del pilota
 
 `GET /api/reports/pilot?from=2027-01-01&to=2027-03-31&office=<id>&format=json`
-richiede una sessione **admin attiva del CAF**. `from` e `to` sono date valide
-`YYYY-MM-DD`, incluse, in **Europe/Rome**; massimo un anno di calendario
-(1 gennaio–31 dicembre ammesso, 1 gennaio–1 gennaio successivo escluso).
+richiede una sessione **admin attiva del CAF**. `from` e `to` delimitano **mesi interi** in
+**Europe/Rome** (`from` il primo del mese, `to` l'ultimo), al massimo dodici: con date libere due
+rapporti sottratti darebbero i casi di un giorno ([perché](research/tempi-lavoro.md)).
 `office` è facoltativo e indica l'ID, non lo slug. Uno sportello inesistente o di
 un altro CAF restituisce 404; operatore ordinario 403, sessione assente/scaduta 401,
 periodo/formato/parametri non validi 400. Le chiavi query sconosciute sono rifiutate.
@@ -593,11 +616,11 @@ nuova baseline inventata. Il rapporto versione 1 contiene:
 | `generatedAt`, `period`                | Data di generazione, date locali, fuso, inizio UTC incluso, fine UTC esclusa, osservazione fino al minore fra fine e clock            |
 | `baseline`                             | Minuti manuali nelle impostazioni attuali del CAF, etichetta della fonte; numerosità e completezza verificata non registrate (`null`) |
 | `method`                               | Definizioni e limiti in italiano, identici nel PDF                                                                                    |
+| `timings`                              | Registro dei tempi per percorso e sportello: campione, mediana, quartili, media, quota di chi aveva tutto, senza tempo, interrotte    |
 | `total`, `offices[]`                   | Aggregati del CAF/sportelli selezionati, nessun dettaglio cittadino                                                                   |
 | `starts`, `deliveries`, `deliveryRate` | Avvii nel periodo, loro primo invio entro fine periodo, quota e campione                                                              |
 | `completeness`                         | Quota senza blocchi al primo invio sui valori conosciuti, conteggio completi, campione e valori mancanti                              |
 | `integrations`                         | Richieste successive al primo invio entro il periodo e pratiche interessate, senza testo dei messaggi                                 |
-| `times[]`                              | Media, campione, unità minuti, ID e descrizione dell'intervallo realmente misurato                                                    |
 | `byLanguage`, `byPractice`             | Conteggi avvii secondo lingua/tipo attualmente salvati; tipo `null` = non classificato                                                |
 | `thresholds[]`                         | ID, obiettivo/unità, minimo campione, campione osservato/baseline, valore, esito e motivo                                             |
 
@@ -614,11 +637,8 @@ tipi, quindi non dimostra da solo il risultato della coorte ISEE ordinario.
 **Completezza:** `firstSubmissionComplete` fotografa assenza di segnalazioni
 bloccanti automatiche; i valori `null` sono dichiarati e non trattati come
 incompleti. Non attesta completezza verificata al primo appuntamento.
-**Tempi:** `creation_to_submission` misura creazione–primo invio;
-`review_to_ready` usa `durationMinutes` dell'ultimo evento `review.completed`
-nel periodo per pratica consegnata. Eventi senza durata sono esclusi: il campo
-corrente `reviewStartedAt` può riferirsi a una revisione successiva. Entrambi gli
-intervalli comprendono pause/attese e non sono lavoro attivo netto.
+**Tempi di calendario:** non ci sono. Il tempo di revisione è lavoro di una persona, e nessuno dei
+due decideva una soglia.
 
 **Soglie:** ≥5 minuti netti, +15 punti percentuali di completezza verificata,
 ≥70% consegne/avvii. Minimo operativo **50 casi per gruppo e 50 nel confronto**,
@@ -626,18 +646,18 @@ coerente con l'obiettivo di circa 50 casi per percorso del playbook, senza
 significatività statistica garantita. Per conversione: almeno 50 avvii, periodo
 concluso, celle pubblicabili, confronto esatto senza arrotondamento.
 `outcome` è `raggiunta`, `non_raggiunta` o `dati_insufficienti`.
-Le prime due soglie restano insufficienti: non esistono timer attivi netti,
-numerosità della baseline, baseline di completezza o misura verificata al primo
-appuntamento. Anche una differenza esattamente pari a cinque fra baseline e
-intervallo di calendario non dimostra il risparmio. La baseline minuti resta
-visibile, con confronto dichiarato non valutabile.
+Le prime due usano `timings`: solo `isee_ordinario`, solo mesi chiusi (`timings.months`; il prossimo in `timings.next`),
+almeno 50 casi in **entrambi** i percorsi. Minuti: mediana abituale meno mediana con Avanti, ≥5.
+Completezza: differenza delle quote, confrontata su interi (0,75 − 0,60 in virgola mobile non è
+0,15). Sotto il minimo `observed` è `null`. La baseline dichiarata non è mai sottratta.
 
 **Riservatezza:** `PilotCount = number | "<5" | null`. Zero resta zero;
 conteggi 1–4 diventano `"<5"`; `null` indica dato non misurato o soppressione
-complementare. In una distribuzione con celle piccole, anche gli altri conteggi
+complementare. Il registro dei tempi segue una regola propria, per mese e sportello. In una
+distribuzione con celle piccole, anche gli altri conteggi
 positivi sono oscurati. Quote e tempi sono `null` con campioni sotto 5; quote
 con numeratore/complemento piccolo sono oscurate. Campioni ripetuti e totali
-ricostruibili sono oscurati insieme, compresi tempi ponderabili fra sportelli.
+ricostruibili sono oscurati insieme.
 Per questo un totale può essere oscurato anche con molti casi. Il testo del
 metodo spiega questa scelta; non pubblicare rapporti sovrapposti per tentare di
 ricostruire celle. Non è una garanzia di anonimato contro query ripetute.

@@ -6,7 +6,7 @@ import type {
   PilotTimingSummary,
 } from "@avanti/contracts";
 import { csvCell } from "./audit-log";
-import { PILOT_PRACTICE, type PilotTimingRow } from "./pilot-timing-stats";
+import type { RegisterCell } from "./pilot-timing-stats";
 
 const display = (value: string | number | null) =>
   value === null ? "Non misurato / oscurato" : String(value);
@@ -89,46 +89,39 @@ export function pilotReportCsv(report: PilotReport): string {
   return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
-/** A path needs this many cases before its rows can be published one by one. */
-const REGISTER_MINIMUM = 5;
-
-/**
- * The cases behind the medians, so that anyone can recompute them. Sorted by path and minutes,
- * for the whole CAF: neither the office, the week nor the order they came in, which could point
- * at the one person on duty.
- */
-export function pilotRegisterCsv(rows: PilotTimingRow[]): string {
-  const cohort = rows.filter(
-    (row) => row.practiceId === PILOT_PRACTICE && row.outcome === "worked",
-  );
-  const lines = [["Percorso", "Minuti", "Origine del tempo", "Aveva tutto", "Mancava"]];
-  for (const [path, label] of [
-    ["avanti", "Con Avanti"],
-    ["abituale", "Percorso abituale"],
-  ] as const) {
-    const own = cohort.filter((row) => row.path === path);
-    if (!own.length) continue;
-    if (own.length < REGISTER_MINIMUM) {
-      lines.push([label, "Oscurato: meno di 5 casi", "", "", ""]);
-      continue;
-    }
-    lines.push(
-      ...own
-        .map((row) => [
-          label,
-          row.seconds === null ? "" : (row.seconds / 60).toFixed(1).replace(".", ","),
-          row.source === null ? "" : row.source === "timer" ? "cronometro" : "a mano",
-          row.completeAtFirst === null ? "" : row.completeAtFirst ? "sì" : "no",
-          row.missing.join(" "),
-        ])
-        .sort(
-          (a, b) =>
-            Number(a[1] === "") - Number(b[1] === "") ||
-            parseFloat(a[1]!.replace(",", ".")) - parseFloat(b[1]!.replace(",", ".")) ||
-            a.join().localeCompare(b.join()),
-        ),
-    );
-  }
+/** The units every figure of the report is made of, so that anyone can check the counts. */
+export function pilotRegisterCsv(
+  cells: RegisterCell[],
+  offices: { id: string; name: string }[],
+): string {
+  const italian = (value: number | null) =>
+    value === null ? "" : value.toFixed(1).replace(".", ",");
+  const lines = [
+    [
+      "Mese",
+      "Sportello",
+      "Percorso",
+      "Casi con il tempo",
+      "Mediana (minuti)",
+      "Primo quartile",
+      "Terzo quartile",
+      "Risposte sul primo appuntamento",
+      "Aveva tutto (%)",
+    ],
+    ...cells.map((cell) => [
+      cell.month,
+      cell.officeId === null
+        ? "Sportelli con meno di 5 casi, insieme"
+        : (offices.find((office) => office.id === cell.officeId)?.name ?? cell.officeId),
+      cell.path === "avanti" ? "Con Avanti" : "Percorso abituale",
+      String(cell.timed),
+      italian(cell.median),
+      italian(cell.q1),
+      italian(cell.q3),
+      String(cell.answered),
+      cell.complete === null ? "" : italian(cell.complete * 100),
+    ]),
+  ];
   return "\uFEFF" + lines.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
@@ -157,6 +150,10 @@ export async function pilotReportPdf(report: PilotReport): Promise<Uint8Array> {
     `${report.baseline.label}: ${counted(report.baseline.manualMinutesPerCase, "minuto", "minuti")} per caso.`,
     10,
   );
+  printer.paragraph(
+    `Registro dei tempi, mesi chiusi: ${report.timings.months.join(", ") || "nessuno"}.${report.timings.withheld ? " Alcuni casi non compaiono: nel loro mese erano troppo pochi." : ""}`,
+    10,
+  );
   const path = (name: string, { minutes, firstVisit }: PilotPathSummary) =>
     `${name}: ${display(minutes.sample)} casi con tempo (a mano: ${display(minutes.manual)}); minuti attivi, mediana ${fixed(minutes.median)}, quartili ${fixed(minutes.q1)} e ${fixed(minutes.q3)}, media ${fixed(minutes.mean)}. Aveva tutto al primo appuntamento: ${percentage(firstVisit.share)} su ${display(firstVisit.sample)} risposte.`;
   const printTimings = (summary: PilotTimingSummary) => {
@@ -179,10 +176,6 @@ export async function pilotReportPdf(report: PilotReport): Promise<Uint8Array> {
     printer.paragraph(
       `Integrazioni: ${counted(group.integrations.requests, "richiesta", "richieste")} su ${counted(group.integrations.cases, "pratica", "pratiche")}.`,
     );
-    for (const time of group.times)
-      printer.paragraph(
-        `${time.label}: ${time.value === null ? display(null) : time.value.toFixed(2)} minuti; campione: ${display(time.sample)}.`,
-      );
     printer.paragraph(
       `Lingue degli avvii: ${distribution(group.starts, group.byLanguage, (v) => v.language)}.`,
     );

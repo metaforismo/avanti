@@ -1213,7 +1213,6 @@ export const Metrics = z.object({
   /** Share (0–1) of submitted dossiers with zero blockers at first submission. Null when no data. */
   completeAtFirstSubmission: z.number().min(0).max(1).nullable(),
   avgCitizenMinutes: z.number().nullable(),
-  avgReviewMinutes: z.number().nullable(),
   /** Baseline declared by the CAF in settings (manual prep minutes per case before Avanti). */
   baselineMinutesPerCase: z.number().nullable(),
   /** Share (0–1) of submitted dossiers sent back to the citizen at least once. */

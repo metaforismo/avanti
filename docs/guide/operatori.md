@@ -218,7 +218,7 @@ _Impostazioni_ compare solo agli amministratori.
   cronologia delle sue azioni.
 - **Sportelli**: nome, indirizzo e orari che il cittadino vede all'inizio e sul cartello. Ogni
   sportello ha il suo link e il suo QR in _Sportelli e QR_.
-- **Parametri**: minuti per pratica prima di Avanti (la baseline per le metriche), validità dei
+- **Parametri**: minuti per pratica prima di Avanti (una stima vostra, facoltativa), validità dei
   link per i cittadini e per quanti giorni Avanti conserva i fascicoli chiusi o scaduti.
 - **Registro attività**: chi ha fatto cosa e quando (accessi, anche falliti, consultazioni,
   esportazioni, cancellazioni, modifiche agli operatori), con filtri per periodo, operatore e
@@ -228,13 +228,43 @@ _Impostazioni_ compare solo agli amministratori.
   il codice della pratica per conferma. Serve per le richieste di cancellazione degli
   interessati: verifica prima gli obblighi di conservazione del CAF. Non si può annullare.
 
-## Metriche
+## Andamento
 
-Tempi di revisione, tempo del cittadino, completezza al primo invio e richieste di
-integrazione, misurati sulle pratiche vere. Accanto al tempo di revisione c’è la baseline che il
-responsabile ha dichiarato: i due numeri si leggono affiancati, mai sottratti. I tempi della
-console sono di calendario (pause comprese); il risparmio netto si misura con il cronometro
-durante il pilota.
+Tre pagine, una domanda per ognuna.
+
+- **Questa settimana**: che cosa fare adesso, in ordine di urgenza, e quattro numeri degli ultimi 7
+  giorni. Sotto, il grafico del periodo che scegli.
+- **Rapporto del pilota** (solo amministratori): se le tre soglie sono raggiunte e che cosa manca per
+  deciderlo.
+- **Registro dei tempi**: i casi da cui viene la prova. È spento finché il CAF non lo accende.
+
+### Il cronometro del fascicolo
+
+Con il registro acceso, sotto il nome del cittadino trovi _Conta il tempo_. Premilo quando inizi: da
+lì in poi continua da un fascicolo all'altro, finché non lo metti in pausa.
+
+- Conta gli intervalli fino a 5 minuti fra due azioni nella pagina, e fino a 15 quando lavori in
+  un'altra finestra, per esempio nel gestionale.
+- Se ti fermi più a lungo non conta. Al ritorno ti chiede se quei minuti erano lavoro.
+- Hai fatto una telefonata, o hai dimenticato di avviarlo? _Correggi_ e scrivi il totale.
+
+Il registro non tiene il tuo nome, il giorno o l'ora, e nessuno vede i tempi per operatore. Se lavori
+da solo in uno sportello, i numeri dello sportello sono i tuoi. Il totale di una pratica lo vede solo
+chi l'ha in carico.
+
+### Alla chiusura
+
+Dopo _Chiudi e archivia_ compare una domanda: «Al primo appuntamento aveva tutto?». Un tocco, ed è
+facoltativa. Se rispondi di no puoi indicare che tipo di documento mancava.
+
+### I casi senza Avanti
+
+Per un confronto servono 50 casi lavorati come sempre. In _Registro dei tempi_ scrivi i minuti, o usa
+il cronometro, e la risposta sul primo appuntamento. Mai nomi o codici fiscali: il modulo li rifiuta. I minuti
+salvati non si rileggono: se hai sbagliato, togli la riga e riscrivila.
+
+Ogni mese entra nel rapporto intero, due settimane dopo la fine. Da quel giorno i suoi casi non si
+correggono più.
 
 ## Domande frequenti
 

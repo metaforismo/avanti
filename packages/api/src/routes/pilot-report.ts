@@ -6,16 +6,21 @@ import { ApiFailure, notFound } from "../security";
 import { recordActivity } from "../audit-log";
 import { administer } from "./administration";
 import { pilotRegister } from "../pilot-timings";
+import { registerCells } from "../pilot-timing-stats";
 import { calculatePilotReport, pilotReportRange } from "../pilot-report";
 import { pilotRegisterCsv, pilotReportCsv, pilotReportPdf } from "../pilot-report-export";
 
 export function mountPilotReportRoutes(app: App, s: Services) {
-  // One line per case of the register, whole CAF only: see pilotRegisterCsv.
+  // Closed months by office and path, never a case: see registerCells.
   app.get("/reports/pilot/register", async (c) => {
     const q = parse(PilotRegisterQuery, c.req.query());
     const csv = await administer(s, c, async (tx) => {
       const actor = c.get("operator");
-      const { rows } = await pilotRegister(tx, actor.organizationId, q);
+      const { rows } = await pilotRegister(tx, actor.organizationId, q, s.clock());
+      const names = await tx
+        .select({ id: offices.id, name: offices.name })
+        .from(offices)
+        .where(eq(offices.organizationId, actor.organizationId));
       await recordActivity(
         tx,
         actor.organizationId,
@@ -27,7 +32,7 @@ export function mountPilotReportRoutes(app: App, s: Services) {
           reportCsv: true,
         },
       );
-      return pilotRegisterCsv(rows);
+      return pilotRegisterCsv(registerCells(rows), names);
     });
     c.header("Cache-Control", "private, no-store");
     c.header("Content-Type", "text/csv; charset=utf-8");
@@ -77,7 +82,6 @@ export function mountPilotReportRoutes(app: App, s: Services) {
           createdAt: cases.createdAt,
           submittedAt: cases.submittedAt,
           firstSubmissionComplete: cases.firstSubmissionComplete,
-          reviewStartedAt: cases.reviewStartedAt,
           practiceId: cases.practiceId,
           language: cases.language,
         })
@@ -98,7 +102,7 @@ export function mountPilotReportRoutes(app: App, s: Services) {
             eq(events.organizationId, actor.organizationId),
             gte(events.at, start.toISOString()),
             lt(events.at, observedEnd),
-            inArray(events.type, ["case.requested", "citizen.requested", "review.completed"]),
+            inArray(events.type, ["case.requested", "citizen.requested"]),
           ),
         );
       const [config] = await tx
@@ -112,7 +116,7 @@ export function mountPilotReportRoutes(app: App, s: Services) {
         officeRows,
         config?.baseline ?? null,
         now,
-        await pilotRegister(tx, actor.organizationId, q),
+        await pilotRegister(tx, actor.organizationId, q, now),
       );
       const content =
         q.format === "pdf"

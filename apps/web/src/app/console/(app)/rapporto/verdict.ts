@@ -1,4 +1,5 @@
 import type { PilotCount, PilotReport, PilotThreshold } from "@avanti/contracts";
+import { monthName } from "@/lib/console/report-months";
 
 const SHORT: Record<PilotThreshold["id"], string> = {
   net_minutes_saved: "il tempo risparmiato",
@@ -27,6 +28,17 @@ export function verdict(thresholds: PilotThreshold[]): string {
   ].filter(Boolean);
   return `Soglia ${parts.join("; ")}.`;
 }
+
+const dayName = new Intl.DateTimeFormat("it-IT", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+/** «l’8 febbraio», «il 12 aprile». */
+const onDay = (date: string) => {
+  const text = dayName.format(new Date(`${date}T00:00:00Z`));
+  return /^(8|11) /.test(text) ? `l’${text}` : `il ${text}`;
+};
 
 export type StillMissing = { key: string; text: string; href: string | null };
 
@@ -69,6 +81,13 @@ export function stillMissing(report: Pick<PilotReport, "timings" | "total" | "pe
       if (need.length) items.push({ key: name, text: `${name}: mancano ${list(need)}.`, href });
     }
   }
+  // The register enters a month at a time: without this, a full register would look ignored.
+  if (open && timings.enabled && `${timings.next.month}-01` <= period.to)
+    items.push({
+      key: "month",
+      text: `I casi di ${monthName(timings.next.month)} entrano tutti insieme ${onDay(timings.next.from)}.`,
+      href: null,
+    });
   const delivery = threshold("delivery_rate");
   if (delivery?.outcome === "dati_insufficienti") {
     const missing = left(delivery.sample, delivery.minimumSample);
