@@ -1,3 +1,4 @@
+import { recordOverwrites } from "./desk";
 import { readableAnswer, renewalPending } from "@avanti/core";
 import { appendConversationTurns, turnStillLatest } from "./conversation-messages";
 import { eq } from "drizzle-orm";
@@ -297,6 +298,7 @@ export function mountConversationRoutes(app: App, s: Services) {
         .returning();
       if (!updated) throw notFound();
       await detachRemovedMembers(tx, current, updated);
+      await recordOverwrites(tx, current, updated, s.clock());
       if (
         current.renewalYear &&
         renewalPending(current.answers) &&

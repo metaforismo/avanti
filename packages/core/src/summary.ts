@@ -85,6 +85,8 @@ const timelineLabels: Record<string, string> = {
   "case.link_regenerated": "Link cittadino rigenerato dall'operatore",
   "answer.updated": "Risposte aggiornate dal cittadino",
   "answer.edited": "Risposta precedente modificata",
+  "answer.desk_added": "Risposte raccolte allo sportello",
+  "answer.corrected": "Risposta corretta allo sportello",
   "language.updated": "Lingua aggiornata",
   "review.started": "Revisione iniziata",
   "review.completed": "Revisione completata dall'operatore",
@@ -92,6 +94,7 @@ const timelineLabels: Record<string, string> = {
   "case.created": "Fascicolo aperto",
   "case.viewed": "Fascicolo consultato dall’operatore",
   "document.uploaded": "Documento caricato",
+  "document.desk_uploaded": "Documento caricato dallo sportello",
   "document.analyzed": "Analisi documento completata",
   "document.reassigned": "Abbinamento documento modificato",
   "document.deleted": "Documento eliminato",
@@ -119,7 +122,13 @@ const timelineLabels: Record<string, string> = {
   "citizen.notice_copied": "Avviso al cittadino copiato",
   "dsu_sheet.viewed": "Prospetto DSU consultato",
 };
-export function timelineLabel(type: string): string {
+/** Same events, said for what they are when the desk did them for the citizen. */
+const deskLabels: Record<string, string> = {
+  "case.submitted": "Fascicolo compilato allo sportello",
+  "renewal.household_confirmed": "Nucleo del rinnovo confermato allo sportello",
+};
+export function timelineLabel(type: string, actor?: string): string {
+  if (actor === "operator" && deskLabels[type]) return deskLabels[type];
   if (type === "copilot.asked") return "Domanda dell’operatore al fascicolo";
   if (type.startsWith("dsu_prefill.accepted:")) return "Valore DSU confermato dall’operatore";
   if (type.startsWith("dsu_prefill.rejected:")) return "Proposta DSU rifiutata dall’operatore";

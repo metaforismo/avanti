@@ -26,6 +26,7 @@ import { mountPublicRoutes } from "./routes/public";
 import { mountCitizenAssistant } from "./citizen-assistant";
 import { mountCitizenRoutes } from "./citizen";
 import { mountAdministrationRoutes } from "./routes/administration";
+import { mountDeskRoutes } from "./desk";
 import { mountOperatorRoutes } from "./operator";
 import { mountCaseAssignment } from "./case-assignment";
 import { mountCitizenHandoff } from "./citizen-handoff";
@@ -121,6 +122,7 @@ export function createApp(options: ApiOptions) {
   mountConversationRoutes(app, services);
   mountCaseAssignment(app, services);
   mountOperatorRoutes(app, services);
+  mountDeskRoutes(app, services);
   mountCitizenHandoff(app, services);
   mountDocumentArchive(app, services);
   mountFamilyReuseRoutes(app, services);

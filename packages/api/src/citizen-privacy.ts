@@ -79,6 +79,7 @@ export function citizenCopy(
       status: document.status,
       analysis: document.analysis,
       rejectedAt: document.rejectedAt ?? null,
+      addedByDesk: Boolean(document.desk),
     })),
     messages: view.messages.map(({ role, text, createdAt }) => ({ role, text, createdAt })),
     conversation: (view.conversation?.turns ?? []).map(({ role, text, createdAt }) => ({

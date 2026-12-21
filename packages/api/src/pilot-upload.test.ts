@@ -18,7 +18,7 @@ import { GatewayIntelligence } from "./ai";
 import { MemoryStorage } from "./storage";
 import { assertImageSafe } from "./image-safety";
 import { analyzePendingDocument } from "./document-analysis";
-import { MAX_CASE_BYTES } from "./citizen";
+import { MAX_CASE_BYTES } from "./document-upload";
 
 let db: Database;
 let close: () => Promise<void>;
