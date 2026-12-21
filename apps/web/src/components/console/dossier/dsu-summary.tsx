@@ -67,7 +67,7 @@ export function DsuSummary({
           </Button>
         </Tooltip>
       </div>
-      <ul className="grid border-t border-line px-2 py-2 sm:grid-cols-2 sm:gap-x-2">
+      <ul className="grid grid-cols-1 border-t border-line px-2 py-2 sm:grid-cols-2 sm:gap-x-2">
         {quadroSummaries(sections, done).map((quadro) => (
           <li key={quadro.quadro}>
             <Link

@@ -124,13 +124,13 @@ export function DocumentPane({
             const item = dossier.checklist.find((entry) => entry.id === doc.checklistItemId);
             const person = item ? memberSuffix(item) : null;
             return (
-              <li key={doc.id} className="shrink-0 scroll-mx-3">
+              <li key={doc.id} className="shrink-0">
                 <button
                   type="button"
                   aria-pressed={active}
                   onClick={() => onOpen(doc)}
                   className={cn(
-                    "flex h-11 max-w-64 flex-col items-start justify-center rounded-sm border px-2.5 text-start transition-colors duration-100",
+                    "flex h-11 max-w-64 scroll-mx-3 flex-col items-start justify-center rounded-sm border px-2.5 text-start transition-colors duration-100",
                     active
                       ? "border-line-strong bg-surface text-ink"
                       : "border-transparent text-ink-2 hover:bg-sunk hover:text-ink",

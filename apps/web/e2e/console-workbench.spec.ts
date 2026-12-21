@@ -83,7 +83,7 @@ test("the fiscal code typed once fills birth date, place and sex, and is copied 
   const field = page.getByRole("textbox", { name: "Codice fiscale di Persona Esempio 9" });
   await expect(field).toBeFocused();
   // The card to read it from is beside it.
-  await expect(page.getByRole("region", { name: "Documento" }).locator("iframe")).toBeVisible();
+  await expect(page.locator('iframe[title="Codice fiscale / tessera sanitaria"]')).toBeVisible();
 
   // A wrong last character never leaves the browser.
   const patches: string[] = [];
@@ -120,7 +120,34 @@ test("the fiscal code typed once fills birth date, place and sex, and is copied 
   await expect(deck(page)).toContainText(/anno di nascita|non corrispondono/i);
   await expect(deck(page)).toContainText("Codice fiscale");
 
+  // Corrected from here: her birth data follows, and it is copied.
+  await page.getByRole("button", { name: "Modifica" }).click();
+  await page.getByRole("textbox", { name: "Codice fiscale di Madre Esempio 9" }).fill(MOTHER);
+  await page.keyboard.press("Enter");
+  await expect(deck(page)).toContainText("10/08/1960");
+  expect(await clipboard(page)).toBe(MOTHER);
+
   await clearTaxCodes(page);
+});
+
+test("the fields can stay in front of the CAF's software, in a window of their own", async ({
+  page,
+  context,
+}) => {
+  await openWorkbench(page);
+  const opened = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Tieni in primo piano" }).click();
+  const front = await opened;
+  await expect(deck(front)).toContainText("Cognome");
+  await expect(deck(page)).toHaveCount(0);
+  await front.bringToFront();
+  await front.keyboard.press("Enter");
+  await expect(deck(front)).toContainText("Nome");
+  expect(await clipboard(front)).toBe("Esempio 9");
+  // Closed, the fields are back where they were, with the same marks.
+  await front.close();
+  await expect(deck(page)).toContainText("Nome");
+  await expect(page.locator('[data-done="true"]')).toHaveCount(1);
 });
 
 test("missing fields are passed over but said, and never look done", async ({ page }) => {
@@ -193,6 +220,11 @@ for (const width of [480, 320]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
+    await openCase(page, CASE);
+    const summary = page.getByRole("region", { name: "Prospetto DSU" });
+    // What is missing is the point of the summary: never pushed out by a long title.
+    const state = await summary.getByText("5 mancano").boundingBox();
+    expect(state!.x + state!.width).toBeLessThanOrEqual(width - 16);
     await openWorkbench(page);
     const overflow = () =>
       page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
