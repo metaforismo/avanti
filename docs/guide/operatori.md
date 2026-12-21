@@ -174,7 +174,8 @@ da una parte, i campi nell'ordine del modello DSU dall'altra.
 - I campi copiati hanno la spunta e restano segnati su questo computer, anche dopo aver chiuso la
   pagina. Sul computer restano solo i codici dei campi, mai i valori.
 - **Codice fiscale** e **cognome** mancanti si scrivono qui: «Salva e copia». Dal codice si compilano
-  data, luogo di nascita e sesso.
+  data, luogo di nascita e sesso. Se li hai già scritti nel gestionale, lascia vuoto e premi
+  **Invio**.
 - **↑ ↓** scorrono tutti i campi, **← →** i quadri. I campi che mancano vengono saltati, e la pagina
   dice quanti: **Da completare** li elenca con quelli da controllare.
 - Un importo letto dall'AI è evidenziato e non si copia finché non lo confermi (**V**) guardando il

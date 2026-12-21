@@ -374,9 +374,9 @@ function Bench({
       event.preventDefault();
       return step(event.key === "ArrowDown" ? 1 : -1, "field");
     }
-    if (typing) return;
     // Held down it would run through the whole form, one clipboard over the other.
     if (event.repeat) return event.key === "Enter" ? event.preventDefault() : undefined;
+    if (typing) return;
     // A button or a link in focus keeps its own Enter.
     if (event.key === "Enter" && target?.closest?.("a, button, summary")) return;
     const run: Record<string, (() => void) | undefined> = {
@@ -547,7 +547,7 @@ function Bench({
           />
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {shownView === "document" && strip ? (
           <div className="h-full min-h-80">{documents}</div>
         ) : listed.length === 0 ? (
@@ -643,7 +643,7 @@ function TotalProgress({ total }: { total: Tally }) {
   const { done, toDo } = total;
   return (
     <p className="ms-auto flex shrink-0 items-center gap-2.5 text-sm text-ink-2">
-      <span aria-hidden className="h-1 w-24 overflow-hidden rounded-full bg-marker max-md:hidden">
+      <span aria-hidden className="h-1 w-24 overflow-hidden rounded-full bg-line max-md:hidden">
         <span
           className="block size-full origin-left bg-ink transition-transform duration-200 ease-(--ease-out) motion-reduce:transition-none"
           style={{ transform: `scaleX(${toDo ? done / toDo : 0})` }}
@@ -671,21 +671,23 @@ function Finished({
   onRestart: () => void;
 }) {
   return (
-    <div className="ticket-edge console-arrive rounded-md">
-      <div className="flex min-h-48 flex-col rounded-md px-5 pt-4 pb-5">
-        <p role="status" className="flex items-center gap-2 text-lg leading-8 font-semibold">
-          <Check className="size-5" aria-hidden />
-          {total.toDo === 0 ? "Niente da copiare" : "Hai finito quello che c’era"}
-        </p>
-        <p className="text-sm text-ink-2">
-          {attention === 0
-            ? "Non manca niente."
-            : attention === 1
-              ? "Resta 1 campo da completare."
-              : `Restano ${attention} campi da completare.`}
-        </p>
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-          <Button asChild className="ticket-cut h-11 flex-1 px-5">
+    <div className="ticket-edge console-arrive rounded-md" data-tear>
+      <div className="flex min-h-52 flex-col rounded-md">
+        <div className="flex-1 px-5 pt-4 pb-3">
+          <p role="status" className="flex items-center gap-2 text-lg leading-8 font-semibold">
+            <Check className="size-5" aria-hidden />
+            {total.toDo === 0 ? "Niente da copiare" : "Hai finito quello che c’era"}
+          </p>
+          <p className="text-sm text-ink-2">
+            {attention === 0
+              ? "Non manca niente."
+              : attention === 1
+                ? "Resta 1 campo da completare."
+                : `Restano ${attention} campi da completare.`}
+          </p>
+        </div>
+        <div className="ticket-tear flex shrink-0 items-center gap-2 px-5">
+          <Button asChild className="h-11 min-w-0 flex-1">
             <Link href={back}>Torna al fascicolo</Link>
           </Button>
           {attention > 0 && (

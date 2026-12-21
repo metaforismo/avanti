@@ -153,34 +153,17 @@ function Quadro({
       </h3>
       {open && (
         <div id={bodyId} className="pb-2">
-          {!flat && (section.context.length > 0 || pairs.length > 1) && (
-            <div className="flex items-start gap-3 ps-15 pe-3 pb-1.5">
-              <dl className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-0.5 py-1.5 text-[0.8125rem] leading-5">
-                {section.context.map((item) => (
-                  <div key={item.label} className="flex min-w-0 gap-1.5">
-                    <dt className="text-ink-3">{item.label}</dt>
-                    <dd dir="auto" className="min-w-0 text-ink-2">
-                      {item.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {pairs.length > 1 && (
-                <CopyButton
-                  value={spreadsheetRows(pairs)}
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-2 text-[0.8125rem] text-ink-3"
-                  aria-label={`Copia il quadro ${section.quadro} come tabella`}
-                  showValueOnFailure={false}
-                  labels={{
-                    copy: "Tabella",
-                    copied: "Copiata",
-                    failed: "Copia non riuscita: copia i valori a mano.",
-                  }}
-                />
-              )}
-            </div>
+          {!flat && section.context.length > 0 && (
+            <dl className="flex flex-wrap gap-x-4 gap-y-0.5 ps-15 pe-4 pb-1.5 text-[0.8125rem] leading-5">
+              {section.context.map((item) => (
+                <div key={item.label} className="flex min-w-0 gap-1.5">
+                  <dt className="text-ink-3">{item.label}</dt>
+                  <dd dir="auto" className="min-w-0 text-ink-2">
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           )}
           <ul>
             {section.fields.map((field) => (
@@ -194,10 +177,27 @@ function Quadro({
               />
             ))}
           </ul>
-          {!flat && section.note && (
-            <p className="ps-15 pe-4 pt-2 text-[0.8125rem] leading-[1.125rem] text-ink-3">
-              {section.note}
-            </p>
+          {!flat && (section.note || pairs.length > 1) && (
+            <div className="flex items-start gap-3 ps-15 pe-3 pt-1">
+              <p className="min-w-0 flex-1 py-1.5 text-[0.8125rem] leading-[1.125rem] text-ink-3">
+                {section.note}
+              </p>
+              {pairs.length > 1 && (
+                <CopyButton
+                  value={spreadsheetRows(pairs)}
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-[0.8125rem] font-medium text-ink-3"
+                  aria-label={`Copia il quadro ${section.quadro} come tabella`}
+                  showValueOnFailure={false}
+                  labels={{
+                    copy: "Copia come tabella",
+                    copied: "Copiato",
+                    failed: "Copia non riuscita: copia i valori a mano.",
+                  }}
+                />
+              )}
+            </div>
           )}
         </div>
       )}
@@ -257,7 +257,7 @@ function FieldRow({
 }) {
   const quiet = field.state === "caf" || field.state === "none";
   return (
-    <li className={cn("group relative flex items-stretch", current && "bg-stamp-wash")}>
+    <li className={cn("group relative", current && "bg-stamp-wash")}>
       <button
         type="button"
         aria-current={current || undefined}
@@ -266,8 +266,7 @@ function FieldRow({
         data-done={done || undefined}
         onClick={onSelect}
         className={cn(
-          "grid min-h-9 min-w-0 flex-1 scroll-my-12 grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1.1fr)] items-start gap-x-3 py-2 ps-7 text-start text-sm leading-5 max-lg:min-h-11",
-          field.copy === null && "pe-4",
+          "grid min-h-9 w-full scroll-my-12 grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1.1fr)] items-start gap-x-3 py-2 ps-7 pe-11 text-start text-sm leading-5 max-lg:min-h-11",
           !current && "transition-colors duration-100 hover:bg-sunk/60",
         )}
       >
@@ -286,7 +285,7 @@ function FieldRow({
           type="button"
           aria-label={`Copia ${field.label}`}
           onClick={onCopy}
-          className="grid w-11 shrink-0 place-items-center text-ink-3 opacity-0 transition-opacity duration-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute inset-y-0 end-0 grid w-11 place-items-center text-ink-3 opacity-0 transition-opacity duration-100 group-hover:opacity-100 hover:text-ink focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <Copy className="size-4" aria-hidden />
         </button>

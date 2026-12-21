@@ -178,14 +178,14 @@ test("the whole case takes one key per field and no scrolling", async ({ page })
     /di (\d+)/.exec(await page.locator("header p", { hasText: /campi fatti/ }).innerText())![1],
   );
   for (let i = 0; i < total; i++) {
-    // The fiscal code can also be typed straight into the software: «↓» goes past the input.
-    if ((await page.locator("input:focus").count()) > 0) await page.keyboard.press("ArrowDown");
-    else await page.keyboard.press("Enter");
+    // The fiscal code too: left empty, it was typed straight into the software from the card.
+    await page.keyboard.press("Enter");
     // What the key acts on is always on screen.
     const current = page.locator('[aria-current="true"][data-field]');
     if (await current.count()) await expect(current).toBeInViewport();
   }
-  await expect(page.locator('[data-state="ready"]:not([data-done])')).toHaveCount(0);
+  await expect(page.getByText("Hai finito quello che c’era")).toBeVisible();
+  await expect(page.getByText("Restano 28 campi da completare.")).toBeVisible();
 });
 
 for (const width of [480, 320]) {

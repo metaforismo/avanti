@@ -117,33 +117,33 @@ export function DocumentPane({
         <ul
           ref={list}
           aria-label="Documenti: mostra il file e i suoi campi"
-          className="flex h-12 shrink-0 [scrollbar-width:thin] items-center gap-1 overflow-x-auto border-b border-line bg-paper px-3"
+          className="flex h-14 shrink-0 [scrollbar-width:thin] items-center gap-1 overflow-x-auto border-b border-line bg-paper px-3"
         >
           {documents.map((doc) => {
             const active = doc.id === openId;
             const item = dossier.checklist.find((entry) => entry.id === doc.checklistItemId);
             const person = item ? memberSuffix(item) : null;
             return (
-              <li key={doc.id} className="shrink-0">
+              <li key={doc.id} className="shrink-0 scroll-mx-3">
                 <button
                   type="button"
                   aria-pressed={active}
                   onClick={() => onOpen(doc)}
                   className={cn(
-                    "flex h-8 max-w-60 items-baseline gap-1.5 rounded-sm border px-2.5 text-sm leading-[1.875rem] transition-colors duration-100",
+                    "flex h-11 max-w-64 flex-col items-start justify-center rounded-sm border px-2.5 text-start transition-colors duration-100",
                     active
-                      ? "border-line-strong bg-surface font-semibold text-ink"
+                      ? "border-line-strong bg-surface text-ink"
                       : "border-transparent text-ink-2 hover:bg-sunk hover:text-ink",
                   )}
                 >
-                  <span dir="auto" className="truncate">
+                  <span
+                    dir="auto"
+                    className="max-w-full truncate text-sm leading-[1.125rem] font-medium"
+                  >
                     {item?.title ?? documentName(doc)}
                   </span>
                   {person && (
-                    <span
-                      dir="auto"
-                      className="shrink truncate text-[0.8125rem] font-normal text-ink-3"
-                    >
+                    <span dir="auto" className="max-w-full truncate text-xs leading-4 text-ink-3">
                       {person}
                     </span>
                   )}

@@ -73,7 +73,7 @@ export function DsuSummary({
             <Link
               href={workbenchPath(dossier.id, quadro.quadro)}
               onClick={guard}
-              className="flex min-h-9 items-baseline gap-2 rounded-sm px-3 py-2 text-sm leading-5 transition-colors duration-100 hover:bg-sunk/60 max-lg:min-h-11"
+              className="flex min-h-9 items-center gap-2 rounded-sm px-3 py-2 text-sm leading-5 transition-colors duration-100 hover:bg-sunk/60 max-lg:min-h-11"
             >
               <span aria-hidden className="w-8 shrink-0 font-mono text-[0.8125rem] text-ink-3">
                 {quadro.quadro}
@@ -95,12 +95,12 @@ function QuadroState({ quadro }: { quadro: QuadroSummary }) {
   const { missing, doubt, read, toDo, caf } = quadro;
   if (missing === 0 && doubt === 0)
     return read > 0 ? (
-      <span className="shrink-0 text-ink-3">{read} nel documento</span>
+      <span className="shrink-0 text-ink-3">{read} da leggere</span>
     ) : toDo === 0 && caf > 0 ? (
       <span className="shrink-0 text-ink-3">a cura del CAF</span>
     ) : (
       <span className="inline-flex shrink-0 items-center gap-1 text-ink-2">
-        <Check className="size-3.5 self-center" aria-hidden />
+        <Check className="size-3.5" aria-hidden />
         completo
       </span>
     );
