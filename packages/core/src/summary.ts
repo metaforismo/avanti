@@ -105,6 +105,7 @@ const timelineLabels: Record<string, string> = {
   "case.reopened": "Fascicolo riaperto",
   "case.assigned": "Assegnazione aggiornata",
   "case.note_updated": "Nota interna aggiornata",
+  "household.member_updated": "Dati di un componente completati dall’operatore",
   "checklist.verified": "Documento verificato",
   "checklist.rejected": "Nuovo documento richiesto",
   "checklist.waived": "Documento non necessario: motivo registrato",

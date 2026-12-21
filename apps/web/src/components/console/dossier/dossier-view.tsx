@@ -31,6 +31,7 @@ import type {
   ReplyDraftResponse,
   ReviewChecklistItemRequest,
   UpdateCaseRequest,
+  UpdateMemberRequest,
 } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -90,6 +91,11 @@ export type DossierActions = {
   /** `key` separates background saves (notes) from button spinners. */
   update: (input: UpdateCaseRequest, key?: string) => Promise<boolean>;
   openDocument: (doc: DocumentSummary) => void;
+  /** Fiscal code or surname of a member, typed by the operator in the DSU sheet. */
+  updateMember: (
+    memberId: string,
+    input: Omit<UpdateMemberRequest, "expectedUpdatedAt">,
+  ) => Promise<boolean>;
   /** Confirms or discards a value the AI read from a document for the DSU sheet. */
   decidePrefill: (fieldId: string, decision: "accept" | "reject") => Promise<boolean>;
   /** Near-ready actions; every one carries the version the suggestion was computed on. */
@@ -388,6 +394,16 @@ export function DossierView({ caseId }: { caseId: string }) {
           await startReview();
           return apiFetch(`${base}/ai/dsu-prefill/${encodeURIComponent(fieldId)}/${decision}`, {
             method: "POST",
+          });
+        }),
+      ),
+    updateMember: (memberId, input) =>
+      succeeded(
+        mutate(`member:${memberId}`, async () => {
+          const expectedUpdatedAt = await startReview();
+          return apiFetch(`${base}/members/${encodeURIComponent(memberId)}`, {
+            method: "PATCH",
+            body: { ...input, expectedUpdatedAt },
           });
         }),
       ),

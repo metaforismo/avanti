@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, ChevronDown, ExternalLink, FileSearch, Sparkles, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Check, ChevronDown, ExternalLink, FileSearch, Pencil, Sparkles, X } from "lucide-react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { parseTaxCode, taxCodeErrors } from "@avanti/core/codice-fiscale";
 import type {
   CaseDossier,
   DsuPrefill,
@@ -11,6 +12,7 @@ import type {
 } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
+import { Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { Pill } from "@/components/ui/pill";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -62,7 +64,11 @@ const VIEWS = {
   copy: { label: "Da copiare", keep: (row: DsuRow) => row.value !== null },
   check: {
     label: "Da controllare",
-    keep: (row: DsuRow) => row.source.kind === "document" || row.source.kind === "missing",
+    keep: (row: DsuRow) =>
+      row.source.kind === "document" ||
+      row.source.kind === "missing" ||
+      // A value read from the fiscal code that disagrees with the citizen's answers.
+      (row.source.kind === "tax_code" && !!row.note),
   },
 } as const;
 type View = keyof typeof VIEWS;
@@ -115,6 +121,8 @@ function SheetBody({ dossier, actions }: { dossier: CaseDossier; actions: Dossie
         ))}
         <p className="flex flex-wrap gap-x-4 gap-y-1">
           <Legend tone="answer">risposta del cittadino</Legend>
+          <Legend tone="operator">inserito dall&apos;operatore</Legend>
+          <Legend tone="tax_code">ricavato dal codice fiscale</Legend>
           <Legend tone="document">da leggere nel documento</Legend>
           <Legend tone="missing">manca</Legend>
           <Legend tone="caf">a cura del CAF</Legend>
@@ -202,6 +210,12 @@ function SheetSection({
             row={row}
             dossier={dossier}
             actions={actions}
+            editable={
+              // The member's identity is typed once, in quadro A: FC1 repeats the same values.
+              section.quadro === "A" && section.memberId
+                ? editableField(row, section.memberId, section.memberName ?? "")
+                : null
+            }
             proposal={
               row.value === null
                 ? proposals.find((p) => p.sectionId === sectionId && p.label === row.label)
@@ -214,23 +228,64 @@ function SheetSection({
   );
 }
 
+type Editable = { field: "taxCode" | "lastName"; memberId: string; memberName: string };
+
+/** The fiscal code always; the surname when the citizen did not give it (or the operator did). */
+function editableField(row: DsuRow, memberId: string, memberName: string): Editable | null {
+  if (row.label === "Codice fiscale") return { field: "taxCode", memberId, memberName };
+  if (row.label === "Cognome" && (row.value === null || row.source.kind === "operator"))
+    return { field: "lastName", memberId, memberName };
+  return null;
+}
+
+const SOURCE_LABEL: Partial<Record<DsuRow["source"]["kind"], string>> = {
+  answer: "risposta del cittadino",
+  operator: "inserito dall'operatore",
+  tax_code: "ricavato dal codice fiscale",
+};
+
 function SheetRow({
   row,
   dossier,
   actions,
   proposal,
+  editable,
 }: {
   row: DsuRow;
   dossier: CaseDossier;
   actions: DossierActions;
   proposal?: DsuPrefillField;
+  editable: Editable | null;
 }) {
+  const [editing, setEditing] = useState(false);
   const document =
     row.source.kind === "document"
       ? dossier.documents.find(
           (doc) => doc.id === (row.source as { documentId: string }).documentId,
         )
       : undefined;
+  const editor =
+    editable && (editing || row.value === null) ? (
+      <MemberFieldEditor
+        editable={editable}
+        initial={
+          row.value ??
+          // A stored code that does not check out: shown so the operator corrects one character.
+          (editable.field === "taxCode"
+            ? dossier.household.find((member) => member.id === editable.memberId)?.taxCode
+            : undefined) ??
+          ""
+        }
+        actions={actions}
+        onDone={row.value === null ? undefined : () => setEditing(false)}
+        hint={
+          row.value === null && row.source.kind === "document" && document
+            ? `Lo trovi in ${document.analysis?.detectedLabel ?? document.fileName}.`
+            : undefined
+        }
+        onOpenDocument={document ? () => actions.openDocument(document) : undefined}
+      />
+    ) : null;
 
   return (
     <div className="grid gap-1 px-4 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center sm:gap-4">
@@ -239,17 +294,37 @@ function SheetRow({
         {row.note && <span className="mt-0.5 block text-[0.8125rem] text-ink-3">{row.note}</span>}
       </dt>
       <dd className="flex min-w-0 items-center gap-2">
-        {row.value !== null ? (
+        {editor ? (
+          editor
+        ) : row.value !== null ? (
           <>
+            <span className={cn("size-2 shrink-0 rounded-full", TONES[toneOf(row)])} aria-hidden />
             <span className="min-w-0 flex-1 font-semibold text-ink tabular-nums">
-              {row.value}
-              {row.source.kind === "document" && (
+              <span className="block">{row.value}</span>
+              {row.source.kind === "document" ? (
                 <span className="mt-0.5 block text-[0.8125rem] font-normal text-ink-3">
                   Letto dal documento, confermato
                   {row.source.page ? ` · pagina ${row.source.page}` : ""}
                 </span>
+              ) : row.source.kind === "answer" ? (
+                <span className="sr-only">, {SOURCE_LABEL.answer}</span>
+              ) : (
+                <span className="mt-0.5 block text-[0.8125rem] font-normal text-ink-3">
+                  {SOURCE_LABEL[row.source.kind]}
+                </span>
               )}
             </span>
+            {editable && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Modifica ${row.label.toLowerCase()} di ${editable.memberName}`}
+                disabled={actions.pending !== null}
+                onClick={() => setEditing(true)}
+              >
+                <Pencil className="size-3.5" aria-hidden />
+              </Button>
+            )}
             <CopyButton
               value={row.value}
               iconOnly
@@ -355,10 +430,129 @@ function PrefillProposal({
 
 const TONES = {
   answer: "bg-ok",
+  operator: "bg-ink",
+  // Hollow: a value worked out by Avanti, not one anybody wrote down.
+  tax_code: "ring-[1.5px] ring-ink-2 ring-inset",
   document: "bg-stamp",
   missing: MISSING.operator.dot,
   caf: "bg-ink-3",
 } as const;
+const toneOf = (row: DsuRow): keyof typeof TONES => row.source.kind;
+
+/**
+ * Typed once per member, in quadro A: the fiscal code (checked here, digit by digit, before it
+ * leaves the browser; the server checks it again) or a missing surname. Never logged.
+ */
+function MemberFieldEditor({
+  editable,
+  initial,
+  actions,
+  onDone,
+  hint,
+  onOpenDocument,
+}: {
+  editable: Editable;
+  initial: string;
+  actions: DossierActions;
+  onDone?: () => void;
+  hint?: string;
+  onOpenDocument?: () => void;
+}) {
+  const [text, setText] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const errorId = useId();
+  const key = `member:${editable.memberId}`;
+  const busy = actions.pending === key;
+  const taxCode = editable.field === "taxCode";
+  const label = taxCode ? "Codice fiscale" : "Cognome";
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = text.trim();
+    if (!value && !initial) {
+      setError(taxCode ? "Scrivi il codice fiscale." : "Scrivi il cognome.");
+      return;
+    }
+    if (value && taxCode) {
+      const result = parseTaxCode(value, new Date().toISOString().slice(0, 10));
+      if (!result.ok) {
+        setError(taxCodeErrors[result.error]);
+        return;
+      }
+    }
+    // An emptied field removes the value: the operator corrects a mistake, not only adds.
+    const saved = await actions.updateMember(editable.memberId, {
+      [editable.field]: value || null,
+    });
+    if (saved) onDone?.();
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="grid min-w-0 flex-1 gap-1.5">
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          value={text}
+          onChange={(event) => {
+            setText(taxCode ? event.target.value.toUpperCase() : event.target.value);
+            setError(null);
+          }}
+          aria-label={`${label} di ${editable.memberName}`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          placeholder={taxCode ? "16 caratteri" : "Come sul documento"}
+          maxLength={taxCode ? 24 : 80}
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize={taxCode ? "characters" : "words"}
+          // The operator copies from a card held in the other hand: big enough to check twice.
+          className={cn(
+            "h-8 min-w-0 flex-1 text-sm",
+            taxCode &&
+              "font-mono tracking-[0.08em] uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case",
+          )}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="secondary"
+          loading={busy}
+          disabled={actions.pending !== null && !busy}
+        >
+          Salva
+        </Button>
+        {onDone && (
+          <Button type="button" size="sm" variant="ghost" onClick={onDone} disabled={busy}>
+            Annulla
+          </Button>
+        )}
+      </div>
+      {error ? (
+        <p id={errorId} className="text-[0.8125rem] font-medium text-danger">
+          {error}
+        </p>
+      ) : hint ? (
+        <p className="text-[0.8125rem] text-ink-3">
+          {onOpenDocument ? (
+            <button
+              type="button"
+              onClick={onOpenDocument}
+              className="inline-flex min-h-6 items-center gap-1 font-semibold text-stamp underline underline-offset-2"
+            >
+              <FileSearch className="size-3.5" aria-hidden />
+              {hint}
+            </button>
+          ) : (
+            hint
+          )}
+        </p>
+      ) : taxCode && !initial ? (
+        <p className="text-[0.8125rem] text-ink-3">
+          Data, luogo di nascita e sesso si compilano dal codice.
+        </p>
+      ) : null}
+    </form>
+  );
+}
 
 function Legend({ tone, children }: { tone: keyof typeof TONES; children: string }) {
   return (

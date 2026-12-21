@@ -113,3 +113,14 @@ describe("document descriptions across the entire catalog", () => {
     }
   });
 });
+
+describe("non-cohabiting parent", () => {
+  it("has its own «where to find it», not the disability one, in every language", () => {
+    for (const language of ["it", "en", "fr", "es", "ro", "uk", "ar", "bn"] as const) {
+      const parent = requirementText("parent", language, 2025).howToGet;
+      expect(parent).not.toBe(requirementText("disability", language, 2025).howToGet);
+      expect(parent.length).toBeGreaterThan(40);
+    }
+    expect(requirementText("parent", "it", 2025).howToGet).toMatch(/altro genitore/);
+  });
+});

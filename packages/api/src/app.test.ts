@@ -36,6 +36,7 @@ import {
   settings,
   type Database,
 } from "@avanti/db";
+import { taxCodeCheckCharacter } from "@avanti/core";
 import { createApp } from "./app";
 import { GatewayIntelligence } from "./ai";
 import { hashPassword, hashToken } from "./security";
@@ -1769,6 +1770,104 @@ it("DSU sheet requires an operator, preserves case timestamps and audits each ac
   expect(after?.updatedAt).toBe(before?.updatedAt);
   expect(after?.status).toBe(before?.status);
   expect(JSON.stringify(logs)).not.toContain("Persona");
+});
+
+it("an operator completes a member's fiscal code and surname for the DSU, never logged or audited", async () => {
+  const intake = await start();
+  const view = await completeInterview(intake.token, intake.case);
+  const cookie = await login();
+  const base = `/api/cases/${view.id}`;
+  let dossier = CaseDossier.parse(await (await request(base, "GET", undefined, cookie)).json());
+  const applicant = dossier.household.find((m) => m.role === "richiedente")!;
+  const code = (first15: string) => first15 + taxCodeCheckCharacter(first15);
+  const valid = code("SMPPSN85A01F205");
+  const path = `${base}/members/${applicant.id}`;
+  const patch = (input: Record<string, unknown>, member = path) =>
+    request(member, "PATCH", { expectedUpdatedAt: dossier.updatedAt, ...input }, cookie);
+
+  await error(await request(path, "PATCH", { taxCode: valid }), 401, "unauthorized");
+  const wrong = await error(
+    await patch({ taxCode: valid.slice(0, 15) + (valid[15] === "A" ? "B" : "A") }),
+    400,
+    "bad_request",
+  );
+  expect(wrong.error.message).toBe("Il codice fiscale non torna: controlla l'ultima lettera.");
+  expect(wrong.error.fields).toEqual({ taxCode: wrong.error.message });
+  await error(await patch({ taxCode: "RSSMRA85" }), 400, "bad_request");
+  await error(await patch({}), 400, "bad_request");
+  await error(await patch({ taxCode: valid }, `${base}/members/unknown`), 404, "not_found");
+  await error(
+    await request(path, "PATCH", { taxCode: valid, expectedUpdatedAt: initialInstant }, cookie),
+    409,
+    "conflict",
+  );
+
+  const [beforeEdit] = await db.select().from(cases).where(eq(cases.id, view.id));
+  const response = await patch({
+    taxCode: ` ${valid.toLowerCase().slice(0, 8)} ${valid.slice(8)}`,
+  });
+  expect(response.status).toBe(200);
+  dossier = CaseDossier.parse(await response.json());
+  expect(dossier.household.find((m) => m.id === applicant.id)?.taxCode).toBe(valid);
+  // Operator work: a near-ready evaluation of the citizen's content stays current.
+  const [afterEdit] = await db.select().from(cases).where(eq(cases.id, view.id));
+  expect(afterEdit?.contentVersion).toBe(beforeEdit?.contentVersion);
+  expect(afterEdit?.updatedAt).not.toBe(beforeEdit?.updatedAt);
+  const quadroA = dossier.dsuSheet!.sections.find(
+    (s) => s.quadro === "A" && s.memberId === applicant.id,
+  )!;
+  const field = (label: string) => quadroA.rows.find((r) => r.label === label);
+  expect(field("Codice fiscale")).toMatchObject({ value: valid, source: { kind: "operator" } });
+  expect(field("Data di nascita")).toMatchObject({
+    value: "01/01/1985",
+    source: { kind: "tax_code" },
+  });
+  expect(field("Comune o Stato estero di nascita")?.value).toBe("MILANO (MI)");
+  expect(field("Sesso")?.value).toBe("M");
+
+  // A relative's surname typed by the operator keeps that source; null removes it.
+  const renamed = await patch({ lastName: "Bianchi" });
+  dossier = CaseDossier.parse(await renamed.json());
+  expect(
+    dossier
+      .dsuSheet!.sections.find((s) => s.quadro === "A" && s.memberId === applicant.id)!
+      .rows.find((r) => r.label === "Cognome"),
+  ).toMatchObject({ value: "Bianchi", source: { kind: "operator" } });
+  dossier = CaseDossier.parse(await (await patch({ taxCode: null })).json());
+  expect(dossier.household.find((m) => m.id === applicant.id)?.taxCode).toBeUndefined();
+
+  dossier = CaseDossier.parse(await (await patch({ taxCode: valid })).json());
+  const records = (await db.select().from(events).where(eq(events.caseId, view.id))).filter(
+    (e) => e.type === "household.member_updated",
+  );
+  expect(records.map((e) => e.metadata)).toEqual([
+    { taxCode: true, lastName: false },
+    { taxCode: false, lastName: true },
+    { taxCode: true, lastName: false },
+    { taxCode: true, lastName: false },
+  ]);
+  expect(JSON.stringify(records)).not.toContain(valid);
+  expect(JSON.stringify(logs)).not.toContain(valid.slice(0, 11));
+  const [stored] = await db.select().from(cases).where(eq(cases.id, view.id));
+  expect(JSON.stringify(stored?.answers)).toContain(valid);
+  // The citizen link never shows codes typed by the CAF (nor the surname marker).
+  const citizen = await (await request(`/api/c/${intake.token}`)).text();
+  expect(citizen).not.toContain(valid);
+  expect(citizen).not.toContain("operator_lastname_");
+  expect(citizen).toContain("Bianchi");
+
+  await db.update(cases).set({ status: "closed" }).where(eq(cases.id, view.id));
+  const [closed] = await db.select().from(cases).where(eq(cases.id, view.id));
+  await error(
+    await request(
+      path,
+      "PATCH",
+      { taxCode: valid, expectedUpdatedAt: new Date(closed!.updatedAt).toISOString() },
+      cookie,
+    ),
+    409,
+    "conflict",
+  );
 });
 
 it("DSU sheet is null for other or unclassified practices, with safe errors for invalid/unknown ids", async () => {
