@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PilotReportQuery } from "@avanti/contracts";
 import { calculatePilotReport } from "./pilot-report";
-import { pilotReportCsv } from "./pilot-report-export";
+import { pilotRegisterCsv, pilotReportCsv } from "./pilot-report-export";
 import { maskAcross, quantile, weekOf, type PilotTimingRow } from "./pilot-timing-stats";
 
 const offices = [
@@ -170,6 +170,13 @@ describe("privacy of the register", () => {
     });
     expect(r.total.starts).toBe(20);
     expect(r.offices[0]!.thresholds[0]!.sample).toBe("<5");
+  });
+  it("publishes the register row by row only from 5 cases per path, sorted by minutes", () => {
+    const csv = pilotRegisterCsv([...rows(2, 30), ...rows(4, 9.5), ...usual(4, 61)]);
+    expect(csv.match(/cronometro/g)).toHaveLength(6);
+    expect(csv.indexOf('"9,5"')).toBeLessThan(csv.indexOf('"30,0"'));
+    expect(csv).toContain("meno di 5 casi");
+    expect(csv).not.toContain("61");
   });
   it("says the register is off instead of asking for more cases", () => {
     expect(threshold([], "net_minutes_saved", false).reason).toContain("spento");

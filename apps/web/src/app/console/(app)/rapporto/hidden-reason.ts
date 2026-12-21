@@ -46,7 +46,8 @@ export function hiddenBecause(report: Pick<PilotReport, "offices" | "total">) {
       group.office &&
       typeof group.starts === "number" &&
       typeof group.deliveries === "number" &&
-      !JSON.stringify(group).includes('"<5"'),
+      // Thresholds carry the register's own samples, masked apart from the counts of the cases.
+      !JSON.stringify({ ...group, thresholds: null }).includes('"<5"'),
   );
   return { reasons, alone: alone.map((group) => group.office!) };
 }

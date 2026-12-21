@@ -71,6 +71,7 @@ import { CitizenNoticeDialog, printPath, type IssuedLink } from "../citizen-noti
 import { AnswersSection, AssistantTurnsSection, ConversationSection } from "./secondary-sections";
 import { isTyping } from "../shortcuts-dialog";
 import { useNextCase } from "./use-next-case";
+import { WorkTimer } from "./work-timer";
 import { readyGate, readyGateSentence } from "@/lib/console/ready-gate";
 import { readingCounts } from "@/lib/console/readings";
 
@@ -807,6 +808,7 @@ export function DossierView({ caseId }: { caseId: string }) {
           )}
         </p>
         <ReadingsLine dossier={data} />
+        <WorkTimer dossier={data} />
       </header>
       <ErasureRequestNotice
         dossier={data}

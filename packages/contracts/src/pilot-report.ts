@@ -2,6 +2,14 @@ import { z } from "zod";
 import { LANGUAGES, PILOT_MISSING_GROUPS, PRACTICE_IDS } from "./constants";
 
 const date = z.iso.date();
+const withinAYear = (q: { from: string; to: string }) => {
+  if (q.from > q.to) return false;
+  const anniversary = new Date(`${q.from}T00:00:00Z`);
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
+  // Inclusive dates: the final day must precede the first anniversary.
+  return Date.parse(`${q.to}T00:00:00Z`) < anniversary.getTime();
+};
+const PERIOD_MESSAGE = "Scegli un periodo valido di massimo un anno.";
 export const PilotReportQuery = z
   .object({
     from: date,
@@ -10,16 +18,12 @@ export const PilotReportQuery = z
     format: z.enum(["json", "csv", "pdf"]).default("json"),
   })
   .strict()
-  .refine(
-    (q) => {
-      if (q.from > q.to) return false;
-      const anniversary = new Date(`${q.from}T00:00:00Z`);
-      anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
-      // Inclusive dates: the final day must precede the first anniversary.
-      return Date.parse(`${q.to}T00:00:00Z`) < anniversary.getTime();
-    },
-    { message: "Scegli un periodo valido di massimo un anno." },
-  );
+  .refine(withinAYear, { message: PERIOD_MESSAGE });
+/** The register row by row: whole CAF only, so `office` is refused. */
+export const PilotRegisterQuery = z
+  .object({ from: date, to: date })
+  .strict()
+  .refine(withinAYear, { message: PERIOD_MESSAGE });
 export type PilotReportQuery = z.infer<typeof PilotReportQuery>;
 
 /** null means complementary suppression; zero is public, positive cells below five are masked. */

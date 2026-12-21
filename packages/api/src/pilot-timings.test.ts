@@ -324,6 +324,14 @@ it("the report reads the weeks that touch the period, and the CSV holds no case 
   const csv = await (await call("GET", `${path}&format=csv`, undefined, "admin")).text();
   expect(csv).toContain("abituale.minutes.median");
   expect(csv).not.toMatch(/B-014|PRIVATE|AV-one/);
+  const rows = path.replace("pilot?", "pilot/register?");
+  const register = await call("GET", rows, undefined, "admin");
+  const lines = (await register.text()).trim().split("\r\n");
+  expect(lines).toHaveLength(11);
+  expect(lines[1]).toBe('"Percorso abituale","40,0","a mano","",""');
+  expect(lines.join()).not.toMatch(/B-014|PRIVATE|office|Sportello|2026-12|2027-01/);
+  expect((await call("GET", rows)).status).toBe(403);
+  expect((await call("GET", `${rows}&office=office-a`, undefined, "admin")).status).toBe(400);
   expect((await call("GET", `${path}&format=pdf`, undefined, "admin")).status).toBe(200);
 });
 it("turning the register off keeps what was measured and closes what was open", async () => {

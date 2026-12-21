@@ -1,14 +1,39 @@
 import { and, eq, gte, lt, sql, inArray } from "drizzle-orm";
 import { cases, events, offices, operators, settings } from "@avanti/db";
-import { PilotReportQuery } from "@avanti/contracts";
+import { PilotRegisterQuery, PilotReportQuery } from "@avanti/contracts";
 import { parse, type App, type Services } from "../context";
 import { ApiFailure, notFound } from "../security";
 import { recordActivity } from "../audit-log";
+import { administer } from "./administration";
 import { pilotRegister } from "../pilot-timings";
 import { calculatePilotReport, pilotReportRange } from "../pilot-report";
-import { pilotReportCsv, pilotReportPdf } from "../pilot-report-export";
+import { pilotRegisterCsv, pilotReportCsv, pilotReportPdf } from "../pilot-report-export";
 
 export function mountPilotReportRoutes(app: App, s: Services) {
+  // One line per case of the register, whole CAF only: see pilotRegisterCsv.
+  app.get("/reports/pilot/register", async (c) => {
+    const q = parse(PilotRegisterQuery, c.req.query());
+    const csv = await administer(s, c, async (tx) => {
+      const actor = c.get("operator");
+      const { rows } = await pilotRegister(tx, actor.organizationId, q);
+      await recordActivity(
+        tx,
+        actor.organizationId,
+        actor.id,
+        "pilot_report.exported",
+        s.clock(),
+        null,
+        {
+          reportCsv: true,
+        },
+      );
+      return pilotRegisterCsv(rows);
+    });
+    c.header("Cache-Control", "private, no-store");
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="registro-tempi-${q.from}-${q.to}.csv"`);
+    return c.body(csv);
+  });
   app.get("/reports/pilot", async (c) => {
     const actor = c.get("operator");
     const forbidden = () =>

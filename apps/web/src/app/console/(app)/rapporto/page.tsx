@@ -20,7 +20,13 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import type { PilotCount, PilotReport, PilotReportGroup, PilotThreshold } from "@avanti/contracts";
+import type {
+  PilotCount,
+  PilotPathSummary,
+  PilotReport,
+  PilotReportGroup,
+  PilotThreshold,
+} from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
@@ -32,6 +38,7 @@ import {
   formatDateTime,
   formatMinutes,
   LANGUAGE_IT,
+  MISSING_GROUP_IT,
   PRACTICE_SHORT,
 } from "@/lib/console/labels";
 import { useOperator } from "@/lib/console/operator-context";
@@ -40,8 +47,10 @@ import { useResource } from "@/lib/console/use-resource";
 import { cn } from "@/lib/cn";
 import { NearReadyPilot } from "@/components/console/near-ready-pilot";
 import { PANEL, PanelTitle } from "@/components/console/admin/panel";
+import { PerformanceTabs } from "@/components/console/performance-tabs";
 import { hiddenBecause } from "./hidden-reason";
 import { pooled } from "./pooled";
+import { stillMissing, verdict } from "./verdict";
 
 // Calendar days in Italian time, as the report counts them.
 const romeDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
@@ -69,6 +78,7 @@ function presets(today: string) {
 }
 
 const numbers = new Intl.NumberFormat("it-IT");
+const decimal = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
 const count = (value: PilotCount) =>
   value === null ? "—" : typeof value === "number" ? numbers.format(value) : value;
 
@@ -91,11 +101,11 @@ const percent = (share: number | null) => (share === null ? "—" : `${Math.roun
 const THRESHOLD: Record<PilotThreshold["id"], { title: string; target: string }> = {
   net_minutes_saved: {
     title: "Tempo risparmiato",
-    target: "Almeno 5 minuti netti in meno per pratica",
+    target: "Almeno 5 minuti di lavoro in meno per pratica",
   },
   completeness_gain_pp: {
     title: "Pratiche complete",
-    target: "Almeno 15 punti in più di pratiche complete al primo appuntamento",
+    target: "Almeno 15 punti in più di persone che al primo appuntamento hanno tutto",
   },
   delivery_rate: {
     title: "Pratiche che arrivano allo sportello",
@@ -112,28 +122,15 @@ const OUTCOME: Record<
   dati_insufficienti: { label: "Dati insufficienti", icon: CircleDashed, tone: "text-ink-3" },
 };
 
-// The API explains each outcome for the record; here the same facts in the manager's words.
-function explanation(threshold: PilotThreshold) {
-  if (threshold.outcome !== "dati_insufficienti") {
-    return threshold.id === "delivery_rate"
-      ? "Misurato sulle pratiche avviate nel periodo. È un risultato operativo: non dimostra da solo che il merito sia di Avanti."
-      : threshold.reason;
-  }
-  switch (threshold.id) {
-    case "net_minutes_saved":
-      return "Si misura con il cronometro durante il pilota. Avanti registra tempi di calendario, che comprendono pause e attese.";
-    case "completeness_gain_pp":
-      return "Serve il confronto con le pratiche complete al primo appuntamento prima di Avanti, verificate dall’operatore.";
-    case "delivery_rate":
-      return "Servono almeno 50 pratiche avviate e un periodo già concluso.";
-  }
-}
-
 function observed(threshold: PilotThreshold) {
   if (threshold.observed === null) return null;
   if (threshold.unit === "ratio") return percent(threshold.observed);
-  if (threshold.unit === "minutes") return formatMinutes(threshold.observed);
-  return `${threshold.observed > 0 ? "+" : ""}${Math.round(threshold.observed)} punti`;
+  if (threshold.unit === "minutes") {
+    const minutes = decimal.format(Math.abs(threshold.observed));
+    return `${minutes} min ${threshold.observed < 0 ? "in più" : "in meno"}`;
+  }
+  // One decimal: 14.6 must not read as the 15 it missed.
+  return `${threshold.observed > 0 ? "+" : ""}${decimal.format(threshold.observed)} punti`;
 }
 
 export default function PilotReportPage() {
@@ -202,20 +199,13 @@ function ReportView() {
   const report = useResource<PilotReport>(validApplied ? `/api/reports/pilot?${query}` : null);
   const data = report.data;
   const active = choices.find((c) => c.from === from && c.to === to)?.key;
-  // Metrics counts the same thing over its own windows (7, 30 or 90 days ending today).
-  const metricsQuery = new URLSearchParams();
-  if (active === "90") metricsQuery.set("giorni", "90");
-  if (officeId) metricsQuery.set("sportello", officeId);
-  const metricsHref = `/console/metriche${metricsQuery.size ? `?${metricsQuery}` : ""}` as Route;
   const downloadable = validApplied && !draft;
   const files = useDownload();
   const [saveError, setSaveError] = useState<string | null>(null);
-  const save = async (format: "pdf" | "csv") => {
+  const register = `/api/reports/pilot/register?${new URLSearchParams({ from, to })}`;
+  const save = async (path: string, name: string) => {
     setSaveError(null);
-    const failed = await files.download(
-      `/api/reports/pilot?${query}&format=${format}`,
-      `rapporto-pilota.${format}`,
-    );
+    const failed = await files.download(path, name);
     if (failed) setSaveError(`Download non riuscito. ${failed}`);
   };
 
@@ -226,7 +216,7 @@ function ReportView() {
         size="sm"
         disabled={!downloadable}
         loading={downloadable && files.pending?.endsWith("format=pdf")}
-        onClick={() => void save("pdf")}
+        onClick={() => void save(`/api/reports/pilot?${query}&format=pdf`, "rapporto-pilota.pdf")}
       >
         <FileText className="size-4" aria-hidden />
         Scarica PDF
@@ -236,7 +226,7 @@ function ReportView() {
         size="sm"
         disabled={!downloadable}
         loading={downloadable && files.pending?.endsWith("format=csv")}
-        onClick={() => void save("csv")}
+        onClick={() => void save(`/api/reports/pilot?${query}&format=csv`, "rapporto-pilota.csv")}
       >
         <Download className="size-4" aria-hidden />
         Scarica CSV
@@ -246,10 +236,11 @@ function ReportView() {
 
   return (
     <PageContainer width="wide">
+      <PerformanceTabs />
       <PageHeader
         className="items-start"
         title="Rapporto del pilota"
-        lead="Numeri aggregati da condividere con chi decide, senza dati dei cittadini."
+        lead="Sta funzionando? Numeri aggregati da condividere, senza dati dei cittadini né degli operatori."
         actions={actions}
       />
 
@@ -365,28 +356,38 @@ function ReportView() {
             </Notice>
           )}
           <Thresholds group={data.total} report={data} />
-          <Totals
-            group={data.total}
-            report={data}
-            metricsHref={metricsHref}
-            onOffice={(id) => apply({ sportello: id })}
-          />
-          {data.offices.length > 1 && !officeId && <Offices offices={data.offices} />}
+          <Totals group={data.total} report={data} onOffice={(id) => apply({ sportello: id })} />
+          {data.offices.length > 1 && !officeId && <Offices report={data} />}
           <Who group={data.total} />
-          <details className={cn(PANEL, "group")}>
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-md px-5 py-4 text-base font-semibold focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-              <span className="flex-1">Come contiamo</span>
-              <ChevronDown
-                className="size-4 shrink-0 text-ink-3 transition-transform duration-150 group-open:rotate-180"
-                aria-hidden
-              />
-            </summary>
-            <ul className="grid list-disc gap-2 px-5 ps-10 pb-5 text-sm text-ink-2">
-              {data.method.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </details>
+          <div className="grid gap-3">
+            <Fold title="Tempi di calendario e stima del CAF">
+              <CalendarTimes group={data.total} report={data} />
+            </Fold>
+            <Fold title="Pratica «quasi pronta»">
+              <NearReadyPilot />
+            </Fold>
+            <Fold title="Come contiamo">
+              <ul className="grid max-w-4xl list-disc gap-2 ps-5 text-sm text-ink-2">
+                {data.method.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              {data.timings.enabled && (
+                <p className="mt-4 text-sm text-ink-2">
+                  Per rifare i conti:{" "}
+                  <button
+                    type="button"
+                    disabled={!downloadable || files.pending !== null}
+                    onClick={() => void save(register, "registro-tempi.csv")}
+                    className="min-h-11 rounded-sm font-semibold text-stamp underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none disabled:opacity-50 lg:min-h-8"
+                  >
+                    scarica i casi del registro (CSV)
+                  </button>
+                  , una riga per caso e per tutto il CAF, senza sportello, settimana o nomi.
+                </p>
+              )}
+            </Fold>
+          </div>
           <p className="-mt-4 text-[0.8125rem] text-ink-3">
             Generato il <span className="tabular">{formatDateTime(data.generatedAt)}</span>. Ogni
             apertura e ogni download finiscono nel{" "}
@@ -397,9 +398,6 @@ function ReportView() {
           </p>
         </div>
       )}
-      <div className="mt-8">
-        <NearReadyPilot />
-      </div>
     </PageContainer>
   );
 }
@@ -431,104 +429,285 @@ function DateField({ label, ...props }: { label: string } & Omit<ComponentProps<
 }
 
 /** The sample against the protocol's minimum, as a bar at its true ratio with both ends named. */
-function SampleBar({ threshold }: { threshold: PilotThreshold }) {
-  const sample = threshold.sample;
-  const min = threshold.minimumSample;
-  if (typeof sample !== "number") {
-    return (
-      <p className="text-[0.8125rem] text-ink-3">
-        {sample === "<5" ? "Campione: meno di 5" : "Campione nascosto"}; minimo{" "}
-        <span className="tabular">{min}</span>
-      </p>
-    );
-  }
-  const ratio = Math.min(1, sample / min);
+function SampleBar({
+  label,
+  sample,
+  minimum,
+}: {
+  label: string;
+  sample: PilotCount;
+  minimum: number;
+}) {
+  const known = typeof sample === "number";
+  const ratio = known ? Math.min(1, sample / minimum) : 0;
   return (
     <div>
-      <p className="flex justify-between text-[0.8125rem] text-ink-3">
-        <span>
-          Campione <span className="tabular font-semibold text-ink">{sample}</span>
+      <p className="flex justify-between gap-3 text-[0.8125rem] text-ink-3">
+        <span>{label}</span>
+        <span className="tabular whitespace-nowrap">
+          <span className="font-semibold text-ink">
+            {known ? sample : sample === "<5" ? "meno di 5" : "nascosto"}
+          </span>{" "}
+          di {minimum}
         </span>
-        <span className="tabular">minimo {min}</span>
       </p>
       <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-sunk">
         <span
-          className={cn(
-            "block h-full origin-left rounded-full",
-            ratio >= 1 ? "bg-ink-3" : "bg-line-strong",
-          )}
-          style={{ transform: `scaleX(${ratio})` }}
+          className={cn("block h-full rounded-full", ratio >= 1 ? "bg-ink-3" : "bg-line-strong")}
+          style={{ transform: `translateX(${(ratio - 1) * 100}%)` }}
         />
       </span>
     </div>
   );
 }
 
+/** One path of the register for one threshold: its figure, then how many cases it rests on. */
+function PathValue({
+  name,
+  value,
+  detail,
+  sample,
+  minimum,
+}: {
+  name: string;
+  value: string;
+  detail: string | null;
+  sample: PilotCount;
+  minimum: number;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <p className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-ink-2">{name}</span>
+        <span className="tabular text-end">
+          <span className={value === "—" ? "text-ink-3" : "font-semibold"}>{value}</span>
+          {detail && <span className="block text-[0.8125rem] text-ink-3">{detail}</span>}
+        </span>
+      </p>
+      <SampleBar label="Casi" sample={sample} minimum={minimum} />
+    </div>
+  );
+}
+
+const median = ({ minutes }: PilotPathSummary) =>
+  minutes.median === null ? "—" : `${decimal.format(minutes.median)} min`;
+const quartiles = ({ minutes }: PilotPathSummary) =>
+  minutes.q1 === null || minutes.q3 === null
+    ? null
+    : `metà fra ${decimal.format(minutes.q1)} e ${decimal.format(minutes.q3)}`;
+
 /**
- * The screen's answer: one panel, the three thresholds side by side, each with its outcome as
- * the largest line, what it measured and how much of the required sample there is.
+ * The screen's answer: is it working, on the three thresholds set before starting. Each shows
+ * its outcome, the two paths it compares and how many cases they rest on; then what to go and do
+ * so that the ones without an outcome get one.
  */
 function Thresholds({ group, report }: { group: PilotReportGroup; report: PilotReport }) {
-  const reached = group.thresholds.filter((t) => t.outcome === "raggiunta").length;
-  const decided = group.thresholds.filter((t) => t.outcome !== "dati_insufficienti").length;
-  const open = report.period.observedUntilExclusive < report.period.endExclusive;
-  const finding =
-    decided === 0
-      ? `Nessuna soglia ha ancora un esito: servono almeno ${Math.max(...group.thresholds.map((t) => t.minimumSample))} pratiche${open ? " e un periodo concluso" : ""}.`
-      : `${reached} ${reached === 1 ? "soglia raggiunta" : "soglie raggiunte"} su ${group.thresholds.length}.`;
+  const missing = stillMissing(report);
+  const { total, practiceId, otherPractices } = report.timings;
+  const { avanti, abituale } = total;
+  const outside = [
+    avanti.untimed !== 0 && `${count(avanti.untimed)} senza tempo`,
+    avanti.interrupted !== 0 && `${count(avanti.interrupted)} interrotte`,
+    otherPractices !== 0 && `${count(otherPractices)} di altre pratiche`,
+  ].filter(Boolean);
+  const topMissing = report.timings.missing.filter((m) => typeof m.count === "number").slice(0, 3);
   return (
-    <section aria-labelledby="thresholds-title" className={PANEL}>
-      <div className="border-b border-line px-5 py-4">
-        <h2 id="thresholds-title" className="text-lg font-semibold">
-          Le tre soglie del pilota
+    <section aria-labelledby="thresholds-title" className="grid gap-4">
+      <div>
+        <h2 id="thresholds-title" className="text-xl leading-snug font-semibold text-balance">
+          {verdict(group.thresholds)}
         </h2>
         <p className="mt-1 text-sm text-ink-2">
-          {finding} Decise prima di iniziare: dicono se ha senso proseguire.
+          Le tre soglie del pilota, decise prima di iniziare. Sono risultati operativi: non
+          dimostrano da soli che il merito sia di Avanti.
         </p>
       </div>
-      <ul className="grid divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-        {group.thresholds.map((threshold) => {
-          const outcome = OUTCOME[threshold.outcome];
-          const copy = THRESHOLD[threshold.id];
-          const value = observed(threshold);
-          return (
-            <li key={threshold.id} className="flex flex-col gap-3 p-5">
-              <div>
-                <h3 className="text-sm font-semibold">{copy.title}</h3>
-                <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-3">{copy.target}</p>
-              </div>
-              <p className="flex items-center gap-2">
-                <outcome.icon className={cn("size-5 shrink-0", outcome.tone)} aria-hidden />
-                <span className={cn("text-xl leading-tight font-semibold", outcome.tone)}>
-                  {outcome.label}
+      <div className={PANEL}>
+        <ul className="grid divide-y divide-line lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+          {group.thresholds.map((threshold) => {
+            const outcome = OUTCOME[threshold.outcome];
+            const copy = THRESHOLD[threshold.id];
+            const value = observed(threshold);
+            const minimum = threshold.minimumSample;
+            return (
+              <li key={threshold.id} className="flex flex-col gap-4 p-5">
+                <div>
+                  <h3 className="font-semibold">{copy.title}</h3>
+                  <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-3">{copy.target}</p>
+                </div>
+                <div>
+                  <p className="flex items-center gap-2">
+                    <outcome.icon className={cn("size-5 shrink-0", outcome.tone)} aria-hidden />
+                    <span className={cn("text-lg leading-tight font-semibold", outcome.tone)}>
+                      {outcome.label}
+                    </span>
+                  </p>
+                  {value && (
+                    <p className="tabular mt-1 text-2xl leading-tight font-semibold">{value}</p>
+                  )}
+                </div>
+                <div className="mt-auto grid gap-4 border-t border-line pt-4">
+                  {threshold.id === "delivery_rate" ? (
+                    <SampleBar
+                      label="Pratiche avviate"
+                      sample={threshold.sample}
+                      minimum={minimum}
+                    />
+                  ) : (
+                    (
+                      [
+                        ["Con Avanti", avanti],
+                        ["Percorso abituale", abituale],
+                      ] as const
+                    ).map(([name, path]) =>
+                      threshold.id === "net_minutes_saved" ? (
+                        <PathValue
+                          key={name}
+                          name={name}
+                          value={median(path)}
+                          detail={quartiles(path)}
+                          sample={path.minutes.sample}
+                          minimum={minimum}
+                        />
+                      ) : (
+                        <PathValue
+                          key={name}
+                          name={name}
+                          value={percent(path.firstVisit.share)}
+                          detail={null}
+                          sample={path.firstVisit.sample}
+                          minimum={minimum}
+                        />
+                      ),
+                    )
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="border-t border-line px-5 py-3 text-[0.8125rem] leading-snug text-ink-3">
+          Minuti di lavoro misurati nel{" "}
+          <Link href="/console/tempi" className="text-stamp underline underline-offset-2">
+            registro dei tempi
+          </Link>
+          : mediane, solo {PRACTICE_SHORT[practiceId]}.
+          {outside.length > 0 && ` Fuori dal conto: ${outside.join(", ")}.`}
+          {topMissing.length > 0 &&
+            ` Con Avanti mancava più spesso: ${topMissing
+              .map((m) => `${MISSING_GROUP_IT[m.group].toLowerCase()} (${count(m.count)})`)
+              .join(", ")}.`}
+        </p>
+      </div>
+      {missing.length > 0 && (
+        <div>
+          <h3 className="font-semibold">Che cosa manca per decidere</h3>
+          <ul className="mt-2 grid gap-1.5 text-sm text-ink-2">
+            {missing.map((item) => (
+              <li key={item.key} className="flex items-baseline gap-2">
+                <CircleDashed
+                  className="size-3.5 shrink-0 translate-y-0.5 text-ink-3"
+                  aria-hidden
+                />
+                <span>
+                  {item.text}
+                  {item.href && (
+                    <>
+                      {" "}
+                      <Link
+                        href={item.href as Route}
+                        className="font-semibold whitespace-nowrap text-stamp hover:underline"
+                      >
+                        Apri il registro
+                      </Link>
+                    </>
+                  )}
                 </span>
-                {value && <span className="tabular text-xl font-semibold text-ink">{value}</span>}
-              </p>
-              <p className="text-[0.8125rem] leading-snug text-ink-2">{explanation(threshold)}</p>
-              <div className="mt-auto pt-1">
-                <SampleBar threshold={threshold} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
+  );
+}
+
+/** A block most readers never open: named, closed, one tap away. Its data waits for the tap. */
+function Fold({ title, children }: { title: string; children: ReactNode }) {
+  const [opened, setOpened] = useState(false);
+  return (
+    <details className={cn(PANEL, "group")} onToggle={() => setOpened(true)}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-md px-5 py-3 font-semibold focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+        <span className="flex-1">{title}</span>
+        <ChevronDown
+          className="size-4 shrink-0 text-ink-3 transition-transform duration-150 group-open:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="px-5 pb-5">{opened && children}</div>
+    </details>
+  );
+}
+
+/** Kept apart from the thresholds on purpose: neither of these is time worked. */
+function CalendarTimes({ group, report }: { group: PilotReportGroup; report: PilotReport }) {
+  const [toSubmission, review] = group.times;
+  const baseline = report.baseline.manualMinutesPerCase;
+  return (
+    <>
+      <dl className="grid divide-line border-y border-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
+        <Tile
+          label="Dalla creazione al primo invio"
+          value={formatMinutes(toSubmission?.value ?? null)}
+          note={
+            toSubmission?.value == null
+              ? "Servono almeno 5 pratiche misurabili"
+              : "Media, comprese pause e attese del cittadino"
+          }
+        />
+        <Tile
+          label="Revisione dell’operatore"
+          value={formatMinutes(review?.value ?? null)}
+          note={
+            review?.value == null
+              ? "Servono almeno 5 revisioni registrate"
+              : "Media, comprese pause"
+          }
+        />
+        <Tile
+          label="Prima di Avanti (dichiarato)"
+          value={baseline === null ? "—" : formatMinutes(baseline)}
+          note={
+            baseline === null ? (
+              <>
+                Facoltativo:{" "}
+                <Link
+                  href="/console/impostazioni#baseline"
+                  className="text-stamp underline underline-offset-2"
+                >
+                  scrivilo nelle impostazioni
+                </Link>
+              </>
+            ) : (
+              "Minuti per pratica stimati dal CAF, non misurati"
+            )
+          }
+        />
+      </dl>
+      <p className="mt-3 text-[0.8125rem] leading-snug text-ink-3">{CALENDAR_TIMES_NOTE}</p>
+    </>
   );
 }
 
 function Totals({
   group,
   report,
-  metricsHref,
   onOffice,
 }: {
   group: PilotReportGroup;
   report: PilotReport;
-  metricsHref: Route;
   onOffice: (officeId: string) => void;
 }) {
-  const [toSubmission, review] = group.times;
-  const baseline = report.baseline.manualMinutesPerCase;
   // The API hides a total when another figure of the period is under 5: showing it would let
   // the reader subtract the hidden one (see «Come contiamo»). It is not a missing measurement.
   const hidden = group.starts === null || group.deliveries === null;
@@ -586,64 +765,17 @@ function Totals({
             }
           />
         </dl>
-        <dl className="grid divide-line border-t border-line max-sm:divide-y sm:grid-cols-3 sm:divide-x">
-          <Tile
-            label="Dalla creazione al primo invio"
-            value={formatMinutes(toSubmission?.value ?? null)}
-            note={
-              toSubmission?.value == null
-                ? "Nascosto: servono almeno 5 pratiche misurabili"
-                : "Media, comprese pause e attese del cittadino"
-            }
-          />
-          <Tile
-            label="Revisione dell’operatore"
-            value={formatMinutes(review?.value ?? null)}
-            note={
-              review?.value == null
-                ? "Nascosto: servono almeno 5 revisioni registrate"
-                : "Media, comprese pause"
-            }
-          />
-          <Tile
-            label="Prima di Avanti (dichiarato)"
-            value={baseline === null ? "—" : formatMinutes(baseline)}
-            note={
-              baseline === null ? (
-                <>
-                  Non impostato:{" "}
-                  <Link
-                    href="/console/impostazioni#baseline"
-                    className="text-stamp underline underline-offset-2"
-                  >
-                    aggiungilo nelle impostazioni
-                  </Link>
-                </>
-              ) : (
-                "Minuti per pratica stimati dal CAF, non misurati"
-              )
-            }
-          />
-        </dl>
       </div>
       <p className="-mt-1 max-w-3xl text-[0.8125rem] leading-snug text-ink-3">
         {hidden && (
           <>
             I totali restano nascosti perché insieme al dettaglio permetterebbero di ricavare i
             gruppi piccoli
-            {reasons.length ? `: ${reasons.map((reason) => reason.long).join("; ")}` : ""}. Il
-            conteggio esatto, per uso interno, è in{" "}
-            <Link
-              href={metricsHref}
-              className="font-semibold text-stamp underline underline-offset-2"
-            >
-              Metriche
-            </Link>
-            .{" "}
+            {reasons.length ? `: ${reasons.map((reason) => reason.long).join("; ")}` : ""}.{" "}
           </>
         )}
-        «Inviate» conta i primi invii fra le pratiche avviate nel periodo. «&lt;5» vuol dire meno di
-        5 pratiche. {CALENDAR_TIMES_NOTE}
+        «Inviate» conta i primi invii fra le pratiche avviate nel periodo, tutte le pratiche
+        comprese. «&lt;5» vuol dire meno di 5.
       </p>
       {hidden && alone.length > 0 && (
         <p className="-mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
@@ -663,7 +795,14 @@ function Totals({
   );
 }
 
-function Offices({ offices }: { offices: PilotReportGroup[] }) {
+function Offices({ report }: { report: PilotReport }) {
+  const { offices } = report;
+  const minutes = (id: string | undefined) =>
+    report.timings.offices.find((office) => office.officeId === id)?.summary.avanti ?? null;
+  const worked = (group: PilotReportGroup) => {
+    const path = minutes(group.office?.id);
+    return path ? median(path) : "—";
+  };
   const th = "h-9 px-4 text-[0.8125rem] font-medium whitespace-nowrap text-ink-3";
   return (
     <section aria-labelledby="offices-title" className="grid gap-4">
@@ -676,7 +815,7 @@ function Offices({ offices }: { offices: PilotReportGroup[] }) {
             <p className="tabular mt-0.5 text-[0.8125rem] text-ink-3">
               Avviate {count(group.starts)} · Inviate {count(group.deliveries)} · Complete{" "}
               {percent(group.completeness.value)} · Integrazioni{" "}
-              {count(group.integrations.requests)}
+              {count(group.integrations.requests)} · Lavoro con Avanti {worked(group)}
             </p>
           </li>
         ))}
@@ -700,6 +839,9 @@ function Offices({ offices }: { offices: PilotReportGroup[] }) {
               <th scope="col" className={cn(th, "text-end")}>
                 Integrazioni
               </th>
+              <th scope="col" className={cn(th, "text-end")}>
+                Lavoro con Avanti (mediana)
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -717,6 +859,7 @@ function Offices({ offices }: { offices: PilotReportGroup[] }) {
                 </td>
                 <Cell value={percent(group.completeness.value)} />
                 <Cell value={count(group.integrations.requests)} />
+                <Cell value={worked(group)} />
               </tr>
             ))}
           </tbody>

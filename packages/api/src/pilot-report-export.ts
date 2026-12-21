@@ -1,10 +1,18 @@
-import type { PilotCount, PilotReport, PilotReportGroup } from "@avanti/contracts";
+import type {
+  PilotCount,
+  PilotPathSummary,
+  PilotReport,
+  PilotReportGroup,
+  PilotTimingSummary,
+} from "@avanti/contracts";
 import { csvCell } from "./audit-log";
+import { PILOT_PRACTICE, type PilotTimingRow } from "./pilot-timing-stats";
 
 const display = (value: string | number | null) =>
   value === null ? "Non misurato / oscurato" : String(value);
 const counted = (value: PilotCount, one: string, other: string) =>
   value === null ? display(null) : `${value} ${value === 1 ? one : other}`;
+const fixed = (value: number | null) => (value === null ? display(null) : value.toFixed(1));
 const percentage = (value: number | null) =>
   value === null ? display(null) : `${(value * 100).toFixed(2)}%`;
 
@@ -60,8 +68,18 @@ export function pilotReportCsv(report: PilotReport): string {
         `${practices.count} (${practices.cells.map((c) => c.practiceId ?? "non classificata").join(", ")})`,
       ]);
   };
-  const { total, offices, ...metadata } = report;
+  const { total, offices, timings, ...metadata } = report;
+  const { total: timingTotal, offices: timingOffices, ...register } = timings;
   flatten("Metodo e periodo", "", "", metadata);
+  flatten("Registro dei tempi", "", "", register);
+  flatten("Registro dei tempi", "", "", timingTotal);
+  for (const { officeId, summary } of timingOffices)
+    flatten(
+      "Registro dei tempi",
+      offices.find((group) => group.office?.id === officeId)!.office!.name,
+      "",
+      summary,
+    );
   flatten("Totale", "", "", total);
   pooled("Totale", "", total);
   for (const group of offices) {
@@ -69,6 +87,49 @@ export function pilotReportCsv(report: PilotReport): string {
     pooled("Sportello", group.office!.name, group);
   }
   return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+/** A path needs this many cases before its rows can be published one by one. */
+const REGISTER_MINIMUM = 5;
+
+/**
+ * The cases behind the medians, so that anyone can recompute them. Sorted by path and minutes,
+ * for the whole CAF: neither the office, the week nor the order they came in, which could point
+ * at the one person on duty.
+ */
+export function pilotRegisterCsv(rows: PilotTimingRow[]): string {
+  const cohort = rows.filter(
+    (row) => row.practiceId === PILOT_PRACTICE && row.outcome === "worked",
+  );
+  const lines = [["Percorso", "Minuti", "Origine del tempo", "Aveva tutto", "Mancava"]];
+  for (const [path, label] of [
+    ["avanti", "Con Avanti"],
+    ["abituale", "Percorso abituale"],
+  ] as const) {
+    const own = cohort.filter((row) => row.path === path);
+    if (!own.length) continue;
+    if (own.length < REGISTER_MINIMUM) {
+      lines.push([label, "Oscurato: meno di 5 casi", "", "", ""]);
+      continue;
+    }
+    lines.push(
+      ...own
+        .map((row) => [
+          label,
+          row.seconds === null ? "" : (row.seconds / 60).toFixed(1).replace(".", ","),
+          row.source === null ? "" : row.source === "timer" ? "cronometro" : "a mano",
+          row.completeAtFirst === null ? "" : row.completeAtFirst ? "sì" : "no",
+          row.missing.join(" "),
+        ])
+        .sort(
+          (a, b) =>
+            Number(a[1] === "") - Number(b[1] === "") ||
+            parseFloat(a[1]!.replace(",", ".")) - parseFloat(b[1]!.replace(",", ".")) ||
+            a.join().localeCompare(b.join()),
+        ),
+    );
+  }
+  return "\uFEFF" + lines.map((line) => line.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
 export async function pilotReportPdf(report: PilotReport): Promise<Uint8Array> {
@@ -96,6 +157,15 @@ export async function pilotReportPdf(report: PilotReport): Promise<Uint8Array> {
     `${report.baseline.label}: ${counted(report.baseline.manualMinutesPerCase, "minuto", "minuti")} per caso.`,
     10,
   );
+  const path = (name: string, { minutes, firstVisit }: PilotPathSummary) =>
+    `${name}: ${display(minutes.sample)} casi con tempo (a mano: ${display(minutes.manual)}); minuti attivi, mediana ${fixed(minutes.median)}, quartili ${fixed(minutes.q1)} e ${fixed(minutes.q3)}, media ${fixed(minutes.mean)}. Aveva tutto al primo appuntamento: ${percentage(firstVisit.share)} su ${display(firstVisit.sample)} risposte.`;
+  const printTimings = (summary: PilotTimingSummary) => {
+    printer.paragraph(path("Registro dei tempi, con Avanti", summary.avanti));
+    printer.paragraph(
+      `Senza tempo: ${display(summary.avanti.untimed)}; interrotte: ${display(summary.avanti.interrupted)}.`,
+    );
+    printer.paragraph(path("Registro dei tempi, percorso abituale", summary.abituale));
+  };
   const printGroup = (group: PilotReportGroup) => {
     printer.section(
       group.office ? `Sportello: ${group.office.name}` : "Totale degli sportelli selezionati",
@@ -118,6 +188,11 @@ export async function pilotReportPdf(report: PilotReport): Promise<Uint8Array> {
     );
     printer.paragraph(
       `Tipi di pratica: ${distribution(group.starts, group.byPractice, (v) => v.practiceId ?? "non classificata")}.`,
+    );
+    printTimings(
+      group.office
+        ? report.timings.offices.find((o) => o.officeId === group.office!.id)!.summary
+        : report.timings.total,
     );
     const titles = {
       net_minutes_saved: "Risparmio netto >=5 minuti",
