@@ -191,9 +191,7 @@ for (const gate of [
   });
 }
 
-test("a ready case says what its DSU still misses, quadro by quadro", async ({
-  page,
-}) => {
+test("a ready case says what its DSU still misses, quadro by quadro", async ({ page }) => {
   await page.goto("/console/accedi");
   await logIn(page, DEMO);
   await openFirstReadyCase(page);

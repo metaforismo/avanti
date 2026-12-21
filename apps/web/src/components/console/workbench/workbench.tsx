@@ -39,7 +39,6 @@ import {
   workSections,
   type Tally,
   type WorkField,
-  type WorkSection,
 } from "@/lib/console/dsu-workbench";
 import { fullName } from "@/lib/console/labels";
 import { forgetCase } from "@/lib/console/recent-cases";
@@ -149,7 +148,11 @@ function Bench({
   const prefill = useResource<DsuPrefill>(
     `/api/cases/${encodeURIComponent(caseId)}/ai/dsu-prefill?v=${encodeURIComponent(dossier.updatedAt)}`,
   );
-  const proposals = prefill.data?.fields;
+  // Held while the next version loads: a value waiting for confirmation must not turn, even for a
+  // moment, into a field that can be marked as done.
+  const [lastPrefill, setLastPrefill] = useState(prefill.data);
+  if (prefill.data && prefill.data !== lastPrefill) setLastPrefill(prefill.data);
+  const proposals = (prefill.data ?? (prefill.error ? null : lastPrefill))?.fields;
   const sections = useMemo(() => workSections(dossier, proposals), [dossier, proposals]);
   const fields = useMemo(() => sections.flatMap((section) => section.fields), [sections]);
 
@@ -312,6 +315,9 @@ function Bench({
       if (!saved) return false;
       if (!stale) acceptVersion(caseId, saved.updatedAt);
       const after = workSections(saved, proposals).flatMap((entry) => entry.fields);
+      // Before marking this one: a corrected code changes the birth data copied from it.
+      unmarkCopied(caseId, changedValues(fields, after));
+      previous.current = after;
       const now = after.find((entry) => entry.id === field.id);
       // The letters do not match the name, or the field was emptied: stay and show it.
       if (!now || now.copy === null || now.state === "doubt") return true;

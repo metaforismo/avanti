@@ -53,7 +53,9 @@ test("from the dossier, one key opens the workbench and one key copies field aft
   await expect(deck(page)).toContainText("Cognome");
   await page.keyboard.press("Enter");
   expect(await clipboard(page)).toBe("Esempio 9");
-  await expect(page.getByRole("status").filter({ hasText: "Negli appunti: Cognome" })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Negli appunti: Cognome" }),
+  ).toBeVisible();
   await expect(deck(page)).toContainText("Nome");
   await page.keyboard.press("Enter");
   expect(await clipboard(page)).toBe("Persona");
@@ -113,9 +115,7 @@ test("the fiscal code typed once fills birth date, place and sex, and is copied 
   // A code that is not this person's: it says so and waits, not copied nor marked.
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await page
-    .getByRole("textbox", { name: "Codice fiscale di Madre Esempio 9" })
-    .fill(APPLICANT);
+  await page.getByRole("textbox", { name: "Codice fiscale di Madre Esempio 9" }).fill(APPLICANT);
   await page.keyboard.press("Enter");
   await expect(deck(page)).toContainText(/anno di nascita|non corrispondono/i);
   await expect(deck(page)).toContainText("Codice fiscale");
@@ -149,7 +149,10 @@ test("a field shows its document, and a document its fields", async ({ page }) =
   await expect(active).toContainText(/Saldo/);
   await expect(documents.locator("iframe:visible")).toHaveAttribute("src", /^blob:.*#page=1/);
 
-  await documents.getByRole("button", { name: /Carta d.identità|Documento d.identità/ }).first().click();
+  await documents
+    .getByRole("button", { name: /Carta d.identità|Documento d.identità/ })
+    .first()
+    .click();
   await expect(page.getByText(/^Campi di /)).toBeVisible();
   const labels = page.locator("[data-field]");
   await expect(labels.filter({ hasText: "Cittadinanza" })).toHaveCount(1);

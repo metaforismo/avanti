@@ -214,10 +214,10 @@ function fieldDocument(
 ): FieldDocument | null {
   const { source } = row;
   const exists = (id: string) => documents.some((doc) => doc.id === id);
-  if (source.kind === "document" && exists(source.documentId))
-    return { id: source.documentId, page: source.page ?? null, role: "source" };
   if (proposal && exists(proposal.documentId))
     return { id: proposal.documentId, page: proposal.page, role: "source" };
+  if (source.kind === "document" && exists(source.documentId))
+    return { id: source.documentId, page: source.page ?? null, role: "source" };
   const latest = (item: ChecklistItem | undefined): DocumentSummary | undefined =>
     item && documents.filter((d) => item.documentIds.includes(d.id) && !d.rejectedAt).at(-1);
   if (source.kind === "missing" && source.checklistItemId) {
