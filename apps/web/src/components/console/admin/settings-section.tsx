@@ -9,7 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import type { OrganizationSettings } from "@avanti/contracts";
+import type { OrganizationSettings, PatchSettingsRequest } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
 import { LIMITS, message, wholeNumber, type NumberKey as Key } from "./settings-limits";
@@ -180,7 +180,7 @@ function SettingsForm({
     try {
       const fresh = await apiFetch<OrganizationSettings>("/api/settings", {
         method: "PATCH",
-        body: { ...changes, expected },
+        body: { ...changes, expected } satisfies PatchSettingsRequest,
       });
       onSaved(fresh);
       // Typed while saving: those edits are not on the server yet.
@@ -259,7 +259,7 @@ function SettingsForm({
               className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-stamp"
             >
               <Notice tone="warn" role="alert" title="Nessuna modifica salvata">
-                <p>Nel frattempo un altro amministratore, o un&apos;altra scheda, ha cambiato:</p>
+                <p>Nel frattempo un altro amministratore, o un’altra scheda, ha cambiato:</p>
                 <ul className="mt-1 grid gap-0.5">
                   {conflict.fields.map((field) => (
                     <li key={field.label}>
@@ -301,7 +301,7 @@ function SettingsForm({
             </ValueRow>
             <ValueRow
               label="Conservazione dei fascicoli"
-              hint="Giorni dopo la chiusura o la scadenza. Non riguarda l'archivio del vostro gestionale."
+              hint="Giorni dopo la chiusura o la scadenza. Non riguarda l’archivio del vostro gestionale."
               error={errors.retentionDays}
             >
               {(p) => (
@@ -325,13 +325,13 @@ function SettingsForm({
               name="notifyCitizenReady"
               defaultChecked={initial.notifyCitizenReady}
               label="Avvisa il cittadino quando la pratica è pronta"
-              hint="Solo se ha lasciato l'email. Le richieste di integrazione gli arrivano sempre."
+              hint="Solo se ha lasciato l’email. Le richieste di integrazione gli arrivano sempre."
             />
             <ToggleRow
               name="notifyCitizenRenewals"
               defaultChecked={initial.notifyCitizenRenewals}
-              label="Invita al rinnovo ISEE chi l'ha chiesto"
-              hint="Solo a chi ha dato il consenso con la pratica dell'anno prima."
+              label="Invita al rinnovo ISEE chi l’ha chiesto"
+              hint="Solo a chi ha dato il consenso con la pratica dell’anno prima."
             />
             <ToggleRow
               name="notifyOperatorDigest"
@@ -342,7 +342,7 @@ function SettingsForm({
             <ToggleRow
               name="notifyCitizenReminders"
               defaultChecked={initial.notifyCitizenReminders}
-              label="Ricorda al cittadino l'integrazione richiesta"
+              label="Ricorda al cittadino l’integrazione richiesta"
               hint="Si ferma appena risponde o la pratica cambia stato."
             />
             <ValueRow label="Primo promemoria" hint="Dopo quanti giorni senza risposta.">
@@ -375,7 +375,7 @@ function SettingsForm({
               name="aiCitizenAssistant"
               defaultChecked={initial.aiCitizenAssistant}
               label="AI per i cittadini"
-              hint="Capisce il racconto, guida l'intervista e trascrive la voce. Spenta: domande una alla volta e nulla va a un fornitore."
+              hint="Capisce il racconto, guida l’intervista e trascrive la voce. Spenta: domande una alla volta e nulla va a un fornitore."
             />
             <ToggleRow
               name="aiCopilot"
@@ -441,7 +441,7 @@ function SettingsForm({
               label="Verifica in due passaggi obbligatoria per tutti"
               hint={
                 canRequireMfa
-                  ? "Chi non l'ha ancora attivata dovrà farlo al prossimo accesso. Chi perde il telefono lo sblocchi tu da Operatori."
+                  ? "Chi non l’ha ancora attivata dovrà farlo al prossimo accesso. Chi perde il telefono lo sblocchi tu da Operatori."
                   : "Prima attivala per te dalla pagina Account: poi potrai richiederla a tutti."
               }
             />

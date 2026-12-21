@@ -411,7 +411,7 @@ riceve `forbidden`; un id di un’altra organizzazione riceve `not_found`.
 | ------ | ------------------------------- | ----------------------- | --------------------------------- |
 | POST   | `/auth/password`                | `ChangePasswordRequest` | `Operator`                        |
 | GET    | `/settings`                     | —                       | `OrganizationSettings`            |
-| PATCH  | `/settings`                     | `UpdateSettingsRequest` | `OrganizationSettings`            |
+| PATCH  | `/settings`                     | `PatchSettingsRequest`  | `OrganizationSettings`            |
 | GET    | `/operators`                    | —                       | `OperatorSummary[]`               |
 | POST   | `/operators`                    | `CreateOperatorRequest` | `TemporaryPasswordResponse` (201) |
 | PATCH  | `/operators/:id`                | `UpdateOperatorRequest` | `OperatorSummary`                 |
@@ -456,7 +456,7 @@ che il client aveva letto. Se nel frattempo quel campo è cambiato sul server, l
 salvato non è un cambio e non va nel registro. Rimettere `nearReadyMode: "visible"` dopo la
 sospensione automatica riattiva il suggerimento (e registra `near_ready.resumed`) solo se
 `expected.nearReadyMode` dice la modalità sospesa: un modulo aperto prima della sospensione
-non la annulla. `expected` vive in `packages/api` (`settings-patch.ts`), non nel contratto.
+non la annulla. Il corpo completo è `PatchSettingsRequest` nel contratto.
 Nessun nuovo endpoint è necessario per l'invio: outbox e dispatch in
 background dopo il commit, cron per digest e recupero dei retry.
 I testi email sono in otto lingue; destinatario assente significa nessuna notifica

@@ -157,14 +157,14 @@ export function CitizenChecklistSheet({ caseId }: { caseId: string }) {
             </Button>
           }
         >
-          Per vedere o stampare l&apos;elenco accedi di nuovo.
+          Per vedere o stampare l’elenco accedi di nuovo.
         </Notice>
       </div>
     );
   if (load.state === "loading")
     return (
       <div className="grid min-h-dvh place-items-center text-ink-3">
-        <Spinner label="Preparazione dell'elenco" />
+        <Spinner label="Preparazione dell’elenco" />
       </div>
     );
   if (load.state === "error") {
@@ -220,9 +220,9 @@ export function CitizenChecklistSheet({ caseId }: { caseId: string }) {
           </Button>
         </div>
         {!handoff.interviewComplete && (
-          <Notice tone="warn" title="Le domande non sono finite: l'elenco può ancora cambiare.">
-            Completa l&apos;intervista con il cittadino prima di stampare, così l&apos;elenco è
-            quello definitivo.
+          <Notice tone="warn" title="Le domande non sono finite: l’elenco può ancora cambiare.">
+            Completa l’intervista con il cittadino prima di stampare, così l’elenco è quello
+            definitivo.
           </Notice>
         )}
         {recordError && (
@@ -232,7 +232,7 @@ export function CitizenChecklistSheet({ caseId }: { caseId: string }) {
         )}
         {handoff.language !== "it" && (
           <p className="text-sm text-ink-3">
-            In {LANGUAGE_IT[handoff.language].toLowerCase()}, con l&apos;italiano sotto ogni voce.
+            In {LANGUAGE_IT[handoff.language].toLowerCase()}, con l’italiano sotto ogni voce.
           </p>
         )}
       </div>

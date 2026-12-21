@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Notice } from "@/components/ui/notice";
 import { Spinner } from "@/components/ui/spinner";
 import { apiFetch, ApiRequestError } from "@/lib/api";
+import { loadCatalog } from "@/lib/citizen/catalog-loader";
 import { directionOf } from "@/lib/citizen/document-language";
 import {
   lastNotice,
@@ -92,9 +93,9 @@ export function CitizenNoticeStatus({
         ) : !dossier.citizen.email || kind === "resume" ? (
           <p className="text-sm text-warn" role="status">
             {kind === "request"
-              ? "Non ha lasciato l'email: nessun avviso automatico della richiesta."
+              ? "Non ha lasciato l’email: nessun avviso automatico della richiesta."
               : kind === "ready"
-                ? "Non ha lasciato l'email: nessun avviso automatico che è pronta."
+                ? "Non ha lasciato l’email: nessun avviso automatico che è pronta."
                 : "Non l’ha ancora inviata: nessun promemoria parte da solo."}
           </p>
         ) : null)}
@@ -164,8 +165,8 @@ export function CitizenNoticeDialog({
       title="Avvisa il cittadino"
       description={
         dossier.language === "it"
-          ? "Il messaggio parte dal tuo WhatsApp o dal tuo telefono. Avanti registra solo che l'hai preparato."
-          : `Messaggio in ${language} e in italiano. Parte dal tuo WhatsApp o dal tuo telefono; Avanti registra solo che l'hai preparato.`
+          ? "Il messaggio parte dal tuo WhatsApp o dal tuo telefono. Avanti registra solo che l’hai preparato."
+          : `Messaggio in ${language} e in italiano. Parte dal tuo WhatsApp o dal tuo telefono; Avanti registra solo che l’hai preparato.`
       }
     >
       {open && (
@@ -204,7 +205,13 @@ function NoticeBody({
 
   useEffect(() => {
     let live = true;
-    apiFetch<CitizenHandoff>(`/api/cases/${encodeURIComponent(dossier.id)}/citizen-handoff`)
+    // The message quotes the citizen catalog of their language: its own chunk, fetched with it.
+    Promise.all([
+      apiFetch<CitizenHandoff>(`/api/cases/${encodeURIComponent(dossier.id)}/citizen-handoff`),
+      loadCatalog(dossier.language),
+    ])
+      // The citizen may have switched language meanwhile: the message follows the handoff.
+      .then(([handoff]) => loadCatalog(handoff.language).then(() => handoff))
       .then((handoff) => live && setLoad({ state: "ready", handoff }))
       .catch(
         (err: unknown) =>
@@ -218,7 +225,7 @@ function NoticeBody({
     return () => {
       live = false;
     };
-  }, [dossier.id, attempt]);
+  }, [dossier.id, dossier.language, attempt]);
 
   async function newLink() {
     setLinkStep("pending");

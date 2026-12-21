@@ -59,7 +59,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/console/ac
               {(
                 [
                   [AlertOctagon, "text-(--card-danger)", "Mancano 2 documenti obbligatori"],
-                  [AlertTriangle, "text-(--card-warn)", "Carta d'identità in scadenza a gennaio"],
+                  [AlertTriangle, "text-(--card-warn)", "Carta d’identità in scadenza a gennaio"],
                   [CheckCircle2, "text-(--card-ok)", "9 documenti verificati"],
                 ] as const
               ).map(([Icon, tone, text]) => (

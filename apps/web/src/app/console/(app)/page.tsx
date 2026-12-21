@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +23,6 @@ import type {
 } from "@avanti/contracts";
 import { ASSIGN_CASES_MAX, PRACTICE_IDS } from "@avanti/contracts/constants";
 import { FirstSteps } from "@/components/console/first-steps";
-import { NewCaseDialog } from "@/components/console/new-case-dialog";
 import { NextUpStrip } from "@/components/console/next-up";
 import { casesLabel, QueueAssign } from "@/components/console/queue-assign";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,12 @@ import {
 } from "@/lib/console/queue-params";
 import { useResource } from "@/lib/console/use-resource";
 import { cn } from "@/lib/cn";
+
+// Opened from the first steps only: its own chunk, as in the console shell.
+const NewCaseDialog = dynamic(
+  () => import("@/components/console/new-case-dialog").then((m) => m.NewCaseDialog),
+  { ssr: false },
+);
 
 export default function QueuePage() {
   return (
@@ -789,7 +795,7 @@ function SelectAll({
               ? "Deseleziona la pratica"
               : "Deseleziona tutte le pratiche"
             : count === 1
-              ? "Seleziona l'unica pratica visibile"
+              ? "Seleziona l’unica pratica visibile"
               : `Seleziona tutte le ${count} pratiche visibili`
         }
         className="size-4.5 accent-stamp"

@@ -84,7 +84,7 @@ export function QuickRepliesSection() {
         title="Risposte rapide"
         lead={
           <>
-            Le frasi che gli operatori scrivono più spesso quando chiedono un&apos;integrazione:
+            Le frasi che gli operatori scrivono più spesso quando chiedono un’integrazione:
             compaiono come pulsanti sopra il messaggio. Il cittadino le riceve tradotte.
           </>
         }

@@ -85,7 +85,7 @@ export function QueueAssign({
         ? "Scegli a chi assegnarla"
         : "Scegli a chi assegnarle"
       : targetId === null
-        ? `Togli l'assegnazione a ${casesLabel(count)}`
+        ? `Togli l’assegnazione a ${casesLabel(count)}`
         : `Assegna ${casesLabel(count)} a ${chosen!.name}`;
 
   return (
@@ -180,7 +180,7 @@ export function QueueAssign({
             <div className="rounded-md bg-sunk px-4 py-3 text-sm">
               <p className="font-semibold">
                 {targetId === null
-                  ? `Togliere l'assegnazione a ${casesLabel(count)}?`
+                  ? `Togliere l’assegnazione a ${casesLabel(count)}?`
                   : `Assegnare ${casesLabel(count)} a ${chosen!.name}?`}
               </p>
               {fromColleagues > 0 && (

@@ -1529,6 +1529,17 @@ export const UpdateSettingsRequest = OrganizationSettings.omit({
   });
 export type UpdateSettingsRequest = z.infer<typeof UpdateSettingsRequest>;
 
+/**
+ * The body of `PATCH /settings`: the fields to change and, in `expected`, the value each had when
+ * the client read it. The server refuses (409) a field someone else changed in the meantime
+ * instead of overwriting it. Optional: a client that does not send it keeps working, but cannot
+ * resume a suspended «quasi pronta».
+ */
+export const PatchSettingsRequest = UpdateSettingsRequest.extend({
+  expected: UpdateSettingsRequest.optional(),
+});
+export type PatchSettingsRequest = z.infer<typeof PatchSettingsRequest>;
+
 export const OperatorSummary = z.object({
   mfaEnabled: z.boolean().default(false),
   id: Id,

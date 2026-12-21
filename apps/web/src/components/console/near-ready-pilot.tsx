@@ -27,7 +27,7 @@ export function NearReadyPilot() {
       <SectionHeader
         id="near-ready-title"
         title="Pratica «quasi pronta»"
-        lead="Misure del pilota: precisione dei suggerimenti rispetto alla decisione finale dell'operatore."
+        lead="Misure del pilota: precisione dei suggerimenti rispetto alla decisione finale dell’operatore."
         actions={
           data && (
             <Pill
@@ -104,7 +104,7 @@ export function NearReadyPilot() {
           </p>
           {(data.total.unjudged > 0 || data.total.disagreements > 0) && (
             <p className="text-[0.8125rem] leading-snug text-ink-3">
-              Ogni suggerimento si giudica solo sulla pratica com&apos;era quando è stato dato.{" "}
+              Ogni suggerimento si giudica solo sulla pratica com’era quando è stato dato.{" "}
               {data.total.unjudged > 0 &&
                 `${data.total.unjudged} ${data.total.unjudged === 1 ? "valutazione non giudicabile" : "valutazioni non giudicabili"} (la pratica è cambiata prima della decisione), escluse dalla precisione. `}
               {data.total.disagreements > 0 &&

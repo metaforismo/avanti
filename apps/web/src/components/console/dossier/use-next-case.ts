@@ -61,8 +61,8 @@ export function useNextCase(caseId: string): NextCase {
           queue.office || queue.practice || queue.assignee || queue.priority || queue.q.trim();
         setMessage(
           queue.erasure
-            ? "Nessun'altra richiesta di cancellazione aperta."
-            : `Nessun'altra pratica ${filtered ? "con questi filtri " : ""}in «${tab}».`,
+            ? "Nessun’altra richiesta di cancellazione aperta."
+            : `Nessun’altra pratica ${filtered ? "con questi filtri " : ""}in «${tab}».`,
         );
         setPending(false);
         return;

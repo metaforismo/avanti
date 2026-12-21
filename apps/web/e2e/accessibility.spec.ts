@@ -36,7 +36,7 @@ test("citizen entry and first step are accessible", async ({ page }) => {
   await expect(page.getByRole("banner").getByText("CAF Demo Milano")).toBeVisible();
   await expectNoSeriousViolations(page);
 
-  await page.getByLabel("Ho letto l'informativa e voglio iniziare").check();
+  await page.getByLabel(/Ho letto l[’']informativa e voglio iniziare/).check();
   await page.getByRole("button", { name: "Inizia" }).click();
   await page.waitForURL(/\/pratica\//);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

@@ -13,13 +13,14 @@ import { logIn, startCase } from "./helpers";
  * | /s/<sportello>     |                   178 KB |       169.2 KB |                      ≤ 0.02 |      0 |
  * | /pratica/<token>   |                   210 KB |       202.4 KB |                      ≤ 0.02 |      0 |
  * | /console/accedi    |                   163 KB |       155.3 KB |                      ≤ 0.02 |      0 |
- * | /console (coda)    |                   231 KB |       220.3 KB |                      ≤ 0.13 | 0.1232 |
+ * | /console (coda)    |                   221 KB |       210.2 KB |                      ≤ 0.02 |      0 |
  *
  * The budget is main's value on 30 November 2026 (0d8cba9, `next build` + `next start`) plus
  * 5 %; «Today» is this branch. Lower a line when a change makes the route lighter. The queue's
- * CLS is a known defect, not a target: at 1440 px its title block arrives after the session
- * check and pushes «Avanti!», the tabs and the table down by 136 px (same on the build); its
- * line goes to 0.02 when that is fixed.
+ * CLS was 0.12 until 2 December 2026 (an erasure-request notice arriving with the list pushed
+ * everything under the title down by 136 px); the console now draws its first screen with the
+ * data already in. Its JS went from 220.6 to 210.2 KB on 2 December (first-sign-in gates and
+ * «Nuova pratica» in chunks of their own): budget lowered to that + 5 %.
  *
  * - Initial JS: the gzip size of every script the route's HTML asks for (`<script src>` and
  *   `<link rel=preload as=script>`, not `noModule`), as `next start` would send it. The dev
@@ -37,7 +38,7 @@ const BUDGET: Record<string, Budget> = {
   office: { name: "/s/<sportello>", js: 178, cls: 0.02 },
   practice: { name: "/pratica/<token>", js: 210, cls: 0.02 },
   login: { name: "/console/accedi", js: 163, cls: 0.02 },
-  queue: { name: "/console (coda)", js: 231, cls: 0.13, desktop: true },
+  queue: { name: "/console (coda)", js: 221, cls: 0.02, desktop: true },
 };
 
 const OPERATOR = { email: "operatore@demo.avanti.local", password: "DemoAvanti2027!" };

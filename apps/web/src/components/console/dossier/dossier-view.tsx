@@ -82,7 +82,7 @@ function mayLeave() {
 }
 
 const CONFLICT_MESSAGE =
-  "La pratica è cambiata nel frattempo (un collega, il cittadino o un'analisi appena conclusa). Ti mostriamo la versione aggiornata: controlla e ripeti l'azione se serve.";
+  "La pratica è cambiata nel frattempo (un collega, il cittadino o un’analisi appena conclusa). Ti mostriamo la versione aggiornata: controlla e ripeti l’azione se serve.";
 
 export type DossierActions = {
   /** The dossier as the decision left it, or null if it failed. */
@@ -621,7 +621,7 @@ export function DossierView({ caseId }: { caseId: string }) {
                 setWithdraw("ask");
               }}
             >
-              Revoca l&apos;avviso di rinnovo…
+              Revoca l’avviso di rinnovo…
             </MenuItem>
           )}
           {assignedToMe && (
@@ -823,7 +823,7 @@ export function DossierView({ caseId }: { caseId: string }) {
           onDismiss={() => setWithdraw(null)}
           dismissLabel="Chiudi avviso"
         >
-          Avviso di rinnovo revocato: il cittadino non riceverà l&apos;email per il rinnovo.
+          Avviso di rinnovo revocato: il cittadino non riceverà l’email per il rinnovo.
         </Notice>
       )}
 
@@ -906,8 +906,8 @@ export function DossierView({ caseId }: { caseId: string }) {
           setWithdrawError(null);
         }}
         returnFocusTo={moreButton}
-        title="Revocare l'avviso di rinnovo?"
-        description="Usalo quando il cittadino chiede allo sportello di non ricevere più l'email per il rinnovo dell'ISEE. Vale per tutta la famiglia in questo CAF e cancella subito l'eventuale promemoria conservato."
+        title="Revocare l’avviso di rinnovo?"
+        description="Usalo quando il cittadino chiede allo sportello di non ricevere più l’email per il rinnovo dell’ISEE. Vale per tutta la famiglia in questo CAF e cancella subito l’eventuale promemoria conservato."
       >
         {withdrawError && (
           <Notice tone="danger" className="mb-4">
@@ -945,7 +945,7 @@ export function DossierView({ caseId }: { caseId: string }) {
               }
             }}
           >
-            Revoca l&apos;avviso
+            Revoca l’avviso
           </Button>
         </div>
       </Dialog>

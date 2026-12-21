@@ -81,7 +81,7 @@ export function OfficesSection({ onChanged }: { onChanged: () => void }) {
           onOpenChange={(open) => !open && setEditing(null)}
           returnFocusTo={returnTo}
           title={editing === "new" ? "Nuovo sportello" : "Modifica sportello"}
-          description="Nome, indirizzo e orari compaiono al cittadino all'inizio della pratica e sul cartello."
+          description="Nome, indirizzo e orari compaiono al cittadino all’inizio della pratica e sul cartello."
         >
           {editing !== null && (
             <OfficeForm
@@ -144,11 +144,11 @@ function OfficeForm({
     const next: typeof errors = {};
     if (input.name.length < 2) next.name = "Scrivi il nome dello sportello.";
     else if (takenNames.has(input.name.toLocaleLowerCase("it")))
-      next.name = "C'è già uno sportello con questo nome.";
-    if (input.address.length < 2) next.address = "Scrivi l'indirizzo.";
+      next.name = "C’è già uno sportello con questo nome.";
+    if (input.address.length < 2) next.address = "Scrivi l’indirizzo.";
     if (input.city.length < 2) next.city = "Scrivi la città.";
     if (input.bookingUrl && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(input.bookingUrl))
-      next.bookingUrl = "Incolla l'indirizzo completo, che inizia con https://";
+      next.bookingUrl = "Incolla l’indirizzo completo, che inizia con https://";
     setErrors(next);
     if (focusFirstError(event.currentTarget, next)) return;
     setPending(true);
@@ -213,9 +213,9 @@ function OfficeForm({
         )}
       </Field>
       <Field
-        label="Link per prenotare l'appuntamento"
+        label="Link per prenotare l’appuntamento"
         optional="facoltativo"
-        hint="La pagina del vostro sistema di prenotazione: il cittadino la vede dopo l'invio."
+        hint="La pagina del vostro sistema di prenotazione: il cittadino la vede dopo l’invio."
         error={errors.bookingUrl}
       >
         {(p) => (
@@ -234,7 +234,7 @@ function OfficeForm({
       <Field
         label="Nota per il cittadino"
         optional="facoltativo"
-        hint="Breve, in italiano: per esempio «Porta gli originali dei documenti d'identità»."
+        hint="Breve, in italiano: per esempio «Porta gli originali dei documenti d’identità»."
       >
         {(p) => (
           <Textarea

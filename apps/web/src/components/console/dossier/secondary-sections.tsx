@@ -96,7 +96,7 @@ export function AssistantTurnsSection({ dossier }: { dossier: CaseDossier }) {
       <details className="group">
         <summary className="flex cursor-pointer list-none items-baseline gap-3 [&::-webkit-details-marker]:hidden">
           <h2 id="assistant-turns-title" className="text-lg font-semibold">
-            Domande all&apos;assistente
+            Domande all’assistente
           </h2>
           <span className="text-sm text-ink-3 group-open:hidden">
             {questions === 1 ? "1 domanda" : `${questions} domande`}, mostra

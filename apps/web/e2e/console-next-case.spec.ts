@@ -73,7 +73,7 @@ test("an operator goes through a filtered queue from case to case without the li
   await expect(
     page
       .getByRole("status")
-      .getByText(`Nessun'altra pratica con questi filtri in «da revisionare».`),
+      .getByText(/Nessun[’']altra pratica con questi filtri in «da revisionare»\./),
   ).toBeVisible();
   await expect(title(page)).toHaveText(`Carla ${surname}`);
 

@@ -50,7 +50,7 @@ const INVITATION: Record<
   queued: { label: "Email in partenza", tone: "ok" },
   disabled: { label: "Inviti email spenti", tone: "muted" },
   no_email: { label: "Senza email", tone: "warn" },
-  no_consent: { label: "Senza consenso all'email", tone: "warn" },
+  no_consent: { label: "Senza consenso all’email", tone: "warn" },
   rate_limited: { label: "Email già inviata di recente", tone: "muted" },
   existing: { label: "Già preparato", tone: "muted" },
 };
@@ -215,7 +215,7 @@ export default function RenewalsPage() {
       <PageHeader
         className="items-start"
         title="Rinnovi ISEE"
-        lead={`Le famiglie che hanno fatto l'ISEE ${shownYear - 1} con voi. Il rinnovo ${shownYear} riparte da nucleo e documenti già raccolti: il cittadino conferma chi vive con lui e risponde solo alle domande del nuovo anno.`}
+        lead={`Le famiglie che hanno fatto l’ISEE ${shownYear - 1} con voi. Il rinnovo ${shownYear} riparte da nucleo e documenti già raccolti: il cittadino conferma chi vive con lui e risponde solo alle domande del nuovo anno.`}
         actions={
           <Select
             value={String(shownYear)}
@@ -316,14 +316,13 @@ export default function RenewalsPage() {
               icon={RefreshCw}
               title={`Nessuna pratica ISEE ${shownYear - 1} da rinnovare`}
             >
-              Qui compaiono le pratiche ISEE ordinario dell&apos;anno prima arrivate allo sportello
-              e ancora conservate. Ogni rinnovo riparte dal loro nucleo e dai documenti ancora
-              validi.
+              Qui compaiono le pratiche ISEE ordinario dell’anno prima arrivate allo sportello e
+              ancora conservate. Ogni rinnovo riparte dal loro nucleo e dai documenti ancora validi.
             </EmptyState>
           ) : (
             <EmptyState icon={Inbox} title="Nessuna famiglia in questo stato">
               {status === "not_invited"
-                ? "Avete già preparato il rinnovo per tutte le famiglie dell'anno scorso."
+                ? "Avete già preparato il rinnovo per tutte le famiglie dell’anno scorso."
                 : "Le famiglie compaiono qui man mano che avanzano."}
             </EmptyState>
           )
@@ -352,7 +351,7 @@ export default function RenewalsPage() {
                 )}
                 <span>Famiglia</span>
                 <span>Nucleo</span>
-                <span>Documenti dell&apos;anno scorso</span>
+                <span>Documenti dell’anno scorso</span>
                 <span>{status === "not_invited" ? "Rinnovo: da preparare" : "Rinnovo"}</span>
               </div>
               <ul className="divide-y divide-line">
@@ -380,8 +379,8 @@ export default function RenewalsPage() {
             )}
             <p className="mt-4 text-sm text-ink-3">
               I documenti «validi» vanno bene anche per il nuovo anno secondo i controlli
-              automatici; quelli «da aggiornare» sono scaduti o dell&apos;anno sbagliato. La
-              verifica resta all&apos;operatore.
+              automatici; quelli «da aggiornare» sono scaduti o dell’anno sbagliato. La verifica
+              resta all’operatore.
             </p>
           </>
         )}
@@ -434,7 +433,7 @@ export default function RenewalsPage() {
         onOpenChange={setConfirmRegenerate}
         returnFocusTo={returnTo}
         title="Generare nuovi link?"
-        description="I link inviati prima smettono di funzionare subito. Serve quando un cittadino ha perso il suo o non l'ha mai ricevuto."
+        description="I link inviati prima smettono di funzionare subito. Serve quando un cittadino ha perso il suo o non l’ha mai ricevuto."
       >
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setConfirmRegenerate(false)}>
@@ -450,8 +449,8 @@ export default function RenewalsPage() {
         open={withdrawing !== null}
         onOpenChange={(open) => !open && setWithdrawing(null)}
         returnFocusTo={returnTo}
-        title="Revocare l'avviso email?"
-        description="Usalo quando il cittadino chiede di non ricevere più l'email per il rinnovo. Vale per tutta la famiglia in questo CAF; se resta solo il promemoria, viene cancellato subito."
+        title="Revocare l’avviso email?"
+        description="Usalo quando il cittadino chiede di non ricevere più l’email per il rinnovo. Vale per tutta la famiglia in questo CAF; se resta solo il promemoria, viene cancellato subito."
       >
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setWithdrawing(null)}>
@@ -462,7 +461,7 @@ export default function RenewalsPage() {
             loading={withdrawPending}
             onClick={() => withdrawing && void withdraw(withdrawing)}
           >
-            Revoca l&apos;avviso
+            Revoca l’avviso
           </Button>
         </div>
       </Dialog>
@@ -568,7 +567,7 @@ function RenewalRow({
         {/* Only the exception is written: «no» is the usual case and would repeat on every row. */}
         {item.renewalContactConsent && (
           <span className="flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ink-3">
-            <Tooltip label="Ha chiesto l'avviso email per il rinnovo">
+            <Tooltip label="Ha chiesto l’avviso email per il rinnovo">
               <span
                 role="img"
                 tabIndex={0}
@@ -582,7 +581,7 @@ function RenewalRow({
               type="button"
               onClick={onWithdraw}
               className="inline-flex min-h-6 items-center rounded-xs font-semibold text-ink-2 underline underline-offset-2 hover:text-danger focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none"
-              aria-label={`Revoca l'avviso email di ${name}`}
+              aria-label={`Revoca l’avviso email di ${name}`}
             >
               Revoca
             </button>

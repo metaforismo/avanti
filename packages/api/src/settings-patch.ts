@@ -1,15 +1,10 @@
-import { UpdateSettingsRequest, type OrganizationSettings } from "@avanti/contracts";
+import type {
+  OrganizationSettings,
+  PatchSettingsRequest,
+  UpdateSettingsRequest,
+} from "@avanti/contracts";
 
 export type SettingKey = keyof UpdateSettingsRequest;
-
-/**
- * The settings PATCH with what the client read before editing, field by field. The contract's
- * request strips unknown keys, so `expected` stays optional: a client that does not send it
- * keeps working, but cannot resume a suspended «quasi pronta» (see `planSettingsPatch`).
- */
-export const SettingsPatch = UpdateSettingsRequest.extend({
-  expected: UpdateSettingsRequest.optional(),
-});
 
 const LABELS: Record<SettingKey, string> = {
   baselineMinutesPerCase: "Minuti per pratica prima di Avanti",
@@ -48,7 +43,7 @@ export type SettingsPlan =
  */
 export function planSettingsPatch(
   current: OrganizationSettings,
-  patch: UpdateSettingsRequest & { expected?: UpdateSettingsRequest | undefined },
+  patch: PatchSettingsRequest,
 ): SettingsPlan {
   const { expected, ...input } = patch;
   const keys = (Object.keys(input) as SettingKey[]).filter((key) => input[key] !== undefined);

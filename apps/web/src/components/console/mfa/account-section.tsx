@@ -54,8 +54,8 @@ export function MfaAccountSection() {
           Verifica in due passaggi
         </h2>
         <p className="mt-1 text-sm text-ink-3">
-          All&apos;accesso chiede anche un codice dall&apos;app sul tuo telefono: con la sola
-          password nessuno entra nei fascicoli delle famiglie.
+          All’accesso chiede anche un codice dall’app sul tuo telefono: con la sola password nessuno
+          entra nei fascicoli delle famiglie.
         </p>
       </div>
       <div className="min-w-0">
@@ -103,7 +103,7 @@ export function MfaAccountSection() {
             <ShieldAlert className="size-5 shrink-0 text-warn" aria-hidden />
             <p className="min-w-0 flex-1 text-sm">
               <span className="font-semibold">Non attiva.</span>{" "}
-              <span className="text-ink-2">Serve un&apos;app di autenticazione sul telefono.</span>
+              <span className="text-ink-2">Serve un’app di autenticazione sul telefono.</span>
             </p>
             <Button
               onClick={() => {
@@ -220,7 +220,7 @@ function SensitiveForm({
     <form onSubmit={onSubmit} noValidate className="grid max-w-md gap-4">
       <p className="text-ink-2">
         {mode === "disable"
-          ? "Per disattivarla conferma password e codice. Dopo, all'accesso basterà la password."
+          ? "Per disattivarla conferma password e codice. Dopo, all’accesso basterà la password."
           : "I codici attuali smetteranno di funzionare. Conferma password e codice."}
       </p>
       <Field label="La tua password" error={errors.password}>
@@ -238,7 +238,7 @@ function SensitiveForm({
           setFormError(null);
         }}
       >
-        {kind === "totp" ? "Usa un codice di recupero" : "Usa il codice dell'app"}
+        {kind === "totp" ? "Usa un codice di recupero" : "Usa il codice dell’app"}
       </button>
       {formError && <Notice tone="danger">{formError}</Notice>}
       <div className="flex flex-wrap gap-3">

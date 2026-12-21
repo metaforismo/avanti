@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { OrganizationSettings } from "@avanti/contracts";
-import { planSettingsPatch, SettingsPatch } from "./settings-patch";
+import { OrganizationSettings, PatchSettingsRequest } from "@avanti/contracts";
+import { planSettingsPatch } from "./settings-patch";
 
 const base = OrganizationSettings.parse({
   baselineMinutesPerCase: null,
@@ -64,12 +64,14 @@ describe("planSettingsPatch", () => {
   });
 });
 
-describe("SettingsPatch", () => {
+describe("PatchSettingsRequest", () => {
   it("validates the expected values like the fields themselves", () => {
-    expect(SettingsPatch.safeParse({ linkDays: 30, expected: { linkDays: 0 } }).success).toBe(
-      false,
-    );
-    expect(SettingsPatch.parse({ linkDays: 30, expected: { linkDays: 60, extra: 1 } })).toEqual({
+    expect(
+      PatchSettingsRequest.safeParse({ linkDays: 30, expected: { linkDays: 0 } }).success,
+    ).toBe(false);
+    expect(
+      PatchSettingsRequest.parse({ linkDays: 30, expected: { linkDays: 60, extra: 1 } }),
+    ).toEqual({
       linkDays: 30,
       expected: { linkDays: 60 },
     });

@@ -230,7 +230,7 @@ function TimePanel({ metrics, admin }: { metrics: Metrics; admin: boolean }) {
     );
 
   const rows = [
-    { label: "Revisione dell'operatore", value: review, bar: "bg-stamp", strong: true },
+    { label: "Revisione dell’operatore", value: review, bar: "bg-stamp", strong: true },
     { label: "Prima di Avanti (dichiarato)", value: baseline, bar: "bg-ink-3", strong: false },
     {
       label: "Dalla creazione al primo invio",
@@ -335,7 +335,7 @@ function CasesPanel({ metrics, report }: { metrics: Metrics; report: ReactNode }
     },
     {
       label: "Complete al primo invio",
-      note: "Senza problemi bloccanti all'arrivo",
+      note: "Senza problemi bloccanti all’arrivo",
       value: percent(metrics.completeAtFirstSubmission),
     },
     {

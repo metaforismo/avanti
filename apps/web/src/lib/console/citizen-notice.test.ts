@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { LANGUAGES } from "@avanti/contracts/constants";
 import type { CitizenHandoff, CitizenHandoffItem, TimelineEvent } from "@avanti/contracts";
+import { loadCatalog } from "@/lib/citizen/catalog-loader";
 import { HANDOFF_MESSAGES } from "@/lib/citizen/handoff-messages";
 import {
   lastNotice,
@@ -11,6 +12,9 @@ import {
   whatsappHref,
   whatsappNumber,
 } from "./citizen-notice";
+
+// As the dialog does before composing a message.
+beforeAll(() => Promise.all(LANGUAGES.map(loadCatalog)));
 
 const RLM = "‏";
 const LRM = "‎";
@@ -153,7 +157,9 @@ describe("noticeText", () => {
     expect(text).toContain("Fă-ți programarea aici: https://prenota.example.it/centro");
     expect(text).toContain("Prenota l'appuntamento qui: https://prenota.example.it/centro");
     expect(text).toContain("Sede Centro · Via Roma 1, Milano\nLun-Ven 9-13");
+    // From the citizen catalog, written with ’: plain again for the SMS (GSM 7-bit).
     expect(text).toContain("documento d'identità");
+    expect(text).not.toContain("’");
     expect(text).not.toContain("Act de identitate");
   });
 

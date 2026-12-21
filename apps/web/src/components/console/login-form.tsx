@@ -40,7 +40,7 @@ export function LoginForm({ nextPath, expired }: { nextPath: string | null; expi
     const email = text(data.get("email")).toLowerCase();
     const password = typeof data.get("password") === "string" ? String(data.get("password")) : "";
     const next: typeof fieldErrors = {};
-    if (!isEmail(email)) next.email = "Scrivi un'email valida.";
+    if (!isEmail(email)) next.email = "Scrivi un’email valida.";
     if (!password) next.password = "Scrivi la password.";
     if (next.email || next.password) {
       setFieldErrors(next);
@@ -72,8 +72,8 @@ export function LoginForm({ nextPath, expired }: { nextPath: string | null; expi
     return (
       <div className="mt-8 grid gap-5">
         <p className="text-ink-2">
-          Password corretta. Ora apri l&apos;app di autenticazione sul telefono e scrivi il codice
-          di Avanti.
+          Password corretta. Ora apri l’app di autenticazione sul telefono e scrivi il codice di
+          Avanti.
         </p>
         <MfaVerifyForm
           onVerified={enter}

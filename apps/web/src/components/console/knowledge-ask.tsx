@@ -18,7 +18,7 @@ const COVERAGE = {
 
 const EXAMPLES = [
   "Come si considera il conto cointestato nella giacenza media?",
-  "Quando serve l'ISEE corrente invece di quello ordinario?",
+  "Quando serve l’ISEE corrente invece di quello ordinario?",
   "Chi fa parte del nucleo se un figlio studia fuori sede?",
 ] as const;
 
