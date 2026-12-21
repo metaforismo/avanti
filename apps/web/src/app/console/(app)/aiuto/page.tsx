@@ -55,7 +55,7 @@ const FLOW = [
   ],
   [
     "Copi nel gestionale",
-    "Segna come pronta: si apre il Prospetto DSU, nell’ordine del modello, con un pulsante Copia per ogni valore e il documento da guardare per saldi e importi.",
+    "Compila apre la DSU nell’ordine del modello, con il documento accanto: Invio copia il campo e passa al successivo. Si può tenere in primo piano sopra il gestionale.",
   ],
   ["Chiudi", "Scarica PDF o JSON se servono all’archivio del CAF, poi archivia."],
 ] as const;

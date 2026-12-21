@@ -159,21 +159,38 @@ prenotazione. Ogni voce ha una casella da spuntare. Si stampa anche quando non m
 per esempio per consegnare a chi ha la pratica pronta orari e cosa portare. Se le domande non sono finite la pagina te lo dice: l'elenco può ancora
 cambiare. La stampa compare nel registro attività, perché porta dati personali su carta.
 
-### Prospetto DSU: copiare nel gestionale
+### Compilare la DSU nel gestionale
 
-Quando la pratica è pronta, il fascicolo apre da solo il **Prospetto DSU**: gli stessi dati,
-nell'ordine del modello DSU (quadri A, B e FC per ogni componente, conto, immobile, veicolo).
+Nel fascicolo, **Prospetto DSU** dice per ogni quadro se è completo, cosa manca e cosa va
+controllato. **Compila** (tasto **C**) apre la pagina di compilazione a tutto schermo: il documento
+da una parte, i campi nell'ordine del modello DSU dall'altra.
 
-- Ogni valore ha il suo pulsante **Copia**; _Copia il quadro_ copia tutta la sezione come due
-  colonne (nome del campo, valore), da incollare in un foglio accanto al gestionale.
-- Il pallino accanto a ogni riga dice da dove arriva il dato: **risposta del cittadino**, **da
-  leggere nel documento** (il link apre il documento), **manca**, **a cura del CAF** (dati che il
-  CAF prende da INPS o Agenzia delle Entrate, o che decide: per esempio il nucleo ai fini ISEE).
-- _Da copiare_ mostra solo i valori, _Da controllare_ solo documenti e mancanti.
+1. In alto c'è il campo da fare. **Invio** copia il valore e passa al campo successivo.
+2. Passa al gestionale (Alt+Tab), incolla, torna: il campo dopo è già pronto. Sotto il campo leggi
+   cosa hai negli appunti.
+3. Se il valore è da leggere nel documento, il file si apre accanto: scrivilo nel gestionale e premi
+   **Invio** («Fatto»).
+
+- I campi copiati hanno la spunta e restano segnati su questo computer, anche dopo aver chiuso la
+  pagina. Sul computer restano solo i codici dei campi, mai i valori.
+- **Codice fiscale** e **cognome** mancanti si scrivono qui: «Salva e copia». Dal codice si compilano
+  data, luogo di nascita e sesso.
+- **↑ ↓** scorrono tutti i campi, **← →** i quadri. I campi che mancano vengono saltati, e la pagina
+  dice quanti: **Da completare** li elenca con quelli da controllare.
+- Un importo letto dall'AI è evidenziato e non si copia finché non lo confermi (**V**) guardando il
+  documento; **R** lo scarta.
+- Le date si copiano gg/mm/aaaa, gli importi con la virgola e due decimali, senza punti né simbolo
+  dell'euro. Il comune di nascita si copia senza la provincia.
+- Scegli un documento in alto per vedere solo i suoi campi.
+- **Tieni in primo piano** (Chrome ed Edge) mette i campi in una finestra piccola che resta sopra al
+  gestionale. Con altri browser si apre una finestra stretta da affiancare.
+- _Tabella_ copia un quadro intero come due colonne (campo, valore), per un foglio di calcolo.
 - Un "No" del cittadino compare come **Nessuno**: è un'esclusione dichiarata, non un dato mancante.
+- _A cura del CAF_: dati che il CAF prende da INPS o Agenzia delle Entrate, o che decide (per esempio
+  il nucleo ai fini ISEE).
 
-Avanti non legge importi dai documenti: saldi, giacenze e redditi li leggi tu nel documento
-indicato. La responsabilità della DSU resta del CAF.
+Senza AI, saldi, giacenze e redditi li leggi tu nel documento indicato. La responsabilità della DSU
+resta del CAF.
 
 ### Chiudere
 

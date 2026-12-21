@@ -301,3 +301,19 @@ Non vengono cambiati questionario, dati persistiti o contratti del flusso cittad
 `updatedAt` della pratica. JSON e PDF del fascicolo usano la stessa costruzione;
 nel PDF «Prospetto DSU» è la sezione finale, con valore, fonte e nota per riga.
 Gli export mantengono l'audit esistente `case.exported`.
+
+## Cosa finisce negli appunti (21 dicembre 2026)
+
+La pagina «Compila» copia ogni valore nel formato già scelto qui sopra (`clipboardValue` in
+`apps/web/src/lib/console/dsu-workbench.ts`), senza ricalcolarlo:
+
+- date `gg/mm/aaaa`; importi con due decimali e virgola, senza separatore delle migliaia né simbolo
+  dell'euro; codice fiscale maiuscolo e senza spazi; telefono senza spazi né separatori;
+- comune di nascita **senza la provincia**: il campo del modello è «Comune o Stato estero di nascita»
+  (quadro A) e non chiede la sigla, che resta visibile a schermo;
+- «Casa di abitazione» non si copia: nel modello è una casella da barrare. «Nessuno» non si copia: è
+  un'esclusione dichiarata, non un testo del modello;
+- una riga sola: a capo e tabulazioni diventano spazi.
+
+**Da provare con i CAF pilota:** nessun gestionale è stato provato. Le maschere possono accettare le
+date solo senza barre, o cercare il comune per codice catastale.
