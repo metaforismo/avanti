@@ -207,14 +207,15 @@ function ReportView() {
         <span className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
           {(
             [
-              ["Da", first, (month: string) => applyMonths(withFirst(month, last))],
-              ["a", last, (month: string) => applyMonths(withLast(first, month))],
+              ["Da", "primo mese", first, (month: string) => applyMonths(withFirst(month, last))],
+              ["a", "ultimo mese", last, (month: string) => applyMonths(withLast(first, month))],
             ] as const
-          ).map(([label, value, onMonth]) => (
+          ).map(([label, which, value, onMonth]) => (
             <label key={label} className="flex items-center gap-2">
               {label}
               <Select
                 value={value}
+                aria-label={`${label}, ${which}`}
                 onChange={(e) => onMonth(e.target.value)}
                 compact
                 className="h-8 text-sm"
