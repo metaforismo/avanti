@@ -459,25 +459,25 @@ export async function dossierView(
 ): Promise<CaseDossier> {
   const data = await loadViewData(db, row, now, profile, operatorId);
   const view = await citizenView(db, row, now, "it", true, data);
-  const [timeline, changes, actors] = await Promise.all([
+  const [timelineRows, actors] = await Promise.all([
+    // The corrected answers come with their event: one round trip, not one more.
     db
-      .select()
+      .select({ event: getTableColumns(events), change: getTableColumns(answerChanges) })
       .from(events)
+      .leftJoin(answerChanges, eq(answerChanges.eventId, events.id))
       .where(and(eq(events.caseId, row.id), eq(events.organizationId, row.organizationId)))
-      .orderBy(asc(events.at), asc(events.id)),
-    db
-      .select()
-      .from(answerChanges)
-      .where(eq(answerChanges.caseId, row.id))
-      .orderBy(asc(answerChanges.position)),
+      .orderBy(asc(events.at), asc(events.id), asc(answerChanges.position)),
     db
       .select({ id: operators.id, name: operators.name })
       .from(operators)
       .where(eq(operators.organizationId, row.organizationId)),
   ]);
-  const changesByEvent = new Map<string, typeof changes>();
-  for (const change of changes)
-    changesByEvent.set(change.eventId, [...(changesByEvent.get(change.eventId) ?? []), change]);
+  const timeline: (typeof events.$inferSelect)[] = [];
+  const changesByEvent = new Map<string, (typeof answerChanges.$inferSelect)[]>();
+  for (const { event, change } of timelineRows) {
+    if (timeline.at(-1)?.id !== event.id) timeline.push(event);
+    if (change) changesByEvent.set(event.id, [...(changesByEvent.get(event.id) ?? []), change]);
+  }
   const uploaders = new Map(data.storedDocs.map((d) => [d.id, d.uploadedByOperatorId]));
   for (const document of view.documents)
     if (document.desk)
