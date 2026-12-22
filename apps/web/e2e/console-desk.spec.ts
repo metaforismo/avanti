@@ -176,6 +176,9 @@ test("a whole case is done from the console alone, from «Nuova pratica» to the
 
   await expect(page).toHaveURL(/\/console\/pratiche\/[^/]+\?sportello=1$/);
   await page.getByRole("button", { name: "ISEE ordinario", exact: true }).click();
+  // The choice of practice is an open question too: the loop starts once the interview replaced it.
+  // The name typed in «Nuova pratica» is already there.
+  await expect(page.getByRole("textbox", { name: "Nome di Senza", exact: true })).toBeVisible();
 
   const finish = page.getByRole("button", { name: "Inizia la revisione" });
   const answered = () => page.getByRole("button", { name: /^Correggi: / }).count();
@@ -184,8 +187,6 @@ test("a whole case is done from the console alone, from «Nuova pratica» to the
     const ask = page.locator("[data-ask]").first();
     await expect(ask).toBeVisible();
     if (await ask.getByRole("textbox", { name: /^Nome di / }).count()) {
-      // The name typed in «Nuova pratica» is already there.
-      await expect(ask.getByRole("textbox", { name: "Nome di Senza", exact: true })).toBeVisible();
       await ask.getByRole("button", { name: "Salva" }).click();
     } else if (await ask.getByRole("spinbutton").count()) {
       const number = ask.getByRole("spinbutton");
