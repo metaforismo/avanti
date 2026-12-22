@@ -131,7 +131,7 @@ test("a case done the usual way is added without names, never shows its minutes 
   await page.getByLabel("Vostro numero, facoltativo").fill(code.toLowerCase());
   await page.getByRole("button", { name: "Sì", exact: true }).click();
   await add.click();
-  await expect(page.getByText("Aggiunto: ISEE, 41 min.")).toBeVisible();
+  await expect(page.getByText("Aggiunto: ISEE ordinario, 41 min.")).toBeVisible();
   const row = page.getByRole("listitem").filter({ hasText: code });
   await expect(row).toContainText("Aveva tutto");
   await expect(row).not.toContainText("41");
@@ -147,13 +147,13 @@ test("the report asks for whole months and opens old links on the months they to
   const asked = page.waitForRequest(/\/api\/reports\/pilot\?/);
   await page.goto("/console/rapporto?dal=2027-01-07&al=2027-02-15");
   expect((await asked).url()).toContain("from=2027-01-01&to=2027-02-28");
-  await expect(page.getByLabel("Da", { exact: true })).toHaveValue("2027-01");
+  await expect(page.getByLabel("Da, primo mese")).toHaveValue("2027-01");
   await expect(page.getByText("Dati insufficienti")).toHaveCount(3);
   await expect(page.getByRole("heading", { name: /^Non si può ancora dire/ })).toBeVisible();
   await expect(page.getByText(/entrano tutti insieme/)).toBeVisible();
   // One end cannot pass the other: the period follows instead of failing.
-  await page.getByLabel("a", { exact: true }).selectOption({ index: 0 });
-  await page.getByLabel("Da", { exact: true }).selectOption({ index: 0 });
+  await page.getByLabel("a, ultimo mese").selectOption({ index: 0 });
+  await page.getByLabel("Da, primo mese").selectOption({ index: 0 });
   await expect(page).toHaveURL(/dal=\d{4}-\d{2}-01&al=\d{4}-\d{2}-(28|29|30|31)/);
 
   await page.getByText("Come contiamo", { exact: true }).click();
