@@ -283,7 +283,9 @@ function Bench({
         return setProblem("Il documento va prima verificato nel fascicolo.");
       if (field.copy !== null) return copy(field, field.copy);
       if (field.state === "missing" || field.state === "caf" || field.state === "none") {
-        goNext(field);
+        // In the list of what is missing, Enter reads on instead of leaving it.
+        if (shownView === "check") step(1, "field");
+        else goNext(field);
         return;
       }
       markCopied(caseId, field.id, seen);
@@ -311,6 +313,7 @@ function Bench({
           () => true,
           () => false,
         ));
+      if (copied) setClipboard({ label: field.label, skipped: 0 });
       const saved = await writes.updateMember(dossier, section.memberId, { [field.edit]: value });
       if (!saved) return false;
       if (!stale) acceptVersion(caseId, saved.updatedAt);
@@ -320,7 +323,11 @@ function Bench({
       previous.current = after;
       const now = after.find((entry) => entry.id === field.id);
       // The letters do not match the name, or the field was emptied: stay and show it.
-      if (!now || now.copy === null || now.state === "doubt") return true;
+      if (!now || now.copy === null || now.state === "doubt") {
+        // The input is gone: a screen reader hears what became of the field.
+        window.setTimeout(() => deck.current?.focus({ preventScroll: true }));
+        return true;
+      }
       if (!copied) {
         setProblem("Salvato, ma la copia non è riuscita: copialo da qui.");
         return true;

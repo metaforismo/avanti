@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Cookie, type Page } from "@playwright/test";
 import { animationsSettled, logIn, openCase, origin } from "./helpers";
 
 // Demo credentials created by `pnpm db:seed` (see README); never valid outside local demo data.
@@ -35,11 +35,18 @@ async function clearTaxCodes(page: Page) {
   }
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto("/console/accedi");
+// One sign-in for the file: the demo account shares its minute's quota with the other specs.
+let session: Cookie[] = [];
+test.beforeAll(async ({ browser }, { project }) => {
+  test.setTimeout(150_000);
+  const context = await browser.newContext({ baseURL: project.use.baseURL });
+  const page = await context.newPage();
   await logIn(page, DEMO);
-  await expect(page.getByRole("heading", { name: "Pratiche" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pratiche" })).toBeVisible({ timeout: 60_000 });
+  session = await context.cookies();
+  await context.close();
 });
+test.beforeEach(({ context }) => context.addCookies(session));
 
 test("from the dossier, one key opens the workbench and one key copies field after field", async ({
   page,
@@ -163,8 +170,9 @@ test("missing fields are passed over but said, and never look done", async ({ pa
   await expect(missing).toHaveCount(28);
   await expect(page.locator('[data-state="missing"][data-done]')).toHaveCount(0);
   await missing.first().click();
-  await expect(deck(page)).toContainText("Manca");
+  await expect(deck(page)).toContainText("Via");
   await page.keyboard.press("Enter");
+  await expect(deck(page)).toContainText("Numero civico");
   await expect(page.locator('[data-state="missing"][data-done]')).toHaveCount(0);
 });
 
