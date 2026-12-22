@@ -134,6 +134,16 @@ test("the fiscal code typed once fills birth date, place and sex, and is copied 
   await expect(deck(page)).toContainText("10/08/1960");
   expect(await clipboard(page)).toBe(MOTHER);
 
+  // Emptied, it is taken away: the field asks for it again and nothing is copied.
+  await page.keyboard.press("ArrowUp");
+  await page.getByRole("button", { name: "Modifica" }).click();
+  await page.getByRole("textbox", { name: "Codice fiscale di Madre Esempio 9" }).fill("");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.locator('[data-field][aria-current="true"]').filter({ hasText: "Nel documento" }),
+  ).toBeVisible();
+  expect(await clipboard(page)).toBe(MOTHER);
+
   await clearTaxCodes(page);
 });
 
