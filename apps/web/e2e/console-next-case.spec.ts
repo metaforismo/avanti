@@ -106,7 +106,7 @@ test("ready, then closed from the bar, and the keyboard lands on the next case",
   const confirm = page.getByRole("dialog", { name: "Chiudere e archiviare la pratica?" });
   await confirm.getByRole("button", { name: "Chiudi e archivia" }).click();
   await expect(confirm).toBeHidden();
-  await expect(page.getByText("Chiuse").first()).toBeVisible();
+  await expect(page.getByText("Chiusa", { exact: true }).first()).toBeVisible();
   await expect(nextButton(page)).toBeFocused();
 
   // The shortcuts are listed where every other one is.

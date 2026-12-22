@@ -433,7 +433,7 @@
           "source": {
             "kind": "document",
             "documentId": "demo-doc-9-7",
-            "checklistItemId": "account_balance:account_0_00000000-0000-4000-8000-000000000017"
+            "checklistItemId": "bank_certificate:account_0_00000000-0000-4000-8000-000000000017"
           }
         },
         {
@@ -442,7 +442,7 @@
           "source": {
             "kind": "document",
             "documentId": "demo-doc-9-7",
-            "checklistItemId": "account_balance:account_0_00000000-0000-4000-8000-000000000017"
+            "checklistItemId": "bank_certificate:account_0_00000000-0000-4000-8000-000000000017"
           }
         },
         {
@@ -451,7 +451,7 @@
           "source": {
             "kind": "document",
             "documentId": "demo-doc-9-7",
-            "checklistItemId": "account_balance:account_0_00000000-0000-4000-8000-000000000017"
+            "checklistItemId": "bank_certificate:account_0_00000000-0000-4000-8000-000000000017"
           }
         },
         {
@@ -460,7 +460,7 @@
           "source": {
             "kind": "document",
             "documentId": "demo-doc-9-7",
-            "checklistItemId": "account_balance:account_0_00000000-0000-4000-8000-000000000017"
+            "checklistItemId": "bank_certificate:account_0_00000000-0000-4000-8000-000000000017"
           }
         },
         {
@@ -469,7 +469,7 @@
           "source": {
             "kind": "document",
             "documentId": "demo-doc-9-7",
-            "checklistItemId": "account_balance:account_0_00000000-0000-4000-8000-000000000017"
+            "checklistItemId": "bank_certificate:account_0_00000000-0000-4000-8000-000000000017"
           }
         },
         {
@@ -477,8 +477,8 @@
           "value": null,
           "source": {
             "kind": "document",
-            "documentId": "demo-doc-9-8",
-            "checklistItemId": "account_average:account_0_00000000-0000-4000-8000-000000000017"
+            "documentId": "demo-doc-9-7",
+            "checklistItemId": "bank_certificate:account_0_00000000-0000-4000-8000-000000000017"
           }
         },
         {
@@ -706,7 +706,7 @@
           "value": null,
           "source": {
             "kind": "document",
-            "documentId": "demo-doc-9-9",
+            "documentId": "demo-doc-9-8",
             "checklistItemId": "vehicle:vehicle_0_00000000-0000-4000-8000-000000000017"
           }
         },
@@ -715,7 +715,7 @@
           "value": null,
           "source": {
             "kind": "document",
-            "documentId": "demo-doc-9-9",
+            "documentId": "demo-doc-9-8",
             "checklistItemId": "vehicle:vehicle_0_00000000-0000-4000-8000-000000000017"
           }
         }

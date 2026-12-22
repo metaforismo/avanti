@@ -14,8 +14,10 @@ import {
   buildChecklist,
   buildHousehold,
   calendarDate,
+  newCaseAnswers,
   practiceYear,
   sameMemberIdentity,
+  samePaper,
 } from "@avanti/core";
 import { normalizedName } from "@avanti/core";
 import { body, parse, type App, type Services } from "./context";
@@ -250,7 +252,7 @@ export async function createReusedCase(
       household_count: input.members.length,
       household_roles: input.members.map((m) => m.role),
       household_relations: [],
-      practice_year: input.practiceYear,
+      ...newCaseAnswers(input.practiceYear),
     },
     source.answers,
     false,
@@ -310,36 +312,42 @@ export async function createReusedCase(
     .returning();
   if (!row) throw notFound();
   const checklist = buildChecklist(input.practiceId, answers, household, "it");
-  if (selected.length)
-    await tx.insert(documents).values(
-      selected.map((doc) => {
-        const oldItem = sourceChecklist.find((item) => item.id === doc.checklistItemId);
-        const requirement = oldItem?.requirementId ?? doc.analysis?.detectedRequirementId;
-        // Asset/account indexes are not portable; only one unambiguous target may be linked.
-        const targets = checklist.filter(
-          (item) => item.requirementId === requirement && item.memberId === doc.memberId,
-        );
-        return {
-          id: crypto.randomUUID(),
-          caseId: row.id,
-          fileName: doc.fileName,
-          mimeType: doc.mimeType,
-          sizeBytes: doc.sizeBytes,
-          pages: doc.pages,
-          storageKey: doc.storageKey,
-          sha256: doc.sha256,
-          uploadedAt: doc.uploadedAt,
-          checklistItemId: targets.length === 1 ? targets[0]!.id : null,
-          memberId: doc.memberId,
-          status: doc.status,
-          analysis: doc.analysis,
-          reusedFromYear: doc.reusedFromYear ?? practiceYear(source.answers),
-          reusedMember: before.find((member) => member.id === doc.memberId) ?? null,
-          citizenVisible:
-            doc.memberId === applicant.id || input.citizenVisibleDocumentIds.includes(doc.id),
-        };
-      }),
+  const copies = selected.map((doc) => {
+    const oldItem = sourceChecklist.find((item) => item.id === doc.checklistItemId);
+    const requirement = oldItem?.requirementId ?? doc.analysis?.detectedRequirementId;
+    // Asset/account indexes are not portable; only one unambiguous target may be linked.
+    const targets = checklist.filter(
+      (item) => samePaper(item.requirementId, requirement) && item.memberId === doc.memberId,
     );
+    return {
+      id: crypto.randomUUID(),
+      caseId: row.id,
+      fileName: doc.fileName,
+      mimeType: doc.mimeType,
+      sizeBytes: doc.sizeBytes,
+      pages: doc.pages,
+      storageKey: doc.storageKey,
+      sha256: doc.sha256,
+      uploadedAt: doc.uploadedAt,
+      checklistItemId: targets.length === 1 ? targets[0]!.id : null,
+      memberId: doc.memberId,
+      status: doc.status,
+      analysis: doc.analysis,
+      reusedFromYear: doc.reusedFromYear ?? practiceYear(source.answers),
+      reusedMember: before.find((member) => member.id === doc.memberId) ?? null,
+      citizenVisible:
+        doc.memberId === applicant.id || input.citizenVisibleDocumentIds.includes(doc.id),
+    };
+  });
+  // The same bytes twice for one purpose (the older catalog had the bank's sheet once for the
+  // balance and once for the average) are one paper here.
+  const unique = copies.filter(
+    (copy, index) =>
+      copies.findIndex(
+        (other) => other.sha256 === copy.sha256 && other.checklistItemId === copy.checklistItemId,
+      ) === index,
+  );
+  if (unique.length) await tx.insert(documents).values(unique);
   await audit(tx, row, "operator", "case.reused", now, actorId, {
     documents: selected.length,
   });

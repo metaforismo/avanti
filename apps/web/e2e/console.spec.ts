@@ -191,18 +191,17 @@ for (const gate of [
   });
 }
 
-test("a ready case opens the DSU sheet, ready to copy into the CAF's software", async ({
-  page,
-}) => {
+test("a ready case says what its DSU still misses, quadro by quadro", async ({ page }) => {
   await page.goto("/console/accedi");
   await logIn(page, DEMO);
   await openFirstReadyCase(page);
 
-  const sheet = page.locator("details", { hasText: "Prospetto DSU" });
-  await expect(sheet.getByText(/· quadro A$/).first()).toBeVisible();
-  await sheet.getByRole("button", { name: "Da copiare" }).click();
-  await expect(sheet.getByRole("button", { name: /^Copia Nome$/ }).first()).toBeVisible();
-  await expect(sheet.getByText("Manca", { exact: true })).toHaveCount(0);
+  // The fields are on the workbench (console-workbench.spec.ts); here, one line per quadro.
+  const summary = page.getByRole("region", { name: "Prospetto DSU" });
+  await expect(summary.getByRole("link", { name: /^Quadro / })).toHaveCount(10);
+  await summary.getByRole("link", { name: /^Quadro FC1/ }).click();
+  await expect(page).toHaveURL(/\/compila\?quadro=FC1$/);
+  await expect(page.getByRole("group", { name: /^Quadro FC1, / })).toBeVisible();
 });
 
 test("a lost citizen link is replaced and the old one stops working", async ({
@@ -218,7 +217,7 @@ test("a lost citizen link is replaced and the old one stops working", async ({
   const oldLink = (await page.getByRole("dialog").locator("[translate=no]").innerText()).trim();
   await page.getByRole("link", { name: "Apri il fascicolo" }).click();
 
-  await page.getByRole("button", { name: "Altro" }).click();
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("menuitem", { name: "Nuovo link per il cittadino…" }).click();
   await page.getByRole("button", { name: "Crea il nuovo link" }).click();
   const issued = page.getByRole("dialog", { name: "Nuovo link creato" });
@@ -421,8 +420,9 @@ test("the pilot report is for administrators and downloads as a PDF", async ({ p
   await expect(page).toHaveURL(/\/console\/accedi/);
 
   await logIn(page, ADMIN);
+  await page.getByRole("link", { name: "Andamento" }).click();
   await page.getByRole("link", { name: "Rapporto del pilota" }).click();
-  await expect(page.getByRole("heading", { name: "Le tre soglie del pilota" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Non si può ancora dire/ })).toBeVisible();
   // Ten demo cases are far from the 50 the protocol requires: no threshold may claim an outcome.
   await expect(page.getByText("Dati insufficienti")).toHaveCount(3);
 
@@ -471,18 +471,4 @@ test("changing someone's access asks first, naming the person", async ({ page })
   await confirm.getByRole("button", { name: "Annulla" }).click();
   await expect(confirm).toBeHidden();
   await expect(actions).toBeVisible();
-});
-
-test("an impossible report period is explained and nothing is downloaded", async ({ page }) => {
-  await logIn(page, ADMIN);
-  await page.getByRole("link", { name: "Rapporto del pilota" }).click();
-  await expect(page.getByRole("heading", { name: "Le tre soglie del pilota" })).toBeVisible();
-  let requests = 0;
-  page.on("request", (r) => r.url().includes("/api/reports/pilot") && requests++);
-  await page.getByLabel("Dal", { exact: true }).fill("2027-03-01");
-  await page.getByLabel("Al", { exact: true }).fill("2027-01-01");
-  await page.getByLabel("Al", { exact: true }).press("Enter");
-  await expect(page.getByText("La data di inizio viene dopo quella di fine.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Scarica PDF" })).toBeDisabled();
-  expect(requests).toBe(0);
 });

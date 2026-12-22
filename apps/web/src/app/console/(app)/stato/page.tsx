@@ -510,8 +510,8 @@ const monthName = (month: string) =>
 /**
  * Dossiers delivered this month against the plan's quota. Nothing is ever blocked at 100%:
  * the citizen still sends, and Avanti talks with the CAF about the excess. The count is the
- * same as Metriche's «Inviate allo sportello» for the calendar month, except that a dossier
- * erased later stays counted here: the note says so, so the two pages can be compared.
+ * same as the dossiers sent that Andamento draws day by day, except that a dossier erased later
+ * stays counted here: the note says so, so the two pages can be compared.
  */
 function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
   const percent = usage.percent === null ? null : Math.round(usage.percent);
@@ -567,10 +567,9 @@ function UsageCard({ usage }: { usage: NonNullable<SystemStatus["usage"]> }) {
       )}
       <p className="mt-2 text-[0.8125rem] leading-snug text-ink-3">
         Conta il primo invio di ogni fascicolo nel mese; integrazioni e reinvii sono inclusi. Un
-        fascicolo cancellato dopo l’invio resta contato: per questo può superare «Inviate allo
-        sportello» di{" "}
+        fascicolo cancellato dopo l’invio resta contato: per questo può superare le inviate di{" "}
         <Link href="/console/metriche" className="font-semibold text-stamp hover:underline">
-          Metriche
+          Andamento
         </Link>
         .
       </p>

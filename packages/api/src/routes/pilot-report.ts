@@ -1,13 +1,44 @@
 import { and, eq, gte, lt, sql, inArray } from "drizzle-orm";
 import { cases, events, offices, operators, settings } from "@avanti/db";
-import { PilotReportQuery } from "@avanti/contracts";
+import { PilotRegisterQuery, PilotReportQuery } from "@avanti/contracts";
 import { parse, type App, type Services } from "../context";
 import { ApiFailure, notFound } from "../security";
 import { recordActivity } from "../audit-log";
+import { administer } from "./administration";
+import { pilotRegister } from "../pilot-timings";
+import { registerCells } from "../pilot-timing-stats";
 import { calculatePilotReport, pilotReportRange } from "../pilot-report";
-import { pilotReportCsv, pilotReportPdf } from "../pilot-report-export";
+import { pilotRegisterCsv, pilotReportCsv, pilotReportPdf } from "../pilot-report-export";
 
 export function mountPilotReportRoutes(app: App, s: Services) {
+  // Closed months by office and path, never a case: see registerCells.
+  app.get("/reports/pilot/register", async (c) => {
+    const q = parse(PilotRegisterQuery, c.req.query());
+    const csv = await administer(s, c, async (tx) => {
+      const actor = c.get("operator");
+      const { rows } = await pilotRegister(tx, actor.organizationId, q, s.clock());
+      const names = await tx
+        .select({ id: offices.id, name: offices.name })
+        .from(offices)
+        .where(eq(offices.organizationId, actor.organizationId));
+      await recordActivity(
+        tx,
+        actor.organizationId,
+        actor.id,
+        "pilot_report.exported",
+        s.clock(),
+        null,
+        {
+          reportCsv: true,
+        },
+      );
+      return pilotRegisterCsv(registerCells(rows), names);
+    });
+    c.header("Cache-Control", "private, no-store");
+    c.header("Content-Type", "text/csv; charset=utf-8");
+    c.header("Content-Disposition", `attachment; filename="registro-tempi-${q.from}-${q.to}.csv"`);
+    return c.body(csv);
+  });
   app.get("/reports/pilot", async (c) => {
     const actor = c.get("operator");
     const forbidden = () =>
@@ -51,7 +82,6 @@ export function mountPilotReportRoutes(app: App, s: Services) {
           createdAt: cases.createdAt,
           submittedAt: cases.submittedAt,
           firstSubmissionComplete: cases.firstSubmissionComplete,
-          reviewStartedAt: cases.reviewStartedAt,
           practiceId: cases.practiceId,
           language: cases.language,
         })
@@ -72,7 +102,7 @@ export function mountPilotReportRoutes(app: App, s: Services) {
             eq(events.organizationId, actor.organizationId),
             gte(events.at, start.toISOString()),
             lt(events.at, observedEnd),
-            inArray(events.type, ["case.requested", "citizen.requested", "review.completed"]),
+            inArray(events.type, ["case.requested", "citizen.requested"]),
           ),
         );
       const [config] = await tx
@@ -86,6 +116,7 @@ export function mountPilotReportRoutes(app: App, s: Services) {
         officeRows,
         config?.baseline ?? null,
         now,
+        await pilotRegister(tx, actor.organizationId, q, now),
       );
       const content =
         q.format === "pdf"

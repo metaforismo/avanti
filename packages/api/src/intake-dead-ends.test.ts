@@ -7,7 +7,7 @@ import {
   StartIntakeResponse,
 } from "@avanti/contracts";
 import { cases, events, createDatabase, offices, organizations, type Database } from "@avanti/db";
-import { t } from "@avanti/core";
+import { newCaseAnswers, t } from "@avanti/core";
 import { eq } from "drizzle-orm";
 import { citizenView, dossierView } from "./dossier";
 import { createApp } from "./app";
@@ -83,7 +83,7 @@ describe("intake recovery and household minimum over HTTP", () => {
         await (await turn(intake.token, { type: "text", text })).json(),
       );
       expect(response.practice).toBeNull();
-      expect(response.answers).toEqual({});
+      expect(response.answers).toEqual(newCaseAnswers());
       expect(response.conversation?.proposals).toEqual([]);
       expect(response.messages.at(-1)?.text).toContain("112");
       expect(response.messages.at(-1)?.text).toContain("1522");
@@ -148,7 +148,7 @@ describe("intake recovery and household minimum over HTTP", () => {
         await (await turn(intake.token, { type: "text", text: "Richiesta sintetica" })).json(),
       );
       expect(result.practice).toBeNull();
-      expect(result.answers).toEqual({});
+      expect(result.answers).toEqual(newCaseAnswers());
       expect(result.conversation?.proposals).toEqual([]);
       expect(result.messages.at(-1)?.text).toBe(
         t("it", intent === "emergency" ? "intakeEmergency" : "intakeScope"),
@@ -168,7 +168,7 @@ describe("intake recovery and household minimum over HTTP", () => {
       expect(unavailable.unavailablePractice).toBe("red");
       expect(unavailable.practice).toBeNull();
       expect(unavailable.step).toBe("need");
-      expect(unavailable.answers).toEqual({});
+      expect(unavailable.answers).toEqual(newCaseAnswers());
       expect(unavailable.messages).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ role: "citizen", text }),
@@ -216,7 +216,7 @@ describe("intake recovery and household minimum over HTTP", () => {
     const result = IntakeTurnResponse.parse(await response.json());
     expect(result.unavailablePractice).toBeNull();
     expect(result.practice?.id).toBe("isee_ordinario");
-    expect(result.answers).toEqual({});
+    expect(result.answers).toEqual(newCaseAnswers());
     expect(result.conversation?.proposals).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ questionId: "university", value: true }),
@@ -262,7 +262,7 @@ describe("intake recovery and household minimum over HTTP", () => {
     );
     expect(result.unavailablePractice).toBe("red");
     expect(result.practice?.id).toBe("isee_ordinario");
-    expect(result.answers).toEqual({});
+    expect(result.answers).toEqual(newCaseAnswers());
     expect(result.messages).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ role: "assistant", text: t("uk", "unavailablePractice") }),
@@ -345,7 +345,7 @@ describe("intake recovery and household minimum over HTTP", () => {
         })
       ).json(),
     );
-    expect(result.answers).toEqual({});
+    expect(result.answers).toEqual(newCaseAnswers());
     expect(result.conversation?.proposals).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ questionId: "household_count", value: 3 }),
@@ -360,7 +360,7 @@ describe("intake recovery and household minimum over HTTP", () => {
         text: expect.stringContaining("Monobank e un mutuo"),
       }),
     );
-    expect(operator.answers).toEqual({});
+    expect(operator.answers).toEqual(newCaseAnswers());
   });
 });
 

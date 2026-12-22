@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ClipboardCheck,
   Activity,
   AlertTriangle,
   BarChart3,
@@ -46,6 +45,7 @@ import { isTyping, ShortcutsDialog } from "./shortcuts-dialog";
 import { CommandPalette, type PaletteHandle } from "./command-palette";
 import { initialsOf } from "@/lib/console/initials";
 import { useRecentCases } from "@/lib/console/recent-cases";
+import { PERFORMANCE_VIEWS } from "./performance-tabs";
 import "./console-theme.css";
 import "./motion.css";
 
@@ -74,9 +74,9 @@ const NAV: NavItem[] = [
   },
   {
     href: "/console/metriche",
-    label: "Metriche",
+    label: "Andamento",
     icon: BarChart3,
-    match: (p) => p.startsWith("/console/metriche"),
+    match: (p) => /^\/console\/(metriche|rapporto|tempi)/.test(p),
   },
   {
     href: "/console/sportelli",
@@ -89,13 +89,6 @@ const NAV: NavItem[] = [
     label: "Impostazioni",
     icon: Settings,
     match: (p) => p.startsWith("/console/impostazioni"),
-    adminOnly: true,
-  },
-  {
-    href: "/console/rapporto",
-    label: "Rapporto del pilota",
-    icon: ClipboardCheck,
-    match: (p) => p.startsWith("/console/rapporto"),
     adminOnly: true,
   },
   {
@@ -170,7 +163,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       prefetchResource(queueApiPath({ ...queue, office }));
       prefetchResource(nextUpPath(office));
     }
-    const dossier = /^\/console\/pratiche\/([^/]+)$/.exec(path);
+    const dossier = /^\/console\/pratiche\/([^/]+)(?:\/compila)?$/.exec(path);
     if (dossier)
       prefetchResource(`/api/cases/${encodeURIComponent(decodeURIComponent(dossier[1]!))}`);
     let active = true;
@@ -311,6 +304,9 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   }
 
   const visible = NAV.filter((item) => !item.adminOnly || operator.role === "admin");
+  // «Compila» takes the whole window, beside the CAF's software: same session, search and
+  // shortcuts, no sidebar. Its panes scroll, the page does not (unless the window is very low).
+  const fullScreen = /^\/console\/pratiche\/[^/]+\/compila$/.test(pathname);
 
   return (
     <OperatorProvider value={{ operator, reload: me.reload, replace: me.setData }}>
@@ -323,8 +319,18 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       {/* Citizens' names and file names can be one long unbroken word: wrap rather than overflow.
           The frame (sidebar on paper) holds the work on one white sheet: depth from a single
           tone step and a 1px edge, no shadow. On a phone the sheet is the whole screen. */}
-      <div className="min-h-dvh bg-paper wrap-break-word lg:grid lg:grid-cols-[14rem_1fr]">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-paper px-4 lg:hidden">
+      <div
+        className={cn(
+          "min-h-dvh bg-paper wrap-break-word",
+          !fullScreen && "lg:grid lg:grid-cols-[14rem_1fr]",
+        )}
+      >
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex h-14 items-center justify-between bg-paper px-4 lg:hidden",
+            fullScreen && "hidden",
+          )}
+        >
           <Link href="/console" className="rounded-sm">
             <Logo />
           </Link>
@@ -361,6 +367,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             menuOpen
               ? "fixed inset-x-0 top-14 bottom-0 z-40 flex animate-fade-in overflow-y-auto"
               : "hidden",
+            fullScreen && "hidden lg:hidden",
           )}
         >
           <div className="hidden h-14 items-center px-4 lg:flex">
@@ -417,7 +424,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           id="contenuto"
           tabIndex={-1}
           inert={menuOpen || undefined}
-          className="min-h-[calc(100dvh-3.5rem)] min-w-0 bg-surface outline-none lg:my-2 lg:me-2 lg:min-h-[calc(100dvh-1rem)] lg:overflow-clip lg:rounded-lg lg:border lg:border-line"
+          className={cn(
+            "min-w-0 bg-surface outline-none",
+            fullScreen
+              ? "flex h-dvh min-h-[34rem] flex-col"
+              : "min-h-[calc(100dvh-3.5rem)] lg:my-2 lg:me-2 lg:min-h-[calc(100dvh-1rem)] lg:overflow-clip lg:rounded-lg lg:border lg:border-line",
+          )}
         >
           {expired && <SessionExpired />}
           {children}
@@ -430,7 +442,15 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         onNewCase={() => setCreating(true)}
         onShortcuts={() => setShortcuts(true)}
         operatorId={operator.id}
-        pages={visible.map(({ href, label, icon }) => ({ href, label, icon }))}
+        pages={visible.flatMap(({ href, label, icon }) => [
+          { href, label, icon },
+          // One entry in the sidebar, but each of its views can be asked for by name.
+          ...(href === "/console/metriche"
+            ? PERFORMANCE_VIEWS.filter(
+                (view) => view.href !== href && (!view.adminOnly || operator.role === "admin"),
+              ).map((view) => ({ href: view.href, label: view.label, icon }))
+            : []),
+        ])}
       />
     </OperatorProvider>
   );

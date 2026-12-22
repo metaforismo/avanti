@@ -62,7 +62,7 @@ function Review() {
           <FileWarning className="mt-0.5 size-4.5 shrink-0 text-danger" aria-hidden />
           <div className="min-w-0 text-sm">
             <p className="font-semibold">Manca 1 documento obbligatorio</p>
-            <p className="mt-0.5 text-ink-2">Giacenza media 2025 · conto Fineco</p>
+            <p className="mt-0.5 text-ink-2">Attestazione della banca, dati 2025 · conto Fineco</p>
           </div>
         </div>
         <div className="flex gap-2.5 border-t border-line px-3.5 py-3 text-sm">
@@ -93,7 +93,7 @@ function Documents() {
             ["Documento d’identità e codice fiscale", "Ioana e Mihai Popescu", true],
             ["Certificazione Unica 2026", "Ioana Popescu", true],
             ["Visura catastale", "Casa di proprietà, 1 immobile", true],
-            ["Giacenza media 2025", "Conto Fineco", false],
+            ["Attestazione della banca, dati 2025", "Conto Fineco", false],
           ] as const
         ).map(([label, note, ok]) => (
           <li key={label} className="flex items-start gap-2.5 px-3.5 py-2.5">

@@ -36,41 +36,56 @@
 
   /*
    * A ticket lying on a surface of the same colour: the mask would cut a border, so the edge is
-   * the outer box in `line` and the paper is an inner box with notches 1px smaller, centred on
+   * the outer box in `line` and the paper is an inner box with notches 1px larger, centred on
    * the same point. No shadow: it lies on the sheet («Avanti!» in the console's queue).
    */
   .ticket-edge {
     --notch: 12px;
+    --notch-y: 50%;
     background: var(--line);
     padding: 1px;
     mask-image:
       radial-gradient(
-        circle var(--notch) at 0 50%,
+        circle var(--notch) at 0 var(--notch-y),
         #0000 calc(var(--notch) - 0.5px),
         #000 var(--notch)
       ),
       radial-gradient(
-        circle var(--notch) at 100% 50%,
+        circle var(--notch) at 100% var(--notch-y),
         #0000 calc(var(--notch) - 0.5px),
         #000 var(--notch)
       );
     mask-composite: intersect;
   }
   .ticket-edge > * {
-    --inner: calc(var(--notch) - 1px);
+    --inner: calc(var(--notch) + 1px);
     background: var(--ticket-paper, var(--surface));
     mask-image:
       radial-gradient(
-        circle var(--inner) at -1px 50%,
+        circle var(--inner) at -1px var(--notch-y),
         #0000 calc(var(--inner) - 0.5px),
         #000 var(--inner)
       ),
       radial-gradient(
-        circle var(--inner) at calc(100% + 1px) 50%,
+        circle var(--inner) at calc(100% + 1px) var(--notch-y),
         #0000 calc(var(--inner) - 0.5px),
         #000 var(--inner)
       );
     mask-composite: intersect;
+  }
+  /*
+   * The same ticket with a tear-off slip at the bottom: the notches sit where the perforation is
+   * (`.ticket-tear`, a dashed line on a slip 4.75rem high).
+   */
+  .ticket-edge[data-tear] {
+    --notch-y: calc(100% - 4.75rem - 1px);
+  }
+  .ticket-edge[data-tear] > * {
+    --notch-y: calc(100% - 4.75rem);
+  }
+  .ticket-tear {
+    height: 4.75rem;
+    border-top: 1px dashed var(--line-strong);
   }
   /* An empty desk: the same ticket, dashed, waiting for the next number. */
   .ticket-edge[data-empty] {

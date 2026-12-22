@@ -10,6 +10,7 @@ export const TOGGLES = [
   "aiCitizenAssistant",
   "aiCopilot",
   "mfaRequired",
+  "pilotTimings",
 ] as const;
 type Toggle = (typeof TOGGLES)[number];
 const NUMBERS = Object.keys(LIMITS) as NumberKey[];
@@ -110,6 +111,7 @@ export const SETTING_LABELS: Record<string, string> = {
   nearReadyCriticalThreshold: "Soglia di lettura, dati critici",
   nearReadyOtherThreshold: "Soglia di lettura, altri dati",
   mfaRequired: "Verifica in due passaggi obbligatoria per tutti",
+  pilotTimings: "Registro dei tempi",
 };
 
 const MODE: Record<OrganizationSettings["nearReadyMode"], string> = {

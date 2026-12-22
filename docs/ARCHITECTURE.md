@@ -71,13 +71,15 @@ aprire la stessa cartella PGlite; usare Postgres per un deployment con più work
 2. **Checklist** — dalle risposte il core genera la checklist personalizzata (per persona del
    nucleo, per conto corrente, per immobile, …).
 3. **Documenti** — upload con stato `processing` persistito e analisi dopo la risposta (`after()`), con lease DB e recupero su lettura autorizzata/cron dei lavori interrotti; analisi (tipo, intestatario, anno, scadenza, leggibilità, pagine),
-   abbinamento automatico alla voce della checklist, segnalazioni in linguaggio semplice.
+   segnalazioni in linguaggio semplice. Un file caricato su una voce resta su quella; uno aggiunto
+   «tutti insieme» resta senza voce finché il cittadino non conferma la proposta (`placeDocument` in
+   `@avanti/core/papers`: lettura AI, nome del file o ultima voce che manca).
 4. **Invio** — il cittadino conferma; il fascicolo passa in coda all'operatore con riepilogo,
    problemi bloccanti e avvisi.
 5. **Revisione** — l'operatore verifica/rifiuta voci, chiede integrazioni (tradotte nella lingua
    del cittadino), esporta il fascicolo (PDF/JSON) per il gestionale esistente.
-6. **Metriche** — tempi misurati e completezza al primo invio, confrontati con la baseline
-   dichiarata dal CAF.
+6. **Andamento** — cosa fare questa settimana, se il pilota regge le tre soglie, e il registro dei
+   tempi da cui viene la prova (spento finché il CAF non lo accende).
 
 Vedi [API.md](API.md) per gli endpoint e [DATA_MODEL.md](DATA_MODEL.md) per lo schema.
 

@@ -4,7 +4,6 @@ import Link from "next/link";
 import type { z } from "zod";
 import type { NearReadyPilotResponse } from "@avanti/contracts";
 import { Notice } from "@/components/ui/notice";
-import { SectionHeader } from "@/components/ui/page-header";
 import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useResource } from "@/lib/console/use-resource";
@@ -23,22 +22,21 @@ export function NearReadyPilot() {
   const report = useResource<z.infer<typeof NearReadyPilotResponse>>("/api/reports/near-ready");
   const data = report.data;
   return (
-    <section aria-labelledby="near-ready-title" className="grid gap-4">
-      <SectionHeader
-        id="near-ready-title"
-        title="Pratica «quasi pronta»"
-        lead="Misure del pilota: precisione dei suggerimenti rispetto alla decisione finale dell’operatore."
-        actions={
-          data && (
-            <Pill
-              className="text-[0.8125rem]"
-              tone={data.mode === "visible" ? "ok" : data.mode === "shadow" ? "stamp" : "muted"}
-            >
-              {MODE[data.mode]}
-            </Pill>
-          )
-        }
-      />
+    <div className="grid gap-4">
+      {/* Named by the block it opens in: here only what is measured and in which mode. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-2xl text-sm text-ink-3">
+          Precisione dei suggerimenti rispetto alla decisione finale dell’operatore.
+        </p>
+        {data && (
+          <Pill
+            className="text-[0.8125rem]"
+            tone={data.mode === "visible" ? "ok" : data.mode === "shadow" ? "stamp" : "muted"}
+          >
+            {MODE[data.mode]}
+          </Pill>
+        )}
+      </div>
       {report.status === "error" && !data ? (
         <Notice tone="danger">{report.error.message}</Notice>
       ) : !data ? (
@@ -125,6 +123,6 @@ export function NearReadyPilot() {
           </p>
         </>
       )}
-    </section>
+    </div>
   );
 }

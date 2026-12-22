@@ -71,6 +71,16 @@ describe("settingsPatch", () => {
   });
 });
 
+it("the register of times starts off and is sent only when its switch moves", () => {
+  const raw = rawFromSettings(saved);
+  expect(raw.pilotTimings).toBe("");
+  expect(settingsPatch(saved, { ...raw, pilotTimings: "on" })).toEqual({
+    changes: { pilotTimings: true },
+    expected: { pilotTimings: false },
+    errors: {},
+  });
+});
+
 describe("describeSetting", () => {
   it("says the stored value in the form's words", () => {
     expect(describeSetting("linkDays", saved)).toBe("60 giorni");

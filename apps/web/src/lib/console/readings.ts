@@ -9,7 +9,7 @@ import type { CaseDossier, ChecklistItem, DocumentSummary } from "@avanti/contra
  *
  * Not counted, on purpose: `facts[].source` is always «citizen» (packages/core/src/summary.ts),
  * and a DSU row read from a document carries no value until confirmed (the contract forces null);
- * the DSU amounts the AI proposes arrive with their own request, only when the sheet is open.
+ * the DSU amounts the AI proposes arrive with their own request, only on «Compila».
  */
 export type Reading = "pending" | "confirmed";
 

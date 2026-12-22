@@ -17,25 +17,26 @@ della directory. In produzione le migrazioni si applicano esplicitamente con
 
 ## Tabelle
 
-| Tabella              | Contenuto e vincoli principali                                                                                                                                                |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `organizations`      | Titolare CAF/patronato/studio; radice del tenant.                                                                                                                             |
-| `offices`            | Sedi e slug pubblico univoco; appartenenza a un'organizzazione.                                                                                                               |
-| `operators`          | Operatori, ruolo e hash scrypt; email normalizzata dall'API e univoca.                                                                                                        |
-| `sessions`           | Hash del token casuale, operatore e scadenza; nessun token in chiaro.                                                                                                         |
-| `renewal_reminders`  | Promemoria ISEE minimo dopo retention, con consenso versionato, scadenza fissa e sola capability di revoca hashata.                                                           |
-| `cases`              | Pratica, risposte tipizzate JSON, lingua, contatto, stato, link hash, assegnatario, note e istanti KPI.                                                                       |
-| `checklist_reviews`  | Decisione e nota per coppia pratica/voce stabile; operatore e istante della revisione.                                                                                        |
-| `storage_deletions`  | Tombstone e backoff per cancellazioni storage da ritentare tramite cron, senza nome o contenuto del file.                                                                     |
-| `documents`          | Metadati, chiave storage, SHA-256 e analisi tipizzata; mai i byte nel database.                                                                                               |
-| `messages`           | Conversazione necessaria alla pratica e originale italiano delle traduzioni.                                                                                                  |
-| `events`             | Audit strutturato: azione, attore/ID, account interessato, istante, riferimento pratica e metadata numerici/booleani/null; conservazione autonoma di 365 giorni.              |
-| `leads`              | Richieste del pilota, contatto e data di accettazione dell'informativa.                                                                                                       |
-| `settings`           | Baseline dichiarata, retention (default 180 giorni), durata link (default 60 giorni).                                                                                         |
-| `notifications`      | Outbox atomica degli eventi: tipo, lingua, ID tecnici, envelope AES-GCM con destinatario e messaggio minimo, stato, tentativi, prossimo tentativo, lease ed errore sintetico. |
-| `rate_limits`        | Contatori e scadenze; la chiave deve essere un hash, senza IP in chiaro.                                                                                                      |
-| `idempotency_keys`   | Chiavi dei ritentativi per pratica e attore (0028): rotta, impronta HMAC dell'input, soli riferimenti al risultato; 24 ore, cancellate con la pratica.                        |
-| `reference_counters` | Progressivo atomico per organizzazione e anno.                                                                                                                                |
+| Tabella              | Contenuto e vincoli principali                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `organizations`      | Titolare CAF/patronato/studio; radice del tenant.                                                                                                                                  |
+| `offices`            | Sedi e slug pubblico univoco; appartenenza a un'organizzazione.                                                                                                                    |
+| `operators`          | Operatori, ruolo e hash scrypt; email normalizzata dall'API e univoca.                                                                                                             |
+| `sessions`           | Hash del token casuale, operatore e scadenza; nessun token in chiaro.                                                                                                              |
+| `renewal_reminders`  | Promemoria ISEE minimo dopo retention, con consenso versionato, scadenza fissa e sola capability di revoca hashata.                                                                |
+| `cases`              | Pratica, risposte tipizzate JSON, lingua, contatto, stato, link hash, assegnatario, note e istanti KPI.                                                                            |
+| `checklist_reviews`  | Decisione e nota per coppia pratica/voce stabile; operatore e istante della revisione.                                                                                             |
+| `storage_deletions`  | Tombstone e backoff per cancellazioni storage da ritentare tramite cron, senza nome o contenuto del file.                                                                          |
+| `documents`          | Metadati, chiave storage, SHA-256 e analisi tipizzata; mai i byte nel database. `uploaded_by_operator_id` (0032) se aggiunto allo sportello.                                       |
+| `answer_changes`     | Prima e dopo di una risposta corretta allo sportello (0032), agganciati all’evento in cronologia; contengono dati personali e spariscono con la pratica, a differenza di `events`. |
+| `messages`           | Conversazione necessaria alla pratica e originale italiano delle traduzioni.                                                                                                       |
+| `events`             | Audit strutturato: azione, attore/ID, account interessato, istante, riferimento pratica e metadata numerici/booleani/null; conservazione autonoma di 365 giorni.                   |
+| `leads`              | Richieste del pilota, contatto e data di accettazione dell'informativa.                                                                                                            |
+| `settings`           | Baseline dichiarata, retention (default 180 giorni), durata link (default 60 giorni).                                                                                              |
+| `notifications`      | Outbox atomica degli eventi: tipo, lingua, ID tecnici, envelope AES-GCM con destinatario e messaggio minimo, stato, tentativi, prossimo tentativo, lease ed errore sintetico.      |
+| `rate_limits`        | Contatori e scadenze; la chiave deve essere un hash, senza IP in chiaro.                                                                                                           |
+| `idempotency_keys`   | Chiavi dei ritentativi per pratica e attore (0028): rotta, impronta HMAC dell'input, soli riferimenti al risultato; 24 ore, cancellate con la pratica.                             |
+| `reference_counters` | Progressivo atomico per organizzazione e anno.                                                                                                                                     |
 
 `settings` include `notifyCitizenReady` e `notifyOperatorDigest` (false per default),
 e `lastDigestDate` interno per l'unicità del riepilogo UTC. La migrazione 0010 aggiunge
@@ -308,6 +309,18 @@ pratica già inviata. Non è contenuto: non cambia `updated_at` né `content_ver
 quando l'admin chiude la richiesta senza cancellare; sparisce con la pratica quando la cancella.
 La bozza mai inviata il cittadino la cancella da solo, con `case.citizen_deleted` (attore
 cittadino) al posto di `case.deleted`. [Decisione](decisions/citizen-data-rights.md).
+
+## Registro dei tempi del pilota (0033)
+
+`0033_pilot_timings`, generata con drizzle-kit, aggiunge `settings.pilot_timings` (false per
+default) e la tabella `pilot_timings`: CAF, sportello, percorso (`avanti`/`abituale`), tipo di
+pratica, secondi, origine, risposta sul primo appuntamento, categorie mancanti, esito, lunedì della
+settimana, numero interno facoltativo. **Nessuna colonna per l'operatore, nessun istante**: vedi
+[ricerca](research/tempi-lavoro.md). `case_id` è unico e diventa null quando la pratica è cancellata;
+una riga non ancora definitiva si cancella con la pratica. I vincoli rifiutano un codice che non sia
+due lettere e quattro cifre, minuti oltre 600 e categorie mancanti con «aveva tutto». Il job di
+retention cancella mesi interi dopo 52 settimane. L'export del CAF contiene gli aggregati mensili
+(`pilotRegister`), mai le righe. Dopo la pubblicazione del mese una riga non cambia più.
 
 ## Versione del contenuto per «quasi pronta» (0026)
 

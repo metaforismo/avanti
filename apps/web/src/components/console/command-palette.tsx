@@ -20,7 +20,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Kbd } from "@/components/ui/kbd";
 import { useReturnFocus } from "@/components/ui/return-focus";
 import { apiFetch } from "@/lib/api";
-import { CASE_STATUS, PRACTICE_SHORT, type Tone } from "@/lib/console/labels";
+import { CASE_STATUS, caseStatusLabel, PRACTICE_SHORT, type Tone } from "@/lib/console/labels";
 import { Pill } from "@/components/ui/pill";
 import { nextUpPath, waitLong } from "@/lib/console/next-up";
 import { readOfficePreference } from "@/lib/console/office-preference";
@@ -173,7 +173,7 @@ export function CommandPalette({
           detail: [c.reference, c.practice ? PRACTICE_SHORT[c.practice.id] : null]
             .filter(Boolean)
             .join(" · "),
-          status: CASE_STATUS[c.status],
+          status: { ...CASE_STATUS[c.status], label: caseStatusLabel(c.status) },
           icon: FileText,
           run: () => go(`/console/pratiche/${c.id}` as Route),
         });

@@ -15,6 +15,7 @@
 | [Playbook piloti](pilot-playbook.md)               | Reclutamento, baseline, KPI e accordo da revisionare                    |
 | [Lingue](languages.md)                             | Comunità, priorità e verifica delle traduzioni                          |
 | [Diritti dell'interessato](diritti-interessato.md) | Cosa il cittadino fa dal link e cosa resta al CAF titolare              |
+| [Tempi di lavoro](tempi-lavoro.md)                 | Come misurare il lavoro nel pilota senza controllare gli operatori      |
 | [Codice fiscale](codice-fiscale.md)                | Regole del codice e tabella ANPR dei codici catastali (fonte e licenza) |
 
 La ricerca normativa sulle singole pratiche, incluso ISEE 2027, è un lavoro separato. Questi documenti non definiscono la checklist normativa completa né sostituiscono la sua verifica prima del pilota.

@@ -11,7 +11,7 @@ import {
   type Database,
 } from "@avanti/db";
 import { ConversationState, LANGUAGES, type Language } from "@avanti/contracts";
-import { getQuestions, t } from "@avanti/core";
+import { getQuestions, newCaseAnswers, t } from "@avanti/core";
 import { createApp } from "./app";
 import { AiIntelligence } from "./ai";
 import { MemoryStorage } from "./storage";
@@ -170,7 +170,7 @@ it("keeps initial intake answers as proposals and confirms corrected values thro
   expect(res.status).toBe(200);
   const initial = await row(item.id);
   expect(initial.practiceId).toBe("isee_ordinario");
-  expect(initial.answers).toEqual({});
+  expect(initial.answers).toEqual(newCaseAnswers());
   const proposal = initial.conversationProposals.find((p) => p.questionId === "household_count")!;
   expect(proposal.value).toBe(4);
   const confirmed = await request(`/c/${token}/conversation/confirm`, {
@@ -242,7 +242,7 @@ it("rolls back all accepted proposals on invalid corrections and rejects duplica
       })
     ).status,
   ).toBe(400);
-  expect((await row(item.id)).answers).toEqual({});
+  expect((await row(item.id)).answers).toEqual(newCaseAnswers());
   expect(
     (
       await request(`/c/${token}/conversation/confirm`, {

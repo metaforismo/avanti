@@ -19,7 +19,6 @@ import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStor
 import { createPortal } from "react-dom";
 import type { ChecklistItem, CitizenCase, DocumentSummary, Finding } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/field";
 import { FileName } from "@/components/ui/file-name";
 import { Notice } from "@/components/ui/notice";
 import { Pill } from "@/components/ui/pill";
@@ -29,20 +28,28 @@ import { useChanged } from "@/components/ui/use-changed";
 import {
   documentsProgress,
   errorMessage,
+  format,
   plural,
   type CitizenMessages,
   type Widen,
 } from "@/lib/citizen/messages-core";
-import type { CitizenCaseApi, PendingUpload } from "@/lib/citizen/use-citizen-case";
+import type {
+  CitizenCaseApi,
+  DuplicateUpload,
+  PendingUpload,
+} from "@/lib/citizen/use-citizen-case";
+import { forgetLost, lostFiles } from "@/lib/citizen/unsent-files";
 import { cn } from "@/lib/cn";
 import { directionOf } from "@/lib/citizen/document-language";
 import { documentCountsOf, readinessOf, splitRequest } from "@/lib/citizen/view";
+import { paperGroup, paperPlan, type PaperGroup, type PaperKind } from "@avanti/core/papers";
 import type { Readiness } from "@avanti/core/readiness";
 import { ownerSuffix, requestLabel } from "@avanti/core/request-labels";
 import { ActionErrorNotice } from "./action-error";
 import { Bidi } from "./bidi";
 import type { StepProps } from "./citizen-app";
 import { PhotoTips } from "./photo-tips";
+import { MoveDocument, paperTitle, placeLabel, PlacementPrompt, whoLabel } from "./placement";
 import { SaveLinkActions } from "./save-link";
 import { onlineRetries } from "@/lib/citizen/online-retry";
 import { rise } from "./motion";
@@ -56,16 +63,27 @@ const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp,image/heic,.heic
 export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
   const counts = documentCountsOf(data);
   const progressLabel = documentsProgress(data.language, counts, m);
-  const sections = useFrozenOrder(groupByMember(data, m));
+  const groups = useFrozenOrder(data);
   const allReady = counts.required > 0 && counts.ready === counts.required;
-  // The photo tips sit right under the first document still to do: open until the first file
-  // arrives (unusable photos are the first cause of calls to the CAF), one line after. Under
-  // the first card, not above the list, so that card starts in the first screen at 320×568.
-  const firstTodo = sections
-    .flatMap((section) => section.items)
-    .find((item) => readinessOf(item, data) === "todo")?.id;
-  const tips = <PhotoTips m={m} defaultOpen={data.documents.length === 0} />;
-  const unmatched = data.documents.filter((doc) => !doc.checklistItemId);
+  const left = (group: PaperGroup) =>
+    data.checklist.filter(
+      (item) => paperGroup(item) === group && readinessOf(item, data) === "todo",
+    ).length;
+  // What is left, by where it is: the first thing people need to know is what they can do now.
+  const leftWords = [
+    left("home") > 0 && format(m.docs.leftHome, { n: left("home") }),
+    left("request") > 0 && format(m.docs.leftRequest, { n: left("request") }),
+  ].filter((part): part is string => Boolean(part));
+  // A paper the desk added and has not matched yet is the desk's to sort, not the citizen's.
+  const unplaced = data.documents.filter((doc) => !doc.checklistItemId && !doc.desk);
+  const [placed, setPlaced] = useState<string | null>(null);
+  const placedRef = useRef<HTMLParagraphElement>(null);
+  const onPlaced = (items: ChecklistItem[]) => {
+    setPlaced(items.map(placeLabel).join(", "));
+    // The row just answered is gone: focus goes to the line that says where it went, right
+    // before the next one, instead of falling back to the top of the page.
+    requestAnimationFrame(() => placedRef.current?.focus({ preventScroll: true }));
+  };
   const operatorMessage = data.status === "needs_citizen" ? lastOperatorMessage(data) : null;
   const request = operatorMessage ? splitRequest(operatorMessage.text, data.checklist) : null;
   // The bottom bar is portalled to <body>, which exists only in the browser: rendered once
@@ -112,12 +130,21 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
             words, green with the tick once every required document is ready. */}
         <p
           className={cn(
-            "tabular mt-2 flex items-center gap-1.5 text-[0.9375rem]",
+            "tabular mt-2 flex items-start gap-1.5 text-[0.9375rem]",
             allReady ? "font-semibold text-ok" : "text-ink-2",
           )}
         >
-          {allReady && <Check className="size-4 shrink-0" strokeWidth={3} aria-hidden />}
-          {progressLabel}
+          {allReady && <Check className="mt-1 size-4 shrink-0" strokeWidth={3} aria-hidden />}
+          <span>
+            {progressLabel}
+            {leftWords.length > 0 && (
+              <span className="block font-semibold text-ink">
+                {new Intl.ListFormat(data.language, { type: "unit", style: "short" }).format(
+                  leftWords,
+                )}
+              </span>
+            )}
+          </span>
         </p>
       </div>
 
@@ -171,74 +198,37 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
 
       <ActionErrorNotice error={api.actionError} m={m} onDismiss={api.clearActionError} />
 
-      {sections.map((section, index) => {
-        const doneCount = section.items.filter((item) => readinessOf(item, data) !== "todo").length;
-        const complete = doneCount === section.items.length;
-        const split = section.items.findIndex((item) => item.id === firstTodo) + 1;
-        const card = (item: ChecklistItem) => (
-          <ChecklistCard key={item.id} item={item} data={data} api={api} m={m} token={token} />
-        );
-        return (
-          <section
-            key={section.key}
-            aria-labelledby={`section-${section.key}`}
-            {...rise(3 + index, "grid grid-cols-[minmax(0,1fr)] gap-3")}
-          >
-            <div className="flex items-center justify-between gap-3 px-1">
-              <h2
-                id={`section-${section.key}`}
-                className="flex min-w-0 items-center gap-2.5 font-display text-xl font-semibold tracking-[-0.01em]"
-              >
-                {section.key !== "household" && (
-                  <span
-                    aria-hidden
-                    className="grid size-8 shrink-0 place-items-center rounded-full bg-folder text-sm font-bold text-stamp"
-                  >
-                    {Array.from(section.title.trim())[0]?.toUpperCase()}
-                  </span>
-                )}
-                <span className="line-clamp-2 min-w-0 break-words">
-                  <Bidi text={section.title} />
-                </span>
-              </h2>
-              <span
-                aria-hidden
-                className={cn(
-                  "tabular inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold transition-colors duration-200",
-                  complete ? "bg-ok-wash text-ok" : "bg-sunk text-ink-2",
-                )}
-              >
-                {complete && <Check className="size-3.5" strokeWidth={3} />}
-                {doneCount}/{section.items.length}
-              </span>
-            </div>
-            {split > 0 ? (
-              <>
-                <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-                  {section.items.slice(0, split).map(card)}
-                </ul>
-                {tips}
-                {split < section.items.length && (
-                  <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-                    {section.items.slice(split).map(card)}
-                  </ul>
-                )}
-              </>
-            ) : (
-              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">{section.items.map(card)}</ul>
-            )}
-          </section>
-        );
-      })}
+      <AddTogether api={api} m={m} data={data} primary={counts.todo > 0} />
 
-      {unmatched.length > 0 && (
-        <section className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg bg-sunk p-4">
-          <div>
-            <h2 className="font-display text-xl font-semibold">{m.docs.unmatched}</h2>
-            <p className="mt-1 text-ink-2">{m.docs.unmatchedHint}</p>
+      {/* Always mounted: a live region that appears with its text is not announced. */}
+      <p
+        ref={placedRef}
+        tabIndex={-1}
+        role="status"
+        className="-mt-3 flex items-start gap-2 text-body-sm font-semibold text-ok outline-none empty:hidden"
+      >
+        {placed && (
+          <>
+            <Check className="mt-0.5 size-4 shrink-0" strokeWidth={3} aria-hidden />
+            <span className="min-w-0">{format(m.docs.placed, { title: placed })}</span>
+          </>
+        )}
+      </p>
+
+      {unplaced.length > 0 && (
+        <section
+          aria-labelledby="papers-to-sort"
+          // Dashed, like everything still open: a suggestion must never look like a done thing.
+          className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border-[1.5px] border-dashed border-stamp/50 bg-stamp-wash/40 p-3.5"
+        >
+          <div className="px-1">
+            <h2 id="papers-to-sort" className="font-display text-xl font-semibold">
+              {plural(data.language, unplaced.length, m.docs.sort)}
+            </h2>
+            <p className="mt-1 text-body-sm text-ink-2">{m.docs.sortHint}</p>
           </div>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
-            {unmatched.map((doc) => (
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+            {unplaced.map((doc) => (
               <DocumentRow
                 key={doc.id}
                 doc={doc}
@@ -246,27 +236,28 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
                 api={api}
                 m={m}
                 token={token}
-                showAssign
+                onPlaced={onPlaced}
               />
             ))}
           </ul>
         </section>
       )}
 
-      {/* Every document done: the tips stay reachable, folded, before the last upload. */}
-      {firstTodo === undefined && tips}
+      {counts.todo > 0 && <PhotoTips m={m} defaultOpen={data.documents.length === 0} />}
 
-      <section className="rounded-lg border-[1.5px] border-dashed border-line-strong p-5">
-        <h2 className="font-semibold">{m.docs.uploadAny}</h2>
-        <p className="mt-1 text-body-sm text-ink-3">{m.docs.uploadAnyHint}</p>
-        <PendingUploads
-          uploads={api.uploads.filter((u) => u.checklistItemId === null)}
-          duplicate={api.duplicateUpload?.checklistItemId === null}
+      {groups.map(({ group, kinds }, index) => (
+        <PaperGroupSection
+          key={group}
+          group={group}
+          kinds={kinds}
+          index={index}
+          data={data}
           api={api}
           m={m}
+          token={token}
+          onPlaced={onPlaced}
         />
-        <UploadButtons api={api} m={m} checklistItemId={null} className="mt-4" />
-      </section>
+      ))}
 
       {counts.todo > 0 && (
         <section aria-labelledby="resume-later" className="px-1">
@@ -293,17 +284,21 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
               <p
                 className={cn(
                   "flex items-center gap-2 text-sm [@media(max-height:640px)]:hidden",
-                  counts.todo + counts.checking === 0 ? "font-semibold text-ok" : "text-ink-2",
+                  counts.todo + counts.checking + unplaced.length === 0
+                    ? "font-semibold text-ok"
+                    : "text-ink-2",
                 )}
               >
-                {counts.todo + counts.checking === 0 && (
+                {counts.todo + counts.checking + unplaced.length === 0 && (
                   <Check className="cz-pop size-4 shrink-0" strokeWidth={3} aria-hidden />
                 )}
-                {counts.todo > 0
-                  ? plural(data.language, counts.todo, m.docs.missing)
-                  : counts.checking > 0
-                    ? plural(data.language, counts.checking, m.docs.allUploaded)
-                    : m.docs.allDone}
+                {unplaced.length > 0
+                  ? plural(data.language, unplaced.length, m.docs.sort)
+                  : counts.todo > 0
+                    ? plural(data.language, counts.todo, m.docs.missing)
+                    : counts.checking > 0
+                      ? plural(data.language, counts.checking, m.docs.allUploaded)
+                      : m.docs.allDone}
               </p>
               {/* While documents are missing, uploading is the next step: the way on stays, quieter. */}
               <Button
@@ -336,6 +331,9 @@ const itemId = (id: string) => `item-${id}`;
 function showItem(id: string) {
   const card = document.getElementById(itemId(id));
   if (!card) return;
+  // An optional paper sits in a folded group: nothing can be scrolled to inside it.
+  const folded = card.closest("details");
+  if (folded) folded.open = true;
   card.tabIndex = -1;
   card.dataset.jumped = "";
   card.addEventListener(
@@ -359,43 +357,448 @@ function lastOperatorMessage(data: CitizenCase) {
 }
 
 /**
- * The order of the cards is taken once, when the step opens: a card that becomes ready stays
- * where the citizen's thumb left it and shows its tick there, instead of sliding to the bottom
- * while another one takes its place. Items that appear later (an answer edited, a request from
- * the office) join at the end of their section; the next visit sorts again.
+ * The papers by where they are (at home, to request, optional), each kind once. Kinds already
+ * done when the step opens go last in their group; the order is taken then and kept for the
+ * visit: a card that becomes ready shows its tick where the citizen's thumb left it.
  */
-function useFrozenOrder(sections: ReturnType<typeof groupByMember>) {
-  const [order] = useState(() => sections.flatMap((section) => section.items.map((i) => i.id)));
-  const rank = (id: string) => {
-    const index = order.indexOf(id);
-    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
-  };
-  return sections.map((section) => ({
-    ...section,
-    items: [...section.items].sort((a, b) => rank(a.id) - rank(b.id)),
+function useFrozenOrder(data: CitizenCase) {
+  const [done] = useState(
+    () =>
+      new Set(
+        data.checklist.filter((item) => readinessOf(item, data) !== "todo").map((item) => item.id),
+      ),
+  );
+  const rank = (kind: PaperKind) => Number(kind.items.every((item) => done.has(item.id)));
+  return paperPlan(data.checklist).map(({ group, kinds }) => ({
+    group,
+    kinds: [...kinds].sort((a, b) => rank(a) - rank(b)),
   }));
 }
 
-function groupByMember(data: CitizenCase, m: M) {
-  const sections = new Map<string, { key: string; title: string; items: ChecklistItem[] }>();
-  for (const item of data.checklist) {
-    const key = item.memberId ?? "household";
-    const title = item.memberId ? (item.memberName ?? m.members.title) : m.docs.household;
-    if (!sections.has(key)) sections.set(key, { key, title, items: [] });
-    sections.get(key)!.items.push(item);
-  }
-  // Required and unfinished first: what still needs doing is what people look for.
-  const rank = (item: ChecklistItem) =>
-    (item.required ? 0 : 2) + (readinessOf(item, data) === "todo" ? 0 : 1);
-  // What is for the whole family comes first: at the bottom, under every person, it was the
-  // item found only by scrolling, and the counts above did not seem to add up.
-  const ordered = [...sections.values()].sort(
-    (a, b) => Number(b.key === "household") - Number(a.key === "household"),
+/**
+ * «Aggiungili tutti insieme»: many papers in one go, in any order. They land in «da sistemare»
+ * with a suggestion each; the per-paper buttons below stay for who prefers one at a time.
+ */
+function AddTogether({
+  api,
+  m,
+  data,
+  primary,
+}: {
+  api: CitizenCaseApi;
+  m: M;
+  data: CitizenCase;
+  primary: boolean;
+}) {
+  const lost = useSyncExternalStore(
+    noSubscribe,
+    () => lostFiles(data.id),
+    () => 0,
   );
-  return ordered.map((section) => ({
-    ...section,
-    items: [...section.items].sort((a, b) => rank(a) - rank(b)),
-  }));
+  const [lostSeen, setLostSeen] = useState(false);
+  // A phone's camera gives back one photo at a time: after the first, the button asks for the next.
+  const [shot, setShot] = useState(false);
+  const uploads = api.uploads.filter((u) => u.checklistItemId === null);
+  const picker = useFilePicker(api, null, () => setShot(true));
+  return (
+    <section
+      aria-labelledby="add-together"
+      className="rounded-lg bg-surface p-4 ring-1 ring-line-strong sm:p-5"
+    >
+      <h2 id="add-together" className="font-display text-xl font-semibold tracking-[-0.01em]">
+        {m.docs.addAll}
+      </h2>
+      <p className="mt-1 text-body-sm text-ink-2">{m.docs.addAllHint}</p>
+      {lost > 0 && !lostSeen && (
+        <Notice
+          tone="warn"
+          className="mt-3"
+          onDismiss={() => {
+            forgetLost(data.id);
+            setLostSeen(true);
+          }}
+          dismissLabel={m.common.close}
+        >
+          {plural(data.language, lost, m.docs.lost)}
+        </Notice>
+      )}
+      <div className="relative mt-3.5 flex flex-col gap-2">
+        {picker.inputs}
+        <Button
+          size="lg"
+          variant={primary ? "primary" : "tinted"}
+          className={cn(
+            "hidden min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem] pointer-coarse:inline-flex",
+            primary && "ticket-btn",
+          )}
+          onClick={picker.camera}
+        >
+          <Camera className="size-5" aria-hidden />
+          {shot ? m.docs.nextPhoto : m.docs.takePhoto}
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          className="hidden min-h-12 w-full rounded-(--radius-touch) pointer-coarse:inline-flex"
+          onClick={picker.files}
+        >
+          <FileUp className="size-4" aria-hidden />
+          {m.docs.chooseMany}
+        </Button>
+        {/* With a mouse there is one way in, and it is the main one. */}
+        <Button
+          size="lg"
+          variant={primary ? "primary" : "tinted"}
+          className={cn(
+            "min-h-14 w-full rounded-(--radius-touch) text-[1.0625rem] pointer-coarse:hidden",
+            primary && "ticket-btn",
+          )}
+          onClick={picker.files}
+        >
+          <FileUp className="size-5" aria-hidden />
+          {m.docs.chooseMany}
+        </Button>
+      </div>
+      <PendingUploads
+        uploads={uploads}
+        duplicates={api.duplicates.filter((d) => d.checklistItemId === null)}
+        api={api}
+        m={m}
+      />
+    </section>
+  );
+}
+
+function PaperGroupSection({
+  group,
+  kinds,
+  index,
+  data,
+  api,
+  m,
+  token,
+  onPlaced,
+}: {
+  group: PaperGroup;
+  kinds: PaperKind[];
+  index: number;
+  onPlaced: (items: ChecklistItem[]) => void;
+} & CardProps) {
+  const items = kinds.flatMap((kind) => kind.items);
+  const doneCount = items.filter((item) => readinessOf(item, data) !== "todo").length;
+  const complete = doneCount === items.length;
+  // Optional papers wait folded, unless one already has something to look at.
+  const [open] = useState(() => items.some((item) => item.status !== "missing" || item.note));
+  const id = `papers-${group}`;
+  const title = { home: m.docs.groupHome, request: m.docs.groupRequest, later: m.docs.groupLater }[
+    group
+  ];
+  const hint = { home: null, request: m.docs.groupRequestHint, later: m.docs.groupLaterHint }[
+    group
+  ];
+  const count = (
+    <span
+      aria-hidden
+      className={cn(
+        "tabular inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-sm font-semibold transition-colors duration-200",
+        complete ? "bg-ok-wash text-ok" : "bg-sunk text-ink-2",
+      )}
+    >
+      {complete && <Check className="size-3.5" strokeWidth={3} />}
+      {doneCount}/{items.length}
+    </span>
+  );
+  const cards = (
+    <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+      {kinds.flatMap((kind) => {
+        const shared = { data, api, m, token, onPlaced };
+        // Different words for different people (the applicant's identity card, a relative's) are
+        // different things to read: one card each.
+        const same = kind.items.every((item) => item.description === kind.items[0]!.description);
+        return kind.items.length > 1 && same ? (
+          <KindCard key={kind.requirementId} items={kind.items} {...shared} />
+        ) : (
+          kind.items.map((item) => <ChecklistCard key={item.id} item={item} {...shared} />)
+        );
+      })}
+    </ul>
+  );
+  const heading = "font-display text-xl font-semibold tracking-[-0.01em]";
+  if (group === "later")
+    return (
+      <details open={open} {...rise(3 + index, "group")}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-sm px-1 [&::-webkit-details-marker]:hidden">
+          <h2 id={id} className={cn(heading, "min-w-0 flex-1")}>
+            {title}
+          </h2>
+          {count}
+          <ChevronDown
+            className="size-5 shrink-0 text-ink-3 transition-transform duration-200 group-open:rotate-180"
+            aria-hidden
+          />
+        </summary>
+        <p className="mb-3 px-1 text-body-sm text-ink-2">{hint}</p>
+        {cards}
+      </details>
+    );
+  return (
+    <section aria-labelledby={id} {...rise(3 + index, "grid grid-cols-[minmax(0,1fr)] gap-3")}>
+      <div className="px-1">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id={id} className={cn(heading, "min-w-0")}>
+            {title}
+          </h2>
+          {count}
+        </div>
+        {hint && <p className="mt-0.5 text-body-sm text-ink-2">{hint}</p>}
+      </div>
+      {cards}
+    </section>
+  );
+}
+
+type CardProps = { data: CitizenCase; api: CitizenCaseApi; m: M; token: string };
+
+/** What paper it is and, on demand, where to find it. */
+function PaperText({ item, m }: { item: ChecklistItem; m: M }) {
+  const [howOpen, setHowOpen] = useState(false);
+  const howId = useId();
+  return (
+    <>
+      {/* Always whole: it says which paper counts. «Dove lo trovo» follows on the same line. */}
+      <p className="mt-2 text-body-sm text-ink-2">
+        {item.description}
+        {item.howToGet && (
+          <>
+            {" "}
+            <button
+              type="button"
+              aria-expanded={howOpen}
+              aria-controls={howId}
+              onClick={() => setHowOpen((v) => !v)}
+              // 24 px tall in the text, 44 px to the finger.
+              className="relative inline-flex items-center gap-0.5 rounded-sm font-semibold whitespace-nowrap text-stamp after:absolute after:-inset-x-1 after:-inset-y-2.5"
+            >
+              {m.docs.howToGet}
+              <ChevronDown
+                className={cn("size-4 transition-transform duration-200", howOpen && "rotate-180")}
+                aria-hidden
+              />
+            </button>
+          </>
+        )}
+      </p>
+      {item.howToGet && howOpen && (
+        <p
+          id={howId}
+          className="mt-2 animate-fade-in rounded-sm bg-sunk px-3 py-2.5 whitespace-pre-line text-ink-2"
+        >
+          {item.howToGet}
+        </p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The same paper asked to several people, or for several accounts: explained once, then a line
+ * each. Four health cards were four cards of the same words.
+ */
+function KindCard({
+  items,
+  m,
+  ...shared
+}: CardProps & { items: ChecklistItem[]; onPlaced: (items: ChecklistItem[]) => void }) {
+  const first = items[0]!;
+  const done = items.every((item) => readinessOf(item, shared.data) !== "todo");
+  const phase = useSettling(done);
+  return (
+    <li
+      className={cn(
+        "rounded-lg bg-surface p-4 ring-1 transition-[box-shadow] duration-200",
+        done ? "ring-line" : "ring-line-strong",
+      )}
+    >
+      <h3 className="text-[1.0625rem] leading-snug font-semibold">
+        <Bidi text={paperTitle(first.title)} />
+      </h3>
+      {!(done && phase === "settled") && (
+        <div
+          className={cn(
+            "transition-opacity duration-200 ease-(--ease-out)",
+            phase === "fading" && "opacity-0",
+          )}
+        >
+          <PaperText item={first} m={m} />
+        </div>
+      )}
+      <ul className="mt-2 divide-y divide-line">
+        {items.map((item) => (
+          <PaperLine key={item.id} item={item} m={m} {...shared} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function PaperLine({
+  item,
+  data,
+  api,
+  m,
+  token,
+  onPlaced,
+}: CardProps & { item: ChecklistItem; onPlaced: (items: ChecklistItem[]) => void }) {
+  const readiness = readinessOf(item, data);
+  const { status, shown, warn, changed } = useStatus(item, readiness);
+  const done = readiness !== "todo";
+  const who = whoLabel(item);
+  const open = item.status !== "verified" && item.status !== "waived";
+  const picker = useFilePicker(api, item.id);
+  return (
+    <li
+      id={itemId(item.id)}
+      aria-label={placeLabel(item)}
+      className="py-2.5 outline-none last:pb-0 data-jumped:rounded-sm data-jumped:ring-2 data-jumped:ring-stamp"
+    >
+      <div className="flex items-center gap-3">
+        <StatusMark readiness={readiness} warn={warn} shown={shown} changed={changed} />
+        <div className="min-w-0 flex-1">
+          {/* Never clamped: with two accounts at one bank the owner is what tells them apart. */}
+          <p className="leading-snug font-semibold break-words">
+            <bdi>{who}</bdi>
+          </p>
+          <StatusText readiness={readiness} status={status} m={m} />
+        </div>
+        {open && (
+          <div className="relative flex shrink-0 gap-1.5">
+            {picker.inputs}
+            {done ? (
+              <Button
+                size="icon-lg"
+                variant="ghost"
+                className="rounded-(--radius-touch) text-stamp"
+                aria-label={`${m.docs.addPage}: ${placeLabel(item)}`}
+                onClick={picker.files}
+              >
+                <Plus className="size-5" aria-hidden />
+              </Button>
+            ) : (
+              <>
+                <Button
+                  size="icon-lg"
+                  variant="tinted"
+                  className="hidden rounded-(--radius-touch) pointer-coarse:inline-flex"
+                  aria-label={`${m.docs.takePhoto}: ${placeLabel(item)}`}
+                  onClick={picker.camera}
+                >
+                  <Camera className="size-5" aria-hidden />
+                </Button>
+                <Button
+                  size="icon-lg"
+                  variant="secondary"
+                  className="hidden rounded-(--radius-touch) pointer-coarse:inline-flex"
+                  aria-label={`${m.docs.chooseFile}: ${placeLabel(item)}`}
+                  onClick={picker.files}
+                >
+                  <FileUp className="size-5" aria-hidden />
+                </Button>
+                <Button
+                  size="touch"
+                  variant="tinted"
+                  className="rounded-(--radius-touch) px-3.5 whitespace-nowrap pointer-coarse:hidden"
+                  aria-label={`${m.docs.upload}: ${placeLabel(item)}`}
+                  onClick={picker.files}
+                >
+                  <FileUp className="size-4" aria-hidden />
+                  {m.docs.upload}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <ItemDetails item={item} data={data} api={api} m={m} token={token} onPlaced={onPlaced} />
+    </li>
+  );
+}
+
+/** Under an item: what the desk wrote, what is wrong, the files and the ones on their way. */
+function ItemDetails({
+  item,
+  data,
+  api,
+  m,
+  token,
+  onPlaced,
+}: CardProps & { item: ChecklistItem; onPlaced: (items: ChecklistItem[]) => void }) {
+  const documents = data.documents.filter((doc) => doc.checklistItemId === item.id);
+  const findings = data.findings.filter(
+    (f) =>
+      f.checklistItemId === item.id &&
+      !f.documentId &&
+      f.severity !== "ok" &&
+      f.code !== "checklist.missing",
+  );
+  return (
+    <>
+      {item.note && (
+        <p className="mt-3 rounded-sm bg-warn-wash px-3 py-2.5 text-ink">
+          <span className="font-semibold">{m.docs.operatorNote}: </span>
+          {item.note}
+        </p>
+      )}
+      {findings.map((finding) => (
+        <FindingLine key={finding.id} finding={finding} />
+      ))}
+      {documents.length > 0 && (
+        <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-2">
+          {documents.map((doc) => (
+            <DocumentRow
+              key={doc.id}
+              doc={doc}
+              data={data}
+              api={api}
+              m={m}
+              token={token}
+              onPlaced={onPlaced}
+            />
+          ))}
+        </ul>
+      )}
+      <PendingUploads
+        uploads={api.uploads.filter((u) => u.checklistItemId === item.id)}
+        duplicates={api.duplicates.filter((d) => d.checklistItemId === item.id)}
+        api={api}
+        m={m}
+      />
+    </>
+  );
+}
+
+function StatusText({
+  readiness,
+  status,
+  m,
+}: {
+  readiness: Readiness;
+  status: ChecklistItem["status"];
+  m: M;
+}) {
+  // An empty dashed mark next to an upload key says «da caricare» by itself: written on every
+  // line it was the most repeated word on the page. Read aloud, it is still needed.
+  if (status === "missing") return <p className="sr-only">{m.docs.status.missing}</p>;
+  return (
+    <p
+      className={cn(
+        "mt-0.5 text-sm font-medium",
+        // «Da rifare» is a step to take, not the citizen's mistake: warn, never danger.
+        readiness === "ready" ? "text-ok" : readiness === "checking" ? "text-ink-3" : "text-warn",
+      )}
+    >
+      {readiness === "checking" ? m.docs.statusChecking : m.docs.status[status]}
+    </p>
+  );
 }
 
 /**
@@ -463,24 +866,9 @@ function ChecklistCard({
   api,
   m,
   token,
-}: {
-  item: ChecklistItem;
-  data: CitizenCase;
-  api: CitizenCaseApi;
-  m: M;
-  token: string;
-}) {
-  const [howOpen, setHowOpen] = useState(false);
-  const howId = useId();
+  onPlaced,
+}: CardProps & { item: ChecklistItem; onPlaced: (items: ChecklistItem[]) => void }) {
   const documents = data.documents.filter((doc) => doc.checklistItemId === item.id);
-  const findings = data.findings.filter(
-    (f) =>
-      f.checklistItemId === item.id &&
-      !f.documentId &&
-      f.severity !== "ok" &&
-      f.code !== "checklist.missing",
-  );
-  const uploads = api.uploads.filter((u) => u.checklistItemId === item.id);
   const readiness = readinessOf(item, data);
   const { status, shown, warn, changed } = useStatus(item, readiness);
   // Ready or being read: nothing for the citizen to do, so the card stops explaining, after a
@@ -509,20 +897,12 @@ function ChecklistCard({
           >
             <Bidi text={item.title} />
           </h3>
-          <p
-            className={cn(
-              "mt-0.5 text-sm font-medium",
-              // «Da caricare» is a step to take, not the citizen's mistake: warn, never danger.
-              readiness === "ready"
-                ? "text-ok"
-                : readiness === "checking"
-                  ? "text-ink-3"
-                  : "text-warn",
-            )}
-          >
-            {readiness === "checking" ? m.docs.statusChecking : m.docs.status[status]}
-            {!item.required && <span className="font-normal text-ink-3"> · {m.docs.optional}</span>}
-          </p>
+          {ownerSuffix(item) && (
+            <p className="text-body-sm break-words text-ink-2">
+              <bdi>{ownerSuffix(item)}</bdi>
+            </p>
+          )}
+          <StatusText readiness={readiness} status={status} m={m} />
         </div>
       </div>
       {!compact && (
@@ -532,67 +912,11 @@ function ChecklistCard({
             phase === "fading" && "opacity-0",
           )}
         >
-          {/* Always whole: it says which paper counts. «Dove lo trovo» follows on the same line. */}
-          <p className="mt-2 text-body-sm text-ink-2">
-            {item.description}
-            {item.howToGet && (
-              <>
-                {" "}
-                <button
-                  type="button"
-                  aria-expanded={howOpen}
-                  aria-controls={howId}
-                  onClick={() => setHowOpen((v) => !v)}
-                  // 24 px tall in the text, 44 px to the finger.
-                  className="relative inline-flex items-center gap-0.5 rounded-sm font-semibold whitespace-nowrap text-stamp after:absolute after:-inset-x-1 after:-inset-y-2.5"
-                >
-                  {m.docs.howToGet}
-                  <ChevronDown
-                    className={cn(
-                      "size-4 transition-transform duration-200",
-                      howOpen && "rotate-180",
-                    )}
-                    aria-hidden
-                  />
-                </button>
-              </>
-            )}
-          </p>
-          {item.howToGet && howOpen && (
-            <p
-              id={howId}
-              className="mt-2 animate-fade-in rounded-sm bg-sunk px-3 py-2.5 whitespace-pre-line text-ink-2"
-            >
-              {item.howToGet}
-            </p>
-          )}
+          <PaperText item={item} m={m} />
         </div>
       )}
 
-      {item.note && (
-        <p className="mt-3 rounded-sm bg-warn-wash px-3 py-2.5 text-ink">
-          <span className="font-semibold">{m.docs.operatorNote}: </span>
-          {item.note}
-        </p>
-      )}
-
-      {findings.map((finding) => (
-        <FindingLine key={finding.id} finding={finding} />
-      ))}
-
-      {documents.length > 0 && (
-        <ul className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-2">
-          {documents.map((doc) => (
-            <DocumentRow key={doc.id} doc={doc} data={data} api={api} m={m} token={token} />
-          ))}
-        </ul>
-      )}
-      <PendingUploads
-        uploads={uploads}
-        duplicate={api.duplicateUpload?.checklistItemId === item.id}
-        api={api}
-        m={m}
-      />
+      <ItemDetails item={item} data={data} api={api} m={m} token={token} onPlaced={onPlaced} />
 
       {item.status !== "verified" &&
         item.status !== "waived" &&
@@ -604,7 +928,6 @@ function ChecklistCard({
             m={m}
             checklistItemId={item.id}
             hasDocuments={documents.length > 0}
-            className="mt-3"
           />
         ))}
     </li>
@@ -626,63 +949,70 @@ function FindingLine({ finding }: { finding: Finding }) {
   );
 }
 
+/**
+ * The two ways to add a file: the camera (one photo, on phones) and the picker (as many files as
+ * you like). `inputs` goes inside a `relative` box: they are absolute.
+ */
+function useFilePicker(api: CitizenCaseApi, checklistItemId: string | null, onPhoto?: () => void) {
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const onFiles = (input: HTMLInputElement) => {
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (files.length) api.uploadAll(files, checklistItemId);
+    return files.length > 0;
+  };
+  const shared = { type: "file", className: "sr-only", tabIndex: -1, "aria-hidden": true } as const;
+  return {
+    camera: () => cameraRef.current?.click(),
+    files: () => fileRef.current?.click(),
+    inputs: (
+      <>
+        <input
+          ref={cameraRef}
+          accept="image/*"
+          capture="environment"
+          onChange={(e) => {
+            if (onFiles(e.target)) onPhoto?.();
+          }}
+          {...shared}
+        />
+        <input
+          ref={fileRef}
+          accept={ACCEPT}
+          multiple
+          onChange={(e) => onFiles(e.target)}
+          {...shared}
+        />
+      </>
+    ),
+  };
+}
+
 function UploadButtons({
   api,
   m,
   checklistItemId,
-  hasDocuments = false,
-  className,
+  hasDocuments,
 }: {
   api: CitizenCaseApi;
   m: M;
-  checklistItemId: string | null;
-  hasDocuments?: boolean;
-  className?: string;
+  checklistItemId: string;
+  hasDocuments: boolean;
 }) {
-  const cameraRef = useRef<HTMLInputElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const onFiles = (files: FileList | null) => {
-    for (const file of Array.from(files ?? [])) void api.upload(file, checklistItemId);
-  };
-
+  const picker = useFilePicker(api, checklistItemId);
   return (
     // The same pair on every item still to do, on one row while it fits: they share it and wrap
     // whole when a language needs more room (a label never breaks inside a 48 px key).
-    <div className={cn("flex flex-wrap gap-2", className)}>
-      <input
-        ref={cameraRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          onFiles(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <input
-        ref={fileRef}
-        type="file"
-        accept={ACCEPT}
-        multiple
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          onFiles(e.target.files);
-          e.target.value = "";
-        }}
-      />
+    <div className="relative mt-3 flex flex-wrap gap-2">
+      {picker.inputs}
       {/* Pointer type is decided in CSS, not after hydration: no layout shift on phones. */}
       <Button
         size="touch"
         type="button"
         variant="tinted"
         className="hidden min-h-12 flex-auto rounded-(--radius-touch) px-3.5 whitespace-nowrap pointer-coarse:inline-flex"
-        onClick={() => cameraRef.current?.click()}
+        onClick={picker.camera}
       >
         <Camera className="size-[1.125rem]" aria-hidden />
         {hasDocuments ? m.docs.addPage : m.docs.takePhoto}
@@ -693,7 +1023,7 @@ function UploadButtons({
         variant="tinted"
         // On phones the camera is the main way in; choosing a file steps back to a plain button.
         className="w-fit rounded-(--radius-touch) px-3.5 whitespace-nowrap pointer-coarse:min-h-12 pointer-coarse:w-auto pointer-coarse:flex-auto pointer-coarse:bg-surface pointer-coarse:text-ink pointer-coarse:ring-1 pointer-coarse:ring-line-strong pointer-coarse:ring-inset"
-        onClick={() => fileRef.current?.click()}
+        onClick={picker.files}
       >
         <FileUp className="size-4" aria-hidden />
         <span className="pointer-coarse:hidden">
@@ -741,50 +1071,40 @@ function AddPageLink({
   m: M;
   checklistItemId: string;
 }) {
-  const fileRef = useRef<HTMLInputElement>(null);
+  const picker = useFilePicker(api, checklistItemId);
   return (
-    <>
-      <input
-        ref={fileRef}
-        type="file"
-        accept={ACCEPT}
-        multiple
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={(e) => {
-          for (const file of Array.from(e.target.files ?? []))
-            void api.upload(file, checklistItemId);
-          e.target.value = "";
-        }}
-      />
+    <div className="relative">
+      {picker.inputs}
       <button
         type="button"
-        onClick={() => fileRef.current?.click()}
+        onClick={picker.files}
         className="-ms-1 mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-[0.9375rem] font-semibold text-stamp"
       >
         <Plus className="size-4" aria-hidden />
         {m.docs.addPage}
       </button>
-    </>
+    </div>
   );
 }
+
+/** Problems of the file itself, whatever paper it turns out to be. */
+const UNUSABLE = new Set(["document.illegible", "document.missing_pages", "document.failed"]);
 
 /** Errors worth another try with the same file; size and format errors are not. */
 const RETRYABLE = new Set<PendingUpload["error"]>(["network", "rate_limited", "internal"]);
 
 function PendingUploads({
   uploads,
-  duplicate,
+  duplicates,
   api,
   m,
 }: {
   uploads: PendingUpload[];
-  /** The last file picked here was already on the case: nothing was added (QA-08). */
-  duplicate: boolean;
+  duplicates: DuplicateUpload[];
   api: CitizenCaseApi;
   m: M;
 }) {
+  const retryable = uploads.filter((u) => u.error && RETRYABLE.has(u.error));
   // The live region is always mounted: one that appears with its first item is not announced.
   return (
     <ul className="grid grid-cols-[minmax(0,1fr)] gap-2 not-empty:mt-3" aria-live="polite">
@@ -842,12 +1162,29 @@ function PendingUploads({
           </li>
         );
       })}
-      {duplicate && (
+      {retryable.length > 1 && (
+        <li>
+          <Button
+            size="touch"
+            variant="tinted"
+            className="w-full rounded-(--radius-touch)"
+            onClick={() => retryable.forEach((upload) => api.retryUpload(upload.id))}
+          >
+            {m.docs.retryAll}
+          </Button>
+        </li>
+      )}
+      {duplicates.length > 0 && (
         <li className="flex animate-pop items-center gap-3 rounded-md bg-sunk p-2.5 ps-3.5 ring-1 ring-line ring-inset">
-          <p className="min-w-0 flex-1 text-sm text-ink-2">{m.docs.duplicate}</p>
+          <div className="min-w-0 flex-1 text-sm text-ink-2">
+            <p>{m.docs.duplicate}</p>
+            {duplicates.map((file) => (
+              <FileName key={file.id} name={file.fileName} className="font-semibold" />
+            ))}
+          </div>
           <button
             type="button"
-            onClick={api.clearDuplicateUpload}
+            onClick={api.clearDuplicates}
             className="grid size-11 shrink-0 place-items-center rounded-full text-ink-3 transition-transform duration-150 ease-(--ease-out) hover:bg-line active:scale-[0.92]"
             aria-label={m.common.close}
           >
@@ -895,24 +1232,25 @@ function UploadTile({ upload }: { upload: PendingUpload }) {
   );
 }
 
+/**
+ * An uploaded document with everything the citizen can do to it: look, delete, say where it goes.
+ * The one row for both places: on its item («Sposta»), and among the ones to sort, where the
+ * question of what it is takes the place of the check.
+ */
 function DocumentRow({
   doc,
   data,
   api,
   m,
   token,
-  showAssign = false,
-}: {
-  doc: DocumentSummary;
-  data: CitizenCase;
-  api: CitizenCaseApi;
-  m: M;
-  token: string;
-  showAssign?: boolean;
-}) {
+  onPlaced,
+}: CardProps & { doc: DocumentSummary; onPlaced: (items: ChecklistItem[]) => void }) {
   const [confirming, setConfirming] = useState(false);
-  const selectId = useId();
-  const confirmId = `${selectId}-confirm`;
+  const unplaced = !doc.checklistItemId;
+  const item = data.checklist.find((entry) => entry.id === doc.checklistItemId);
+  const decided = item?.status === "verified" || item?.status === "waived";
+  const rowId = useId();
+  const confirmId = `${rowId}-confirm`;
   const trashRef = useRef<HTMLButtonElement>(null);
   const [previewing, setPreviewing] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -926,7 +1264,6 @@ function DocumentRow({
     requestAnimationFrame(() => trashRef.current?.focus());
   };
   const removing = api.pending === `remove:${doc.id}`;
-  const reassigning = api.pending === `reassign:${doc.id}`;
   const isImage = doc.mimeType.startsWith("image/") && doc.mimeType !== "image/heic";
   const fileUrl = `/api/c/${encodeURIComponent(token)}/documents/${doc.id}/file`;
   const thumbClass =
@@ -957,36 +1294,43 @@ function DocumentRow({
           </a>
         )}
         <div className="min-w-0 flex-1">
-          {doc.analysis?.detectedLabel ? (
+          {doc.analysis?.detectedLabel && !unplaced ? (
             <p className="truncate text-sm font-semibold" dir="auto" title={doc.fileName}>
               {doc.analysis.detectedLabel}
             </p>
           ) : (
             <FileName name={doc.fileName} className="text-sm font-semibold" />
           )}
-          <p className="truncate text-sm text-ink-3">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-3">
             {doc.status === "processing" ? (
               <span className="inline-flex items-center gap-1.5">
-                <Spinner className="size-3.5" />
+                <Spinner className="size-3.5 shrink-0" />
                 {m.docs.checking}
               </span>
             ) : (
               <>
-                <span dir="ltr">{formatSize(doc.sizeBytes, data.language)}</span>
-                {doc.pages && doc.pages > 1
-                  ? ` · ${plural(data.language, doc.pages, m.docs.pages)}`
-                  : ""}
+                <span>
+                  {doc.desk ? `${m.docs.fromDesk} · ` : ""}
+                  <span dir="ltr">{formatSize(doc.sizeBytes, data.language)}</span>
+                  {doc.pages && doc.pages > 1
+                    ? ` · ${plural(data.language, doc.pages, m.docs.pages)}`
+                    : ""}
+                </span>
                 {doc.reuse && (
-                  <Pill tone="stamp" className="ms-2">
+                  <Pill tone="stamp">
                     <History aria-hidden />
                     {m.docs.reused.label} · {m.docs.reused[doc.reuse.status]}
                   </Pill>
                 )}
               </>
             )}
+            {!unplaced && !decided && !doc.desk && (
+              <MoveDocument doc={doc} data={data} api={api} m={m} onPlaced={onPlaced} />
+            )}
           </p>
         </div>
-        {!confirming && (
+        {/* What the desk added is the desk's to move or delete (the API refuses it too). */}
+        {!confirming && !doc.desk && (
           <button
             ref={trashRef}
             type="button"
@@ -1020,31 +1364,14 @@ function DocumentRow({
           </div>
         </div>
       )}
-      <DocumentCheck doc={doc} api={api} m={m} />
-      {showAssign && (
-        <div className="mt-3 flex items-center gap-2">
-          <label htmlFor={selectId} className="shrink-0 text-sm text-ink-2">
-            {m.docs.assignTo}
-          </label>
-          <Select
-            id={selectId}
-            value={doc.checklistItemId ?? ""}
-            disabled={reassigning}
-            onChange={(e) => void api.reassign(doc.id, e.target.value || null)}
-            compact
-            wrapperClassName="min-w-0 flex-1"
-            className="text-sm"
-          >
-            <option value="">{m.docs.notAssigned}</option>
-            {data.checklist.map((item) => (
-              <option key={item.id} value={item.id}>
-                {ownerSuffix(item) ? `${item.title} (${ownerSuffix(item)})` : item.title}
-              </option>
-            ))}
-          </Select>
-          {reassigning && <Spinner className="size-4 text-stamp" />}
-        </div>
-      )}
+      {!unplaced && <DocumentCheck doc={doc} api={api} m={m} />}
+      {/* Nobody has said what it is yet: only what is wrong with the file itself is worth saying,
+          and «Letto: sembra a posto» would look like an answer. */}
+      {unplaced &&
+        data.findings
+          .filter((f) => f.documentId === doc.id && UNUSABLE.has(f.code))
+          .map((finding) => <FindingLine key={finding.id} finding={finding} />)}
+      {unplaced && <PlacementPrompt doc={doc} data={data} api={api} m={m} onPlaced={onPlaced} />}
       {isImage && (
         <Sheet
           open={previewing}

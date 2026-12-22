@@ -14,8 +14,25 @@ import { buildHousehold, householdMinimum } from "./household";
 
 /** The «Nessuno» option of a question that selects household members. */
 export const NOBODY = "none";
-export const CATALOG_VERSION = "2027-preparation.1";
+export const CATALOG_VERSION = "2027-preparation.2";
 export type Answers = Record<string, AnswerValue>;
+
+/**
+ * What every new case starts with. The version stays with the case: a dossier opened before
+ * keeps the items it was born with (documents and reviews are tied to their ids), so a change in
+ * the catalogue never leaves a paper without its item. Cases without a version are
+ * `2027-preparation.1`.
+ */
+export function newCaseAnswers(practiceYear?: number): Answers {
+  return {
+    catalog_version: CATALOG_VERSION,
+    ...(practiceYear === undefined ? {} : { practice_year: practiceYear }),
+  };
+}
+
+/** Since `2027-preparation.2` each account asks for one certificate, not balance and average. */
+export const hasAccountCertificate = (answers: Answers) =>
+  typeof answers.catalog_version === "string";
 export type QuestionDefinition = { question: Question; dependsOn: string[] };
 export type PracticeDefinition = {
   id: PracticeId;
@@ -296,6 +313,28 @@ const extraPrompts = {
     "Чи маєте чинний ISEE? Він не обов’язковий для Assegno unico.",
     "هل لديك ISEE ساري؟ ليس إلزاميًا لطلب Assegno unico.",
     "আপনার বৈধ ISEE আছে? Assegno unico চাইতে এটি বাধ্যতামূলক নয়।",
+  ],
+  // Istruzioni DSU 2026, parte 5: job loss, suspension or reduced work, benefits that stopped, or
+  // a large drop. The thresholds stay with the operator: they can change every year.
+  recent_income_drop: [
+    "Negli ultimi mesi qualcuno ha perso il lavoro o guadagna molto meno?",
+    "In the last few months, has anyone lost their job or started earning much less?",
+    "Ces derniers mois, quelqu’un a-t-il perdu son travail ou gagne-t-il beaucoup moins ?",
+    "En los últimos meses, ¿alguien ha perdido el trabajo o gana mucho menos?",
+    "În ultimele luni, cineva și-a pierdut locul de muncă sau câștigă mult mai puțin?",
+    "Чи хтось останніми місяцями втратив роботу або став заробляти набагато менше?",
+    "هل فقد أحد عمله في الأشهر الأخيرة أو أصبح دخله أقل بكثير؟",
+    "গত কয়েক মাসে কেউ কি চাকরি হারিয়েছেন বা অনেক কম আয় করছেন?",
+  ],
+  recent_income_help: [
+    "Conta anche un aiuto che si è interrotto. I documenti da preparare non cambiano: serve allo sportello.",
+    "Benefits that stopped count too. The documents to prepare stay the same: this is for the desk.",
+    "Une aide interrompue compte aussi. Les documents à préparer ne changent pas : c’est pour le guichet.",
+    "También cuenta una ayuda que se ha interrumpido. Los documentos no cambian: es para la ventanilla.",
+    "Contează și un ajutor care s-a oprit. Documentele de pregătit rămân aceleași: este pentru ghișeu.",
+    "Допомога, яку припинили виплачувати, теж враховується. Документи не змінюються: це для відділення.",
+    "تُحسب أيضًا مساعدة توقفت. لا تتغير الوثائق المطلوبة: هذه المعلومة للشباك.",
+    "বন্ধ হয়ে যাওয়া সহায়তাও ধরুন। নথির তালিকা বদলায় না: তথ্যটি কাউন্টারের জন্য।",
   ],
   children: [
     "Ci sono figli di 18–20 anni, con disabilità o con affidamento particolare?",
@@ -733,6 +772,17 @@ export function questionDefinitions(
     selectMembers("maintenance_members", "maintenance");
     named("exempt_income", "yes_no", "incomeGroup");
     selectMembers("exempt_income_members", "exempt_income");
+    // Not asked to a case opened before: it would reopen an interview already completed.
+    if (hasAccountCertificate(answers))
+      add(
+        "recent_income_drop",
+        "yes_no",
+        localize(language, extraPrompts.recent_income_drop),
+        "incomeGroup",
+        true,
+        [],
+        { help: localize(language, extraPrompts.recent_income_help) },
+      );
   } else if (practiceId === "assegno_unico") {
     add("auu_existing", "yes_no", localize(language, extraPrompts.existing));
     add("has_isee", "yes_no", localize(language, extraPrompts.isee), "incomeGroup", false);

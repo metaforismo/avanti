@@ -5,6 +5,7 @@ import { copilotDossier } from "./copilot-context";
 import { queuePrioritySql } from "./copilot-queue";
 import { and, asc, eq, inArray, getTableColumns, sql } from "drizzle-orm";
 import {
+  answerChanges,
   cases,
   organizations,
   offices,
@@ -85,9 +86,10 @@ export async function audit(
   now: Date,
   actorId: string | null = null,
   metadata: Record<string, number | boolean | null> = {},
-) {
+): Promise<string> {
+  const id = crypto.randomUUID();
   await db.insert(events).values({
-    id: crypto.randomUUID(),
+    id,
     caseId: row.id,
     caseReference: row.reference,
     officeId: row.officeId ?? null,
@@ -98,6 +100,7 @@ export async function audit(
     at: now.toISOString(),
     metadata,
   });
+  return id;
 }
 type ViewData = {
   organization: typeof organizations.$inferSelect & {
@@ -178,6 +181,8 @@ function evaluateCase(
         : null,
     citizenKeptAt: d.citizenKeptAt ? iso(d.citizenKeptAt) : null,
     rejectedAt: d.rejectedAt ? iso(d.rejectedAt) : null,
+    // The name is added for the console only (dossierView).
+    desk: d.uploadedByOperatorId ? { operatorName: null } : null,
     citizenCheck: { status: d.status === "processing" ? "pending" : "warning", messages: [] },
   }));
   for (const item of checklist) {
@@ -454,17 +459,31 @@ export async function dossierView(
 ): Promise<CaseDossier> {
   const data = await loadViewData(db, row, now, profile, operatorId);
   const view = await citizenView(db, row, now, "it", true, data);
-  const [timeline, actors] = await Promise.all([
+  const [timelineRows, actors] = await Promise.all([
+    // The corrected answers come with their event: one round trip, not one more.
     db
-      .select()
+      .select({ event: getTableColumns(events), change: getTableColumns(answerChanges) })
       .from(events)
+      .leftJoin(answerChanges, eq(answerChanges.eventId, events.id))
       .where(and(eq(events.caseId, row.id), eq(events.organizationId, row.organizationId)))
-      .orderBy(asc(events.at), asc(events.id)),
+      .orderBy(asc(events.at), asc(events.id), asc(answerChanges.position)),
     db
       .select({ id: operators.id, name: operators.name })
       .from(operators)
       .where(eq(operators.organizationId, row.organizationId)),
   ]);
+  const timeline: (typeof events.$inferSelect)[] = [];
+  const changesByEvent = new Map<string, (typeof answerChanges.$inferSelect)[]>();
+  for (const { event, change } of timelineRows) {
+    if (timeline.at(-1)?.id !== event.id) timeline.push(event);
+    if (change) changesByEvent.set(event.id, [...(changesByEvent.get(event.id) ?? []), change]);
+  }
+  const uploaders = new Map(data.storedDocs.map((d) => [d.id, d.uploadedByOperatorId]));
+  for (const document of view.documents)
+    if (document.desk)
+      document.desk = {
+        operatorName: actors.find((actor) => actor.id === uploaders.get(document.id))?.name ?? null,
+      };
   const summary = dossierSummary(row.practiceId, row.answers, view.household);
   const dossier: CaseDossier = {
     id: row.id,
@@ -541,7 +560,17 @@ export async function dossierView(
           ? (actors.find((actor) => actor.id === e.actorId)?.name ?? null)
           : null,
       type: e.type,
-      label: timelineLabel(e.type),
+      label: timelineLabel(e.type, e.actor),
+      ...(changesByEvent.has(e.id)
+        ? {
+            changes: changesByEvent.get(e.id)!.map(({ questionId, question, previous, next }) => ({
+              questionId,
+              question,
+              previous,
+              next,
+            })),
+          }
+        : {}),
     })),
     citizenNote: row.citizenNote,
     internalNotes: row.internalNotes,

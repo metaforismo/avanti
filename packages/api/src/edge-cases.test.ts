@@ -459,7 +459,6 @@ it("metrics: a period without data has zeros, null averages and a complete daily
     casesReady: 0,
     completeAtFirstSubmission: null,
     avgCitizenMinutes: null,
-    avgReviewMinutes: null,
     needsCitizenRate: null,
   });
   expect(result.daily).toEqual(
@@ -741,7 +740,6 @@ it("metrics: zero practices yields null rates and averages rather than NaN", asy
     casesSubmitted: 0,
     casesReady: 0,
     avgCitizenMinutes: null,
-    avgReviewMinutes: null,
     completeAtFirstSubmission: null,
     needsCitizenRate: null,
     byPractice: [],

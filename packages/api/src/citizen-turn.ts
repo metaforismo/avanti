@@ -12,6 +12,7 @@ import {
   applyAnswer,
   editAnswer,
   getPractice,
+  newCaseAnswers,
   skipQuestion,
   t,
   intakeViolence,
@@ -92,10 +93,11 @@ export function applyTurn(
   if (input.type === "choose_practice") {
     assertStartable(input.practiceId);
     if (practiceId !== input.practiceId)
-      answers =
-        current.answers.practice_year === undefined
-          ? {}
-          : { practice_year: current.answers.practice_year };
+      answers = newCaseAnswers(
+        typeof current.answers.practice_year === "number"
+          ? current.answers.practice_year
+          : undefined,
+      );
     return { practiceId: input.practiceId, answers, unavailablePractice };
   }
   if (input.type === "text") {

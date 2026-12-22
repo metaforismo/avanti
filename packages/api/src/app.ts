@@ -26,10 +26,12 @@ import { mountPublicRoutes } from "./routes/public";
 import { mountCitizenAssistant } from "./citizen-assistant";
 import { mountCitizenRoutes } from "./citizen";
 import { mountAdministrationRoutes } from "./routes/administration";
+import { mountDeskRoutes } from "./desk";
 import { mountOperatorRoutes } from "./operator";
 import { mountCaseAssignment } from "./case-assignment";
 import { mountCitizenHandoff } from "./citizen-handoff";
 import { mountPilotReportRoutes } from "./routes/pilot-report";
+import { mountPilotTimings } from "./pilot-timings";
 import { mountAuditRoutes } from "./audit-log";
 import { mountNearReady } from "./near-ready";
 import { mountCopilot } from "./copilot";
@@ -90,6 +92,7 @@ export function createApp(options: ApiOptions) {
     "/quick-replies/*",
     "/operators/*",
     "/audit/*",
+    "/pilot-timings/*",
   ]) {
     app.use(path, authenticated);
     if (!path.startsWith("/auth/")) app.use(path, limited);
@@ -121,6 +124,7 @@ export function createApp(options: ApiOptions) {
   mountConversationRoutes(app, services);
   mountCaseAssignment(app, services);
   mountOperatorRoutes(app, services);
+  mountDeskRoutes(app, services);
   mountCitizenHandoff(app, services);
   mountDocumentArchive(app, services);
   mountFamilyReuseRoutes(app, services);
@@ -129,6 +133,7 @@ export function createApp(options: ApiOptions) {
   mountQuickReplyRoutes(app, services);
   mountAuditRoutes(app, services);
   mountPilotReportRoutes(app, services);
+  mountPilotTimings(app, services);
   mountSystemStatus(app, services);
   mountCopilot(app, services);
   mountNearReady(app, services);

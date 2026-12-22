@@ -228,12 +228,12 @@ test("a refused export says why instead of failing as a browser download", async
   await openCase(page, id);
 
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Altro" }).click();
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("menuitem", { name: "Scarica fascicolo PDF" }).click();
   expect((await download).suggestedFilename()).toBe(`${reference}.pdf`);
 
   await endSession(page);
-  await page.getByRole("button", { name: "Altro" }).click();
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("menuitem", { name: "Scarica dati JSON" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Download non riuscito" })).toBeVisible();
   await expect(page.getByRole("alert").filter({ hasText: "La sessione è scaduta" })).toBeVisible();

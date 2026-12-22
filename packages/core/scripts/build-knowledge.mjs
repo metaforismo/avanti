@@ -18,6 +18,7 @@ export const KNOWLEDGE_POLICY = {
       "Raccolta documentale condizionata": "Documenti da raccogliere",
       "Casi che richiedono verifica dell'operatore": "Casi da verificare con il CAF",
       "Esclusione di 50.000 euro e novità 2026": "Esclusioni e prestazioni familiari",
+      "ISEE corrente: quando segnalarlo": "ISEE corrente",
       "Istruzioni di caricamento (revisione backend PR #3)":
         "Attestazioni bancarie e copie dei documenti",
     },

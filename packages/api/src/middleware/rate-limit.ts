@@ -56,6 +56,18 @@ export const RATE_POLICIES = {
     ip: [minute(400), hour(4000)],
   },
   upload: { category: "upload", primary: [minute(30), hour(120)], ip: [minute(400), hour(4000)] },
+  // A folder of photocopies at the desk, scanned or dropped together, many people a day.
+  deskUpload: {
+    category: "deskUpload",
+    primary: [minute(60), hour(600)],
+    ip: [minute(400), hour(4000)],
+  },
+  // An interview typed at the desk is a tap a second, each with its preview when it corrects.
+  deskAnswers: {
+    category: "deskAnswers",
+    primary: [minute(120), hour(3000)],
+    ip: [minute(1200)],
+  },
   leads: { category: "leads", primary: [], ip: [minute(5)] },
   export: { category: "export", primary: [minute(20)], ip: [minute(200)] },
   assign: { category: "assign", primary: [minute(20), hour(200)], ip: [minute(200)] },
@@ -92,6 +104,14 @@ function policy(path: string, method: string): Policy | null {
     (method === "POST" && /^\/api\/c\/[^/]+\/erasure-request$/.test(path))
   )
     return RATE_POLICIES.citizenData;
+  if (method === "POST" && /^\/api\/cases\/[^/]+\/documents$/.test(path))
+    return RATE_POLICIES.deskUpload;
+  if (
+    (method === "PATCH" && /^\/api\/cases\/[^/]+\/answers$/.test(path)) ||
+    (method === "POST" && /^\/api\/cases\/[^/]+\/answers\/preview$/.test(path)) ||
+    (["PATCH", "DELETE"].includes(method) && /^\/api\/cases\/[^/]+\/documents\/[^/]+$/.test(path))
+  )
+    return RATE_POLICIES.deskAnswers;
   if (method === "GET" && /^\/api\/cases\/[^/]+\/ai\/(brief|consistency|dsu-prefill)$/.test(path))
     return RATE_POLICIES.copilotRead;
   if (method === "POST" && /^\/api\/cases\/[^/]+\/near-ready\/evaluate$/.test(path))
@@ -103,7 +123,10 @@ function policy(path: string, method: string): Policy | null {
     method === "POST"
   )
     return RATE_POLICIES.translate;
-  if (method === "GET" && ["/api/reports/pilot", "/api/reports/near-ready"].includes(path))
+  if (
+    method === "GET" &&
+    ["/api/reports/pilot", "/api/reports/pilot/register", "/api/reports/near-ready"].includes(path)
+  )
     return RATE_POLICIES.export;
   if (method === "GET" && path === "/api/audit/export.csv") return RATE_POLICIES.export;
   if (method === "GET" && /^\/api\/cases\/[^/]+\/export$/.test(path)) return RATE_POLICIES.export;
@@ -175,6 +198,8 @@ export function rateLimit(services: Services): MiddlewareHandler<ApiEnv> {
         "assign",
         "handoff",
         "archive",
+        "deskUpload",
+        "deskAnswers",
       ].includes(rule.category) ||
         context.get("operator"))
     ) {

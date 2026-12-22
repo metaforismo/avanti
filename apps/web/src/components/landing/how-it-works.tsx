@@ -115,7 +115,7 @@ function Deliver() {
       <p className={cn("flex gap-2 rounded-md px-2.5 py-2", MISSING.operator.wash)}>
         <FileWarning className={cn("mt-0.5 size-4 shrink-0", MISSING.operator.text)} aria-hidden />
         <span>
-          <span className="block font-semibold">Giacenza media 2025</span>
+          <span className="block font-semibold">Attestazione della banca, dati 2025</span>
           <span className="text-[0.8125rem] text-ink-2">Conto Fineco, già chiesta</span>
         </span>
       </p>

@@ -51,6 +51,8 @@ const labels: Partial<Record<AuditAction, string>> = {
   "quick_reply.reordered": "Risposte rapide riordinate",
   "settings.updated": "Impostazioni dell’organizzazione aggiornate",
   "near_ready.resumed": "Suggerimento «quasi pronta» riattivato dopo una sospensione",
+  "pilot_timings.enabled": "Registro dei tempi del pilota acceso",
+  "pilot_timings.disabled": "Registro dei tempi del pilota spento",
   "office.created": "Sportello creato",
   "office.updated": "Sportello aggiornato",
   "organization.bootstrapped": "Organizzazione e primo amministratore creati",
@@ -59,14 +61,14 @@ const labels: Partial<Record<AuditAction, string>> = {
   "audit.exported": "Registro attività esportato in CSV",
   "activity.recorded": "Attività registrata",
 };
-export function auditLabel(action: AuditAction, details: AuditDetails = {}) {
+export function auditLabel(action: AuditAction, details: AuditDetails = {}, actor?: string) {
   if (action === "pilot_report.exported") {
     // Older events can lack format metadata: do not infer an export from the action name.
     if (details.reportPdf) return "Rapporto del pilota esportato (PDF)";
     if (details.reportCsv) return "Rapporto del pilota esportato (CSV)";
     if (details.reportJson) return "Rapporto del pilota consultato";
   }
-  return labels[action] ?? timelineLabel(action);
+  return labels[action] ?? timelineLabel(action, actor);
 }
 
 export async function recordActivity(
@@ -127,6 +129,7 @@ function eventView(row: typeof events.$inferSelect): AuditEvent {
     label: auditLabel(
       action.success ? action.data : "activity.recorded",
       details.success ? details.data : {},
+      row.actor,
     ),
     case: caseId
       ? { id: caseId, reference: row.caseReference, deleted: row.caseId === null }

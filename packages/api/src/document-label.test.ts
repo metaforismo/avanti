@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { requirements } from "@avanti/core";
+import { readableRequirements } from "@avanti/core";
 import {
   createDatabase,
   cases,
@@ -49,15 +49,15 @@ beforeAll(async () => {
     [
       "fresh",
       "saldo_conto_2025.pdf",
-      heuristicAnalysis("saldo_conto_2025.pdf", Object.keys(requirements)),
+      heuristicAnalysis("saldo_conto_2025.pdf", readableRequirements(true)),
     ],
     // Last year's statement in this case: the label keeps the file's own year.
     [
       "older",
       "saldo_conto_2024.pdf",
-      heuristicAnalysis("saldo_conto_2024.pdf", Object.keys(requirements)),
+      heuristicAnalysis("saldo_conto_2024.pdf", readableRequirements(false)),
     ],
-    ["unknown", "ESEMPIO.pdf", heuristicAnalysis("ESEMPIO.pdf", Object.keys(requirements))],
+    ["unknown", "ESEMPIO.pdf", heuristicAnalysis("ESEMPIO.pdf", readableRequirements(true))],
     [
       "ai",
       "foto.jpg",
@@ -94,7 +94,7 @@ async function labels(audience: "operator" | "citizen") {
 it("labels detected types in Italian for the operator, never with the internal id", async () => {
   expect(await labels("operator")).toEqual({
     legacy: "Documento d’identità",
-    fresh: "Saldo al 31/12/2025 e dati del rapporto",
+    fresh: "Attestazione della banca o delle Poste per l’ISEE, dati 2025",
     older: "Saldo al 31/12/2024 e dati del rapporto",
     unknown: null,
     ai: "Carta d'identità elettronica",

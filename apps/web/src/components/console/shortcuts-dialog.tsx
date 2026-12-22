@@ -22,7 +22,18 @@ const GROUPS = [
       [["I"], "Chiedi integrazione"],
       [["P"], "Segna come pronta"],
       [["N"], "Prossima pratica della coda, con gli stessi filtri"],
+      [["C"], "Compila la DSU nel gestionale"],
       [["⌘", "J"], "Chiedi al fascicolo (Ctrl+J su Windows)"],
+    ],
+  },
+  {
+    title: "Compila la DSU",
+    keys: [
+      [["Invio"], "Copia il campo e passa al successivo (anche C)"],
+      [["↑", "↓"], "Campo precedente e successivo, anche quelli che mancano"],
+      [["←", "→"], "Quadro precedente e successivo"],
+      [["V"], "Conferma il valore letto dall’AI; R lo scarta"],
+      [["D"], "Mostra il documento, nella finestra stretta"],
     ],
   },
   {

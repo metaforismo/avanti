@@ -127,7 +127,7 @@ test("an upload lost with the connection is sent again once it is back", async (
 }) => {
   await openDocuments(page);
   await context.setOffline(true);
-  await page.locator('input[type="file"][multiple]').first().setInputFiles(PNG);
+  await page.locator('li[id^="item-"] input[type="file"][multiple]').first().setInputFiles(PNG);
   await expect(page.getByRole("button", { name: "Riprova" })).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText(/1 di \d+ pront[oi]/)).toBeVisible();

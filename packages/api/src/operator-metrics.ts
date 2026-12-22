@@ -38,13 +38,7 @@ function average(values: (number | null)[]) {
 
 export type MetricCase = Pick<
   CaseRow,
-  | "id"
-  | "createdAt"
-  | "submittedAt"
-  | "practiceId"
-  | "language"
-  | "firstSubmissionComplete"
-  | "reviewStartedAt"
+  "id" | "createdAt" | "submittedAt" | "practiceId" | "language" | "firstSubmissionComplete"
 >;
 
 export function calculateMetrics(
@@ -76,14 +70,6 @@ export function calculateMetrics(
         completions.set(event.caseId, event);
     }
   }
-  const reviewDurations = rows.flatMap((row) => {
-    const completion = completions.get(row.id);
-    if (!completion) return [];
-    const recorded = completion.metadata.durationMinutes;
-    if (typeof recorded === "number" && recorded >= 0) return [recorded];
-    // Older events still use their own completion time, never the row's later mutable timestamp.
-    return [minutes(row.reviewStartedAt, completion.at)];
-  });
   const startedByDay = new Map<string, number>();
   const submittedByDay = new Map<string, number>();
   for (const row of started) {
@@ -117,7 +103,6 @@ export function calculateMetrics(
       ? submitted.filter((row) => row.firstSubmissionComplete === true).length / submitted.length
       : null,
     avgCitizenMinutes: average(submitted.map((row) => minutes(row.createdAt, row.submittedAt))),
-    avgReviewMinutes: average(reviewDurations),
     baselineMinutesPerCase,
     needsCitizenRate: submitted.length
       ? submitted.filter((row) => requested.has(row.id)).length / submitted.length

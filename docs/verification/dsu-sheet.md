@@ -78,6 +78,10 @@ AVANTI_DSU_PROOF_PATH="$PWD/docs/verification/dsu-sheet-demo.json" \
   pnpm --filter @avanti/api exec vitest run src/dsu-sheet-demo.test.ts
 ```
 
+**21 dicembre 2026.** Il prospetto si compila in `/console/pratiche/[id]/compila`: prove in
+`apps/web/src/lib/console/dsu-workbench.test.ts` (sul JSON di questa pagina) e
+`apps/web/e2e/console-workbench.spec.ts`.
+
 Validazione finale: `pnpm format:check`, `pnpm check` (15 task riusciti, inclusi
 524 test core e 264 test API) e `pnpm build` verdi. Nessuna modifica a `apps/web/src`
 o operazione Git di scrittura da parte del backend.

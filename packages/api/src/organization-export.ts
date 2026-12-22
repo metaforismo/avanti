@@ -1,12 +1,13 @@
 import { consumeMfaCode, mfaCipher, recordMfaFailure } from "./mfa";
 import { createHmac } from "node:crypto";
-import { eq, getTableColumns, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import {
   renewalReminders,
   organizations,
   offices,
   operators,
   settings,
+  pilotTimings,
   quickReplies,
   prefillDecisions,
   nearReadyEvaluations,
@@ -16,6 +17,7 @@ import {
   cases,
   documents,
   messages,
+  answerChanges,
   checklistReviews,
   events,
   consumeRateLimit,
@@ -26,6 +28,7 @@ import { OrganizationExportRequest } from "@avanti/contracts";
 import { verifyPassword } from "./security";
 import { AdminCommandFailure } from "./admin-bootstrap";
 import { recordActivity } from "./audit-log";
+import { isMonthClosed, monthOf, registerCells, type PilotTimingRow } from "./pilot-timing-stats";
 
 export async function exportOrganization(
   db: Database,
@@ -154,6 +157,7 @@ export async function exportOrganization(
         memberId: documents.memberId,
         status: documents.status,
         analysis: documents.analysis,
+        uploadedByOperatorId: documents.uploadedByOperatorId,
       })
       .from(documents)
       .innerJoin(cases, eq(documents.caseId, cases.id))
@@ -193,6 +197,22 @@ export async function exportOrganization(
       settings:
         (await tx.select().from(settings).where(eq(settings.organizationId, organization.id)))[0] ??
         null,
+      // Never row by row: next to the events below, a case's minutes would say whose they were.
+      pilotRegister: registerCells(
+        (
+          await tx
+            .select()
+            .from(pilotTimings)
+            .where(
+              and(
+                eq(pilotTimings.organizationId, organization.id),
+                isNotNull(pilotTimings.outcome),
+              ),
+            )
+        ).filter((row): row is typeof row & PilotTimingRow =>
+          isMonthClosed(monthOf(row.week!), now),
+        ),
+      ),
       quickReplies: await tx
         .select()
         .from(quickReplies)
@@ -242,6 +262,12 @@ export async function exportOrganization(
         .where(caseFilter)
         .orderBy(dossierChatTurns.createdAt, dossierChatTurns.id),
       checklistReviews: reviews,
+      answerChanges: await tx
+        .select(getTableColumns(answerChanges))
+        .from(answerChanges)
+        .innerJoin(cases, eq(answerChanges.caseId, cases.id))
+        .where(caseFilter)
+        .orderBy(answerChanges.at, answerChanges.eventId, answerChanges.position),
       events: await tx
         .select()
         .from(events)

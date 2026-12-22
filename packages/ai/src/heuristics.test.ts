@@ -21,6 +21,23 @@ it.each([
   expect(analysis.referenceYear).toBe(year);
 });
 
+it.each([
+  // One certificate per account: whatever value the name mentions, it is that sheet.
+  ["saldo 2025.pdf", "bank_certificate"],
+  ["giacenza media.pdf", "bank_certificate"],
+  ["certificazione isee poste.pdf", "bank_certificate"],
+  ["certificazione unica.pdf", "income"],
+  ["Carta d'identità.jpg", "identity"],
+  // A savings book is not a vehicle's papers.
+  ["libretto postale.jpg", null],
+  ["libretto di circolazione.jpg", "vehicle"],
+] as const)("%s → %s with the single certificate", (fileName, requirement) => {
+  expect(
+    heuristicAnalysis(fileName, ["identity", "income", "vehicle", "bank_certificate"])
+      .detectedRequirementId,
+  ).toBe(requirement);
+});
+
 it("asks the model for the data year, not the CU or DSU year in the title", () => {
   const prompt = documentAnalysisPrompt();
   expect(prompt).toContain('a "CU 2026" certifies 2025 income');

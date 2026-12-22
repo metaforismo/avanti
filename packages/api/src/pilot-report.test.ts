@@ -31,13 +31,12 @@ it("empty periods distinguish zeros from unmeasured averages and missing baselin
   expect(r.total.deliveries).toBe(0);
   expect(r.total.deliveryRate.value).toBeNull();
   expect(r.total.completeness.value).toBeNull();
-  expect(r.total.times.every((t) => t.value === null && t.sample === 0)).toBe(true);
   expect(r.baseline.manualMinutesPerCase).toBeNull();
   expect(
     r.total.thresholds.every((t) => t.outcome === "dati_insufficienti" && t.minimumSample === 50),
   ).toBe(true);
 });
-it("a single case never exposes its count, times, completeness, identifiers or event metadata", () => {
+it("a single case never exposes its count, completeness, identifiers or event metadata", () => {
   const r = report(rows(1), [
     {
       caseId: "private-case-0",
@@ -49,7 +48,6 @@ it("a single case never exposes its count, times, completeness, identifiers or e
   expect(r.total.starts).toBe("<5");
   expect(r.total.deliveries).toBe("<5");
   expect(r.total.byLanguage).toEqual([{ language: "it", count: null }]);
-  expect(r.total.times.every((t) => t.sample === "<5" && t.value === null)).toBe(true);
   expect(r.total.completeness.value).toBeNull();
   expect(JSON.stringify(r)).not.toMatch(/private-case|durationMinutes|tokenHash|answers|contact/);
 });
@@ -73,9 +71,8 @@ it("evaluates the exact 70% boundary without rounding, and declares insufficient
   expect(conversion(report(rows(50, 34))).outcome).toBe("non_raggiunta");
   expect(conversion(report(rows(49, 35))).outcome).toBe("dati_insufficienti");
 });
-it("does not convert exactly five calendar minutes saved or a 15-point proxy into verified success", () => {
+it("does not convert five calendar minutes against the declared baseline or a 15-point proxy into verified success", () => {
   const r = report(rows(50), [], 17); // 17 - 12 = 5, but not active work.
-  expect(r.total.times[0]?.value).toBe(12);
   expect(r.total.completeness.value).toBe(1);
   expect(r.baseline).toMatchObject({
     manualMinutesPerCase: 17,
@@ -88,7 +85,7 @@ it("does not convert exactly five calendar minutes saved or a 15-point proxy int
   ]);
   expect(r.total.thresholds.slice(0, 2).map((t) => t.target)).toEqual([5, 15]);
 });
-it("counts requests after submission once per case, uses recorded last review duration and excludes unknown completeness", () => {
+it("counts requests after submission once per case and excludes unknown completeness", () => {
   const data = rows(20);
   data.slice(0, 5).forEach((r) => {
     r.firstSubmissionComplete = null;
@@ -97,29 +94,10 @@ it("counts requests after submission once per case, uses recorded last review du
     { caseId: r.id, type: "case.requested", at: "2027-01-05T10:00:00Z", metadata: {} }, // Before submission, excluded.
     { caseId: r.id, type: "case.requested", at: "2027-01-06T10:00:00Z", metadata: {} },
     { caseId: r.id, type: "citizen.requested", at: "2027-01-07T10:00:00Z", metadata: {} },
-    {
-      caseId: r.id,
-      type: "review.completed",
-      at: "2027-01-08T10:00:00Z",
-      metadata: { durationMinutes: 999 },
-    },
-    {
-      caseId: r.id,
-      type: "review.completed",
-      at: "2027-01-09T10:00:00Z",
-      metadata: { durationMinutes: 7 },
-    },
   ]);
-  events.push({
-    caseId: data[5]!.id,
-    type: "review.completed",
-    at: "2027-01-09T10:00:00Z",
-    metadata: {},
-  });
   const r = report(data, events);
   expect(r.total.integrations).toEqual({ requests: 10, cases: 5 });
   expect(r.total.completeness).toMatchObject({ sample: 15, missing: 5, value: 1 });
-  expect(r.total.times[1]).toMatchObject({ sample: 5, value: 7 });
 });
 it("pools a small language with the smallest visible one, and suppresses totals across offices", () => {
   const data = rows(10);
@@ -132,7 +110,6 @@ it("pools a small language with the smallest visible one, and suppresses totals 
     { language: "it", count: null },
   ]);
   expect(r.total.starts).toBe(10);
-  expect(r.total.times[0]?.value).toBe(12);
   const second = { id: "small", name: "Piccolo" };
   const across = calculatePilotReport(
     q,
@@ -149,7 +126,6 @@ it("cannot reconstruct one unsubmitted case or one missing completeness value th
   const r = report(rows(10, 9));
   expect(r.offices[0]!.deliveries).toBeNull();
   expect(r.offices[0]!.deliveryRate.value).toBeNull();
-  expect(r.offices[0]!.times[0]?.sample).toBeNull();
   const data = rows(10);
   data[0]!.firstSubmissionComplete = null;
   const missing = report(data).offices[0]!;
@@ -325,10 +301,10 @@ describe("lingue sotto 5 accorpate in «altre» (P7)", () => {
 
 describe("inclusive Rome dates and daylight saving", () => {
   it.each([
-    ["2027-03-28", "2027-03-27T23:00:00.000Z", "2027-03-28T22:00:00.000Z", 23],
-    ["2027-10-31", "2027-10-30T22:00:00.000Z", "2027-10-31T23:00:00.000Z", 25],
-  ])("includes both local boundaries for %s (%i hours)", (day, start, end, hours) => {
-    const query = PilotReportQuery.parse({ from: day, to: day });
+    ["2027-03-01", "2027-03-31", "2027-02-28T23:00:00.000Z", "2027-03-31T22:00:00.000Z", 743],
+    ["2027-10-01", "2027-10-31", "2027-09-30T22:00:00.000Z", "2027-10-31T23:00:00.000Z", 745],
+  ])("includes both local boundaries for %s – %s", (from, to, start, end, hours) => {
+    const query = PilotReportQuery.parse({ from, to });
     const data = [
       new Date(Date.parse(start) - 1).toISOString(),
       start,
@@ -351,23 +327,28 @@ describe("inclusive Rome dates and daylight saving", () => {
     { from: "2027-02-02", to: "2027-02-01" },
     { from: "2027-01-01", to: "2028-01-01" },
     { from: "2028-01-01", to: "2029-01-01" },
-    { from: "2027-01-01", to: "2027-01-01", extra: "ignored" },
+    { from: "2027-01-01", to: "2027-01-31", extra: "ignored" },
+    // Not whole months: a day more or less would single out that day's cases.
+    { from: "2027-01-01", to: "2027-01-30" },
+    { from: "2027-01-02", to: "2027-01-31" },
+    { from: "2027-01-05", to: "2027-01-05" },
+    { from: "2027-01-01", to: "2028-01-31" },
   ])("rejects invalid queries %j", (raw) =>
     expect(PilotReportQuery.safeParse(raw).success).toBe(false),
   );
-  it("accepts a full calendar year even when leap days and DST add 366 days plus one hour", () => {
-    const query = PilotReportQuery.parse({ from: "2027-10-31", to: "2028-10-30" });
-    const { start, end } = pilotReportRange(query);
-    expect(start.toISOString()).toBe("2027-10-30T22:00:00.000Z");
-    expect(end.toISOString()).toBe("2028-10-30T23:00:00.000Z");
-    expect(end.getTime() - start.getTime()).toBe(366 * 86400000 + 3600000);
-    expect(() =>
-      calculatePilotReport(query, [], [], [office], null, new Date("2028-11-01T00:00:00Z")),
-    ).not.toThrow();
-  });
-  it("accepts a full leap year and a single day", () => {
-    expect(PilotReportQuery.safeParse({ from: "2028-01-01", to: "2028-12-31" }).success).toBe(true);
-    expect(PilotReportQuery.safeParse({ from: "2027-01-01", to: "2027-01-01" }).success).toBe(true);
+  it("accepts whole months up to twelve, leap February included", () => {
+    for (const [from, to] of [
+      ["2028-02-01", "2028-02-29"],
+      ["2028-01-01", "2028-12-31"],
+      ["2027-10-01", "2028-09-30"],
+    ])
+      expect(PilotReportQuery.safeParse({ from, to }).success).toBe(true);
+    const { start, end } = pilotReportRange({
+      from: "2027-10-01",
+      to: "2028-09-30",
+      format: "json",
+    });
+    expect(end.getTime() - start.getTime()).toBe(366 * 86400000);
   });
 });
 

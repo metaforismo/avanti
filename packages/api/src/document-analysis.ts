@@ -4,7 +4,7 @@ import { cases, documents } from "@avanti/db";
 import { DocumentAnalysis } from "@avanti/contracts";
 import { heuristicAnalysis } from "./ai";
 import { observeAi, recordOperationalCounters } from "./operational-telemetry";
-import { requirements as requirementCatalog } from "@avanti/core";
+import { hasAccountCertificate, readableRequirements } from "@avanti/core";
 import { deadline } from "./deadline";
 import { nextCaseUpdate } from "./case-version";
 import type { Services } from "./context";
@@ -52,7 +52,11 @@ export async function analyzePendingDocument(s: Services, id: string, recovery =
   );
   const [row] = await s.db.select().from(cases).where(eq(cases.id, document.caseId));
   if (!row) return;
-  if (row.status === "closed" || Date.parse(row.expiresAt) <= now.getTime()) {
+  // The link's expiry stops the citizen, not the desk working on an open case.
+  const stopped = (current: typeof row, at: Date) =>
+    current.status === "closed" ||
+    (!document.uploadedByOperatorId && Date.parse(current.expiresAt) <= at.getTime());
+  if (stopped(row, now)) {
     await s.db.transaction(async (tx) => {
       const [current] = await tx.select().from(cases).where(eq(cases.id, row.id)).for("update");
       if (!current) return;
@@ -69,7 +73,7 @@ export async function analyzePendingDocument(s: Services, id: string, recovery =
     });
     return;
   }
-  const requirements = Object.keys(requirementCatalog);
+  const requirements = readableRequirements(hasAccountCertificate(row.answers));
   const bytes = await deadline(s.storage.get(document.storageKey), 10_000);
   let analysis: DocumentAnalysis;
   try {
@@ -93,10 +97,7 @@ export async function analyzePendingDocument(s: Services, id: string, recovery =
     const changed = await tx
       .update(documents)
       .set({
-        status:
-          current.status === "closed" || Date.parse(current.expiresAt) <= finished.getTime()
-            ? "failed"
-            : "analyzed",
+        status: stopped(current, finished) ? "failed" : "analyzed",
         analysis,
         analysisLeaseToken: null,
         analysisLeaseUntil: null,

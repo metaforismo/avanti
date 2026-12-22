@@ -64,6 +64,8 @@ _Nuova pratica_ (in alto a sinistra):
   italiano più la lingua del cittadino).
 - **Mostra al cittadino** apre il QR a schermo intero: chi è seduto davanti a te lo inquadra
   dal tuo monitor.
+- **Compila allo sportello** salta il link: il fascicolo si apre sulle domande e le fate
+  insieme (vedi [Quando il cittadino è davanti a te](#quando-il-cittadino-è-davanti-a-te)).
 
 Il link è personale: chi lo ha può vedere la pratica. Non incollarlo in gruppi o email
 condivise.
@@ -95,13 +97,37 @@ Si legge dall'alto in basso:
    Cliccando una riga arrivi alla voce.
 2. **Riepilogo** e **Documenti** per persona: per ogni voce _Verifica_, _Rifiuta_ (con un motivo
    che il cittadino legge tradotto) o _Non serve_. Il simbolo ↺ annulla la decisione.
-3. **Risposte del cittadino** e **Conversazione**, con il testo originale accanto alla traduzione.
+3. **Risposte** e **Conversazione**, con il testo originale accanto alla traduzione.
 
 A destra: contatti, tempi misurati, **note interne** (solo per gli operatori, si salvano da sole)
 e la cronologia.
 
 La revisione — e il cronometro — partono alla tua prima azione, non quando apri la pratica: puoi
 dare un'occhiata senza falsare i tempi.
+
+### Quando il cittadino è davanti a te
+
+Ha portato i fogli, o ti dice che una risposta è sbagliata: non serve rifiutare e chiedere di
+nuovo, si sistema dal fascicolo.
+
+- **Aggiungere i documenti.** Trascina i file sulla voce giusta, premi **Aggiungi**, oppure usa
+  **Webcam** per fotografare i fogli uno dopo l’altro. Formati e limiti sono quelli del cittadino
+  (PDF, JPG, PNG, WebP, HEIC, 4 MB a file). Se lasci un file fuori dalle voci finisce tra i
+  **Documenti non abbinati** e, quando Avanti lo riconosce, propone la voce.
+- Ogni file aggiunto così porta la scritta **dallo sportello** e il tuo nome. Il cittadino lo vede
+  nel suo link ma non può toglierlo; tu puoi spostarlo o eliminarlo aprendolo. I file del cittadino
+  si spostano e si rifiutano, non si eliminano.
+- **Correggere una risposta.** Premi **Correggi**: prima di confermare vedi quali documenti si
+  aggiungono e quali non servono più. Il valore di prima resta nella cronologia («3 → 4»). Se una
+  voce sparisce i suoi file restano nel fascicolo, tra i non abbinati.
+- **Una pratica intera.** Per chi non ha lo smartphone: _Nuova pratica_ → **Compila allo
+  sportello**, consegna l’informativa privacy, rispondi alle domande con lui, aggiungi i fogli e
+  premi **Inizia la revisione**. Su una pratica che il cittadino ha già iniziato dal telefono trovi
+  **Compila allo sportello** in alto.
+
+Se un documento richiesto arriva a mano mentre la pratica è in **Attesa cittadino**, la pratica
+torna **In revisione** da sola quando non manca più niente di ciò che avevi chiesto. Una pratica
+**Pronta** modificata torna in revisione. Una pratica chiusa va prima riaperta.
 
 ### Controllo automatico dei documenti
 
@@ -159,21 +185,39 @@ prenotazione. Ogni voce ha una casella da spuntare. Si stampa anche quando non m
 per esempio per consegnare a chi ha la pratica pronta orari e cosa portare. Se le domande non sono finite la pagina te lo dice: l'elenco può ancora
 cambiare. La stampa compare nel registro attività, perché porta dati personali su carta.
 
-### Prospetto DSU: copiare nel gestionale
+### Compilare la DSU nel gestionale
 
-Quando la pratica è pronta, il fascicolo apre da solo il **Prospetto DSU**: gli stessi dati,
-nell'ordine del modello DSU (quadri A, B e FC per ogni componente, conto, immobile, veicolo).
+Nel fascicolo, **Prospetto DSU** dice per ogni quadro se è completo, cosa manca e cosa va
+controllato. **Compila** (tasto **C**) apre la pagina di compilazione a tutto schermo: il documento
+da una parte, i campi nell'ordine del modello DSU dall'altra.
 
-- Ogni valore ha il suo pulsante **Copia**; _Copia il quadro_ copia tutta la sezione come due
-  colonne (nome del campo, valore), da incollare in un foglio accanto al gestionale.
-- Il pallino accanto a ogni riga dice da dove arriva il dato: **risposta del cittadino**, **da
-  leggere nel documento** (il link apre il documento), **manca**, **a cura del CAF** (dati che il
-  CAF prende da INPS o Agenzia delle Entrate, o che decide: per esempio il nucleo ai fini ISEE).
-- _Da copiare_ mostra solo i valori, _Da controllare_ solo documenti e mancanti.
+1. In alto c'è il campo da fare. **Invio** copia il valore e passa al campo successivo.
+2. Passa al gestionale (Alt+Tab), incolla, torna: il campo dopo è già pronto. Sotto il campo leggi
+   cosa hai negli appunti.
+3. Se il valore è da leggere nel documento, il file si apre accanto: scrivilo nel gestionale e premi
+   **Invio** («Fatto»).
+
+- I campi copiati hanno la spunta e restano segnati su questo computer, anche dopo aver chiuso la
+  pagina. Sul computer restano solo i codici dei campi, mai i valori.
+- **Codice fiscale** e **cognome** mancanti si scrivono qui: «Salva e copia». Dal codice si compilano
+  data, luogo di nascita e sesso. Se li hai già scritti nel gestionale, lascia vuoto e premi
+  **Invio**.
+- **↑ ↓** scorrono tutti i campi, **← →** i quadri. I campi che mancano vengono saltati, e la pagina
+  dice quanti: **Da completare** li elenca con quelli da controllare.
+- Un importo letto dall'AI è evidenziato e non si copia finché non lo confermi (**V**) guardando il
+  documento; **R** lo scarta.
+- Le date si copiano gg/mm/aaaa, gli importi con la virgola e due decimali, senza punti né simbolo
+  dell'euro. Il comune di nascita si copia senza la provincia.
+- Scegli un documento in alto per vedere solo i suoi campi.
+- **Tieni in primo piano** (Chrome ed Edge) mette i campi in una finestra piccola che resta sopra al
+  gestionale. Con altri browser si apre una finestra stretta da affiancare.
+- _Tabella_ copia un quadro intero come due colonne (campo, valore), per un foglio di calcolo.
 - Un "No" del cittadino compare come **Nessuno**: è un'esclusione dichiarata, non un dato mancante.
+- _A cura del CAF_: dati che il CAF prende da INPS o Agenzia delle Entrate, o che decide (per esempio
+  il nucleo ai fini ISEE).
 
-Avanti non legge importi dai documenti: saldi, giacenze e redditi li leggi tu nel documento
-indicato. La responsabilità della DSU resta del CAF.
+Senza AI, saldi, giacenze e redditi li leggi tu nel documento indicato. La responsabilità della DSU
+resta del CAF.
 
 ### Chiudere
 
@@ -218,7 +262,7 @@ _Impostazioni_ compare solo agli amministratori.
   cronologia delle sue azioni.
 - **Sportelli**: nome, indirizzo e orari che il cittadino vede all'inizio e sul cartello. Ogni
   sportello ha il suo link e il suo QR in _Sportelli e QR_.
-- **Parametri**: minuti per pratica prima di Avanti (la baseline per le metriche), validità dei
+- **Parametri**: minuti per pratica prima di Avanti (una stima vostra, facoltativa), validità dei
   link per i cittadini e per quanti giorni Avanti conserva i fascicoli chiusi o scaduti.
 - **Registro attività**: chi ha fatto cosa e quando (accessi, anche falliti, consultazioni,
   esportazioni, cancellazioni, modifiche agli operatori), con filtri per periodo, operatore e
@@ -228,27 +272,57 @@ _Impostazioni_ compare solo agli amministratori.
   il codice della pratica per conferma. Serve per le richieste di cancellazione degli
   interessati: verifica prima gli obblighi di conservazione del CAF. Non si può annullare.
 
-## Metriche
+## Andamento
 
-Tempi di revisione, tempo del cittadino, completezza al primo invio e richieste di
-integrazione, misurati sulle pratiche vere. Accanto al tempo di revisione c’è la baseline che il
-responsabile ha dichiarato: i due numeri si leggono affiancati, mai sottratti. I tempi della
-console sono di calendario (pause comprese); il risparmio netto si misura con il cronometro
-durante il pilota.
+Tre pagine, una domanda per ognuna.
+
+- **Questa settimana**: che cosa fare adesso, in ordine di urgenza, e quattro numeri degli ultimi 7
+  giorni. Sotto, il grafico del periodo che scegli.
+- **Rapporto del pilota** (solo amministratori): se le tre soglie sono raggiunte e che cosa manca per
+  deciderlo.
+- **Registro dei tempi**: i casi da cui viene la prova. È spento finché il CAF non lo accende.
+
+### Il cronometro del fascicolo
+
+Con il registro acceso, sotto il nome del cittadino trovi _Conta il tempo_. Premilo quando inizi: da
+lì in poi continua da un fascicolo all'altro, finché non lo metti in pausa.
+
+- Conta gli intervalli fino a 5 minuti fra due azioni nella pagina, e fino a 15 quando lavori in
+  un'altra finestra, per esempio nel gestionale.
+- Se ti fermi più a lungo non conta. Al ritorno ti chiede se quei minuti erano lavoro.
+- Hai fatto una telefonata, o hai dimenticato di avviarlo? _Correggi_ e scrivi il totale.
+
+Il registro non tiene il tuo nome, il giorno o l'ora, e nessuno vede i tempi per operatore. Se lavori
+da solo in uno sportello, i numeri dello sportello sono i tuoi. Il totale di una pratica lo vede solo
+chi l'ha in carico.
+
+### Alla chiusura
+
+Dopo _Chiudi e archivia_ compare una domanda: «Al primo appuntamento aveva tutto?». Un tocco, ed è
+facoltativa. Se rispondi di no puoi indicare che tipo di documento mancava.
+
+### I casi senza Avanti
+
+Per un confronto servono 50 casi lavorati come sempre. In _Registro dei tempi_ scrivi i minuti, o usa
+il cronometro, e la risposta sul primo appuntamento. Mai nomi o codici fiscali: il modulo li rifiuta. I minuti
+salvati non si rileggono: se hai sbagliato, togli la riga e riscrivila.
+
+Ogni mese entra nel rapporto intero, due settimane dopo la fine. Da quel giorno i suoi casi non si
+correggono più.
 
 ## Domande frequenti
 
 **Il cittadino dice che il link non funziona.** Se è scaduto, crea una nuova pratica. Se è
 "non valido", probabilmente non l'ha copiato per intero.
 
-**Il cittadino non ha lo smartphone o non se la sente.** Apri il suo link sul tuo computer e
-compilalo insieme a lui, poi stampagli i documenti da portare (_Altro_ → _Stampa i documenti da
-portare_). Oppure lavora come sempre: Avanti non è obbligatorio.
+**Il cittadino non ha lo smartphone o non se la sente.** _Nuova pratica_ → **Compila allo
+sportello**: rispondete insieme alle domande, poi stampagli i documenti che mancano (_Altro_ →
+_Stampa i documenti da portare_). Oppure lavora come sempre: Avanti non è obbligatorio.
 
 **Ho sbagliato a rifiutare un documento.** Premi ↺ sulla voce per annullare la decisione.
 
-**Un documento è finito sulla voce sbagliata.** Il cittadino può spostarlo; se serve, chiedigli
-un'integrazione indicando la voce giusta.
+**Un documento è finito sulla voce sbagliata.** Aprilo e scegli la voce giusta in **Voce della
+checklist**.
 
 ## Verifica in due passaggi
 

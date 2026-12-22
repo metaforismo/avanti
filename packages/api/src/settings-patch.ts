@@ -22,6 +22,7 @@ const LABELS: Record<SettingKey, string> = {
   nearReadyCriticalThreshold: "Soglia di lettura, dati critici",
   nearReadyOtherThreshold: "Soglia di lettura, altri dati",
   mfaRequired: "Verifica in due passaggi obbligatoria",
+  pilotTimings: "Registro dei tempi del pilota",
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

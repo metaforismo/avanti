@@ -15,8 +15,9 @@ export const PAGE_CSP = [
   "upgrade-insecure-requests",
 ].join("; ");
 
-// Only the citizen's own page records voice; the console and public pages never need it.
+// Only the citizen's own page records voice, and only the console photographs papers at the desk.
 const PERMISSIONS = "camera=(), microphone=(), geolocation=()";
+const CONSOLE_PERMISSIONS = "camera=(self), microphone=(), geolocation=()";
 const CITIZEN_PERMISSIONS = "camera=(), microphone=(self), geolocation=()";
 
 type Header = { key: string; value: string };
@@ -48,6 +49,11 @@ export function pageSecurityHeaders(production: boolean): HeaderRule[] {
     {
       source: "/pratica/:token",
       headers: [{ key: "Permissions-Policy", value: CITIZEN_PERMISSIONS }],
+    },
+    {
+      // Every page, not only the dossier: moving inside the console keeps the first page's policy.
+      source: "/console/:path*",
+      headers: [{ key: "Permissions-Policy", value: CONSOLE_PERMISSIONS }],
     },
   ];
 }

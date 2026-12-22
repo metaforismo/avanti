@@ -111,7 +111,9 @@ export function deterministicConsistency(d: CopilotDossier): ConsistencyIssue[] 
     }
     if (
       d.accountsCount === 0 &&
-      ["account_balance", "account_average", "investment"].includes(a.detectedRequirementId ?? "")
+      ["bank_certificate", "account_balance", "account_average", "investment"].includes(
+        a.detectedRequirementId ?? "",
+      )
     ) {
       issues.push({
         id: `undeclared:${doc.id}`,
@@ -202,8 +204,8 @@ const slug = (value: string) =>
 export function dsuPrefillSlots(sheet: DsuSheet | null, d: CopilotDossier): PrefillSlot[] {
   if (!sheet) return [];
   const allowed: Record<string, string[]> = {
-    "Saldo al 31 dicembre": ["account_balance", "account_average"],
-    "Giacenza media": ["account_average", "account_balance"],
+    "Saldo al 31 dicembre": ["bank_certificate", "account_balance", "account_average"],
+    "Giacenza media": ["bank_certificate", "account_average", "account_balance"],
     "Canone annuale della locazione previsto dal contratto": ["rent"],
     "Redditi da lavoro dipendente, pensione e altri redditi": ["income"],
   };

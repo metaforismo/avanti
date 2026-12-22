@@ -8,7 +8,7 @@ import type {
   Member,
   PracticeId,
 } from "@avanti/contracts";
-import { boundedCount, referenceYearFor, type Answers } from "./catalog";
+import { boundedCount, hasAccountCertificate, referenceYearFor, type Answers } from "./catalog";
 import type { RequirementId } from "./requirements";
 import {
   nameLetters,
@@ -384,7 +384,13 @@ export function buildDsuSheet(
       if ((owner?.id ?? null) !== (member?.id ?? null)) continue;
       const key = `account_${index}_${owner?.id ?? "joint"}`;
       const type = answers[`account_type_${index}`];
-      const requirement = type === "investment" ? "investment" : "account_balance";
+      // One certificate for both values, or the two items of a case opened with the older catalog.
+      const [requirement, averageFrom]: [RequirementId, RequirementId] =
+        type === "investment"
+          ? ["investment", "investment"]
+          : hasAccountCertificate(answers)
+            ? ["bank_certificate", "bank_certificate"]
+            : ["account_balance", "account_average"];
       const bank = answers[`account_bank_${index}`];
       section(
         "FC2",
@@ -422,7 +428,7 @@ export function buildDsuSheet(
             : [
                 fromDocument("Saldo al 31 dicembre", requirement, owner, key),
                 ...(type !== "other"
-                  ? [fromDocument("Giacenza media", "account_average", owner, key)]
+                  ? [fromDocument("Giacenza media", averageFrom, owner, key)]
                   : []),
               ]),
           caf(

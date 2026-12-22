@@ -8,7 +8,7 @@ import { limitLanguage, limitMessage } from "./limit-message";
 export const MAX_JSON_BYTES = 256 * 1024;
 // Only these routes read multipart files; any other body is capped whatever its Content-Type,
 // because the JSON parser does not look at the declared type.
-const FILE_ROUTE = /^\/api\/c\/[^/]+\/(documents|transcribe)$/;
+const FILE_ROUTE = /^\/api\/(c\/[^/]+\/(documents|transcribe)|cases\/[^/]+\/documents)$/;
 
 export function boundedBody(): MiddlewareHandler<ApiEnv> {
   return async (context, next) => {
@@ -45,7 +45,7 @@ export function boundedBody(): MiddlewareHandler<ApiEnv> {
     await next();
   };
 }
-const UPLOAD_PATH = /^\/api\/c\/([^/]+)\/documents$/;
+const UPLOAD_PATH = /^\/api\/(?:c|cases)\/([^/]+)\/documents$/;
 const MAX_UPLOADS_PER_CASE = 4;
 
 /**

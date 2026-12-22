@@ -12,9 +12,9 @@ import type {
 import { getQuestions, practiceYear, referenceYearFor, type Answers } from "./catalog";
 import { requestLabel } from "./request-labels";
 import { questionEstimate } from "./question-estimate";
-import { normalizedName } from "./household";
+import { ownerMatches } from "./owner";
 import { localize, type Text } from "./i18n";
-import { requirements, type RequirementId } from "./requirements";
+import { requirements, samePaper, type RequirementId } from "./requirements";
 import { validDate } from "./interview";
 import { calendarDate, calendarYear } from "./calendar";
 
@@ -249,6 +249,16 @@ const messages = {
     "قد تحتاج هذه الحالة إلى DSU كاملة. يتحقق CAF من النماذج المطلوبة.",
     "এই অবস্থায় পূর্ণ DSU লাগতে পারে। CAF দরকারি ফর্ম যাচাই করবে।",
   ],
+  "practice.current_isee": [
+    "Lo sportello valuta anche un ISEE corrente. I documenti da preparare non cambiano.",
+    "The desk also considers an up-to-date ISEE (ISEE corrente). The documents to prepare stay the same.",
+    "Le guichet évalue aussi un ISEE actualisé (ISEE corrente). Les documents à préparer ne changent pas.",
+    "La ventanilla valora también un ISEE actualizado (ISEE corrente). Los documentos no cambian.",
+    "Ghișeul evaluează și un ISEE actualizat (ISEE corrente). Documentele de pregătit rămân aceleași.",
+    "У відділенні розглянуть і оновлений ISEE (ISEE corrente). Перелік документів не змінюється.",
+    "ينظر الشباك أيضًا في ISEE محدّث (ISEE corrente). لا تتغير الوثائق المطلوبة.",
+    "কাউন্টার হালনাগাদ ISEE (ISEE corrente)-ও বিবেচনা করবে। নথির তালিকা একই থাকে।",
+  ],
   "practice.savings_exclusion": [
     "Il CAF verifica l’esclusione fino a 50.000 € complessivi per nucleo familiare di titoli di Stato, buoni fruttiferi e libretti postali ammessi. Non escludere autonomamente altri investimenti.",
     "The CAF checks the household exclusion of up to €50,000 for eligible state bonds and postal savings. Do not remove other investments yourself.",
@@ -343,6 +353,8 @@ const operatorMessages = {
     "Verifica proprietà, acquisto/costruzione e capitale residuo al 31/12/{year}: il racconto sul mutuo non conferma il residuo a quella data.",
   "practice.full_dsu":
     "Verifica i moduli della DSU integrale necessari: la situazione può richiederli.",
+  "practice.current_isee":
+    "Valutare ISEE corrente: il cittadino segnala una perdita di lavoro o un forte calo di reddito recente. Richiede un ISEE già attestato e in corso di validità; condizioni e periodo da verificare sulle istruzioni DSU vigenti, parte 5, e sulla scheda INPS «Portale unico ISEE».",
   "practice.savings_exclusion":
     "Verifica gli strumenti ammessi e il limite di 50.000 € per nucleo per titoli di Stato, buoni fruttiferi e libretti postali; non escludere altri investimenti.",
   "practice.auu_review":
@@ -469,16 +481,17 @@ export function evaluateDossier(input: DossierInput): { findings: Finding[]; pro
       !ownerMatches(analysis.ownerName, member)
     )
       finding("document.wrong_owner", member.lastName ? blocking : "warning", document, item);
-    const practiceRequirements = new Set(checklist.map((entry) => entry.requirementId));
+    const inPractice = (id: string) =>
+      checklist.some((entry) => samePaper(entry.requirementId, id));
     if (
       analysis.detectedRequirementId &&
-      ((item && item.requirementId !== analysis.detectedRequirementId) ||
-        !practiceRequirements.has(analysis.detectedRequirementId))
+      ((item && !samePaper(item.requirementId, analysis.detectedRequirementId)) ||
+        !inPractice(analysis.detectedRequirementId))
     ) {
       const severity =
         analysis.engine === "ai" &&
         analysis.confidence >= 0.75 &&
-        !practiceRequirements.has(analysis.detectedRequirementId)
+        !inPractice(analysis.detectedRequirementId)
           ? blocking
           : "warning";
       finding("document.other_practice", severity, document, item);
@@ -555,6 +568,8 @@ export function evaluateDossier(input: DossierInput): { findings: Finding[]; pro
       answers.exempt_income === true
     )
       finding("practice.full_dsu", "warning");
+    // A note, not a problem of this dossier: the ordinary ISEE is prepared either way.
+    if (answers.recent_income_drop === true) finding("practice.current_isee", "info");
     if (answers.excluded_savings === true) finding("practice.savings_exclusion", "warning");
     if (
       Object.entries(answers).some(
@@ -589,22 +604,4 @@ export function evaluateDossier(input: DossierInput): { findings: Finding[]; pro
       percent: Math.round(interviewPercent * 30 + documentsPercent * 70),
     },
   };
-}
-
-export function ownerMatches(name: string, member: Member): boolean {
-  const normalize = (value: string) =>
-    normalizedName(value)
-      .normalize("NFD")
-      .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
-      .normalize("NFC");
-  const fullName = normalize([member.firstName, member.lastName].filter(Boolean).join(" "));
-  const actual = normalize(name);
-  if (actual === fullName) return true;
-  const expectedTokens = fullName.split(" ");
-  const actualTokens = new Set(actual.split(" "));
-  const expected = new Set(expectedTokens);
-  return (
-    expectedTokens.every((token) => actualTokens.has(token)) ||
-    [...actualTokens].every((token) => expected.has(token))
-  );
 }

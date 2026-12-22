@@ -36,7 +36,7 @@ import {
   settings,
   type Database,
 } from "@avanti/db";
-import { taxCodeCheckCharacter } from "@avanti/core";
+import { newCaseAnswers, taxCodeCheckCharacter } from "@avanti/core";
 import { createApp } from "./app";
 import { GatewayIntelligence } from "./ai";
 import { hashPassword, hashToken } from "./security";
@@ -179,13 +179,17 @@ function answerFor(question: Question): AnswerValue {
   }
 }
 
-async function completeInterview(token: string, initial: CitizenCase) {
+async function completeInterview(
+  token: string,
+  initial: CitizenCase,
+  known: Record<string, AnswerValue> = {},
+) {
   let view = initial;
   for (let turn = 0; view.nextQuestion && turn < 100; turn++) {
     const response = await request(`/api/c/${token}/turn`, "POST", {
       type: "answer",
       questionId: view.nextQuestion.id,
-      value: answerFor(view.nextQuestion),
+      value: known[view.nextQuestion.id] ?? answerFor(view.nextQuestion),
     });
     expect(response.status, `Question ${view.nextQuestion.id}`).toBe(200);
     view = CitizenCase.parse(await response.json());
@@ -340,7 +344,7 @@ describe("citizen to operator integration", () => {
     const view = CitizenCase.parse(await turn.json());
     expect(view.engine).toBe("heuristic");
     expect(view.practice?.id).toBe("isee_ordinario");
-    expect(view.answers).toEqual({});
+    expect(view.answers).toEqual(newCaseAnswers());
     expect(view.conversation?.proposals).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ questionId: "accounts_count", value: 2 }),
@@ -542,6 +546,59 @@ describe("uploads and case boundaries", () => {
     expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(bytes);
   });
 
+  it("never places a file by itself: without an item it waits for the citizen's answer", async () => {
+    const intake = await start();
+    const view = await completeInterview(intake.token, intake.case);
+    const rent = view.checklist.find((item) => item.requirementId === "rent")!;
+    // The name says «contratto»: a suggestion for the page, never an answer already given.
+    const bytes = await examplePdf("ESEMPIO SENZA VOCE");
+    const uploaded = await upload(intake.token, bytes, "contratto affitto.pdf");
+    expect(uploaded.status).toBe(201);
+    const after = CitizenCase.parse(await uploaded.json());
+    expect(after.documents[0]).toMatchObject({ checklistItemId: null, memberId: null });
+    expect(after.checklist.find((item) => item.id === rent.id)?.status).toBe("missing");
+    // Picked again with the others: already there, wherever it is.
+    expect((await upload(intake.token, bytes, "contratto affitto.pdf")).status).toBe(200);
+    const placed = await request(
+      `/api/c/${intake.token}/documents/${after.documents[0]!.id}`,
+      "PATCH",
+      { checklistItemId: rent.id },
+    );
+    expect(
+      CitizenCase.parse(await placed.json()).checklist.find((item) => item.id === rent.id),
+    ).toMatchObject({ status: "uploaded", documentIds: [after.documents[0]!.id] });
+    expect((await upload(intake.token, bytes, "contratto affitto.pdf")).status).toBe(200);
+    // One photo of two papers: the same file on another item is a second document.
+    const other = view.checklist.find((item) => item.requirementId === "identity")!;
+    expect((await upload(intake.token, bytes, "contratto affitto.pdf", other.id)).status).toBe(201);
+  });
+
+  it("opens a case of the older catalog with its two bank items and no orphan documents", async () => {
+    const intake = await start();
+    const view = await completeInterview(intake.token, intake.case, { accounts_count: 1 });
+    expect(
+      view.checklist.filter((item) => item.requirementId === "bank_certificate"),
+    ).not.toHaveLength(0);
+    expect(view.checklist.some((item) => item.requirementId === "account_balance")).toBe(false);
+    // As it was written before the single certificate: no marker, no last question.
+    const [row] = await db.select().from(cases).where(eq(cases.id, view.id));
+    const { catalog_version: _, recent_income_drop: __, ...old } = row!.answers;
+    await db.update(cases).set({ answers: old }).where(eq(cases.id, view.id));
+    let older = CitizenCase.parse(await (await request(`/api/c/${intake.token}`)).json());
+    expect(older.nextQuestion).toBeNull();
+    const bank = older.checklist.filter((item) => item.group === "patrimonio_mobiliare");
+    expect(new Set(bank.map((item) => item.requirementId))).toEqual(
+      new Set(["account_balance", "account_average"]),
+    );
+    const bytes = await examplePdf("ESEMPIO BANCA");
+    for (const item of bank.slice(0, 2))
+      expect((await upload(intake.token, bytes, "banca.pdf", item.id)).status).toBe(201);
+    older = CitizenCase.parse(await (await request(`/api/c/${intake.token}`)).json());
+    expect(new Set(older.documents.map((document) => document.checklistItemId))).toEqual(
+      new Set(bank.slice(0, 2).map((item) => item.id)),
+    );
+  });
+
   it("checks bytes instead of extension, stores SHA-256 of the actual file, and downloads safely", async () => {
     const intake = await start();
     const bytes = await examplePdf();
@@ -695,7 +752,6 @@ describe("authentication and tenant isolation", () => {
     expect(result.casesSubmitted).toBe(0);
     expect(result.completeAtFirstSubmission).toBeNull();
     expect(result.avgCitizenMinutes).toBeNull();
-    expect(result.avgReviewMinutes).toBeNull();
     expect(result.needsCitizenRate).toBeNull();
     expect(result.baselineMinutesPerCase).toBe(30);
   });
@@ -1032,7 +1088,7 @@ describe("second backend review", () => {
     });
     const view = CitizenCase.parse(await response.json());
     expect(view.answered).toEqual([]);
-    expect(view.answers).toEqual({});
+    expect(view.answers).toEqual(newCaseAnswers());
     expect(view.conversation?.proposals).toContainEqual(
       expect.objectContaining({
         questionId: "household_count",

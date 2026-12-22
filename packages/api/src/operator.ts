@@ -74,16 +74,20 @@ import {
   type CaseRow,
 } from "./dossier";
 import { createCase, download } from "./citizen";
+import { completeAtDesk } from "./desk";
+import { announceReceived, recordReceived, type Received } from "./submission";
 import { ApiFailure, hashToken, newToken, notFound } from "./security";
 import { scheduleDocumentRecovery } from "./document-analysis";
 import { calculateMetrics, metricsRange } from "./operator-metrics";
 
 import { assertCaseVersion, markOperatorWork, nextCaseUpdate } from "./case-version";
+import { recordTimingStatus } from "./pilot-timings";
 import { lockOperatorAccess } from "./operator-access";
 import { idempotent, remember, replayOf, type IdempotentResult } from "./idempotency";
 
 const transitions: Record<CaseRow["status"], CaseRow["status"][]> = {
-  intake: ["closed"],
+  // Completed at the desk for someone without a phone: the interview must be finished.
+  intake: ["in_review", "closed"],
   submitted: ["in_review", "closed"],
   in_review: ["needs_citizen", "ready", "closed"],
   needs_citizen: ["in_review", "closed"],
@@ -398,6 +402,7 @@ export function mountOperatorRoutes(app: App, s: Services) {
     const { expectedUpdatedAt, ...input } = await body(c, UpdateCaseRequest);
     const operator = c.get("operator");
     let notificationId: string | undefined;
+    let received: Received | undefined;
     const row = await s.db.transaction(async (tx) => {
       await lockOperatorAccess(tx, c, s);
       const current = await caseById(tx, c.req.param("id"), operator.organizationId, true);
@@ -439,11 +444,17 @@ export function mountOperatorRoutes(app: App, s: Services) {
       // was checked above, while it is still current under the case lock.
       if (input.status === "ready" && current.status !== "ready")
         await recordNearReadyFinal(tx, current, now, operator.id, true);
-      await markOperatorWork(tx);
+      const desk =
+        current.status === "intake" && input.status === "in_review"
+          ? await completeAtDesk(tx, current, now)
+          : null;
+      // Entering the queue is new content to judge, as when the citizen sends the case.
+      if (!desk) await markOperatorWork(tx);
       const [updated] = await tx
         .update(cases)
         .set({
           ...input,
+          ...(desk ? { contact: desk.contact, submittedAt: desk.submittedAt } : {}),
           ...(input.status && input.status !== current.status ? { citizenRequestId: null } : {}),
           ...(input.status === "closed" ? { expiresAt: now.toISOString() } : {}),
           ...(input.status && input.status !== current.status
@@ -466,6 +477,13 @@ export function mountOperatorRoutes(app: App, s: Services) {
           durationMinutes: minutes(updated.reviewStartedAt, updated.reviewCompletedAt),
         });
       }
+      if (desk) {
+        await audit(tx, updated, "operator", "case.submitted", now, operator.id, {
+          blockers: desk.blockers,
+          first: current.submittedAt === null,
+        });
+        if (current.submittedAt === null) received = await recordReceived(tx, s, updated);
+      }
       if (input.status === "in_review" && current.status !== "in_review")
         await audit(
           tx,
@@ -479,6 +497,7 @@ export function mountOperatorRoutes(app: App, s: Services) {
         const eventType = current.status === "closed" ? "case.reopened" : `case.${input.status}`;
         await audit(tx, updated, "operator", eventType, now, operator.id);
       }
+      await recordTimingStatus(tx, current, updated, now);
       if (input.assigneeId !== undefined && input.assigneeId !== current.assigneeId)
         await audit(tx, updated, "operator", "case.assigned", now, operator.id);
       if (input.internalNotes !== undefined)
@@ -486,6 +505,7 @@ export function mountOperatorRoutes(app: App, s: Services) {
       return updated;
     });
     scheduleNotificationDelivery(s, notificationId);
+    if (received) await announceReceived(s, row, received);
     return c.json(await dossierView(s.db, row, s.clock(), operator.id, profile));
   });
   // The operator completes a member for the DSU. The fiscal code is personal data: it is
