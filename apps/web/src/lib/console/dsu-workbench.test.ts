@@ -67,6 +67,7 @@ describe("clipboardValue", () => {
     // Not amounts: a house number, a postcode, a registration number.
     ["Numero civico", "12", "12"],
     ["CAP", "00184", "00184"],
+    ["Identificativo rapporto", "100.123", "100.123"],
     ["Serie", "1T", "1T"],
     ["Comune o Stato estero di nascita", "REGGIO NELL'EMILIA (RE)", "REGGIO NELL'EMILIA"],
     ["Comune o Stato estero di nascita", "ALBANIA", "ALBANIA"],

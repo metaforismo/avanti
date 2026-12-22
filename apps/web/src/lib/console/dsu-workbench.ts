@@ -85,8 +85,11 @@ export function clipboardValue(label: string, value: string): string {
   if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
   const date = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
   if (date) return `${date[1]!.padStart(2, "0")}/${date[2]!.padStart(2, "0")}/${date[3]}`;
-  return amountValue(text) ?? text;
+  return CODE.test(label) ? text : (amountValue(text) ?? text);
 }
+
+/** Codes and numbers that only look like an amount: an account «100.123» is not 100123,00. */
+const CODE = /^(?:Identificativo|Codice|Numero|Serie|CAP|Targa|Estremi)\b/;
 
 /** «€ 1.234,5» → «1234,50»; null for anything that is not plainly an amount. */
 function amountValue(text: string): string | null {
