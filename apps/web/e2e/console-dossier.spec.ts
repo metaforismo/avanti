@@ -43,7 +43,7 @@ test("at 1024px the action bar stays on one row and in reach", async ({ page }) 
 
   const request = page.getByRole("button", { name: "Chiedi integrazione" });
   const ready = page.getByRole("button", { name: "Segna come pronta" });
-  const more = page.getByRole("button", { name: "Altro" });
+  const more = page.getByRole("button", { name: "Altro", exact: true });
   const back = backToQueue(page);
   const [requestBox, readyBox, moreBox, backBox] = await Promise.all([
     request.boundingBox(),
