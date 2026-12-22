@@ -259,6 +259,7 @@ describe("values that change after the copy", () => {
     const at = "2026-12-21T10:00:00.000Z";
     const later = "2026-12-21T10:00:01.000Z";
     expect(changedSince([{ type: "answer.edited", at: later }], at)).toBe(true);
+    expect(changedSince([{ type: "answer.corrected", at: later }], at)).toBe(true);
     expect(changedSince([{ type: "answer.edited", at }], at)).toBe(false);
     expect(changedSince([{ type: "case.viewed", at: later }], at)).toBe(false);
     expect(changedSince([{ type: "answer.edited", at: later }], null)).toBe(false);

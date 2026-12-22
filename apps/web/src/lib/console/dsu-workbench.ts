@@ -352,6 +352,7 @@ export function changedValues(before: readonly WorkField[], after: readonly Work
 const VALUE_EVENTS = new Set([
   "answer.updated",
   "answer.edited",
+  "answer.corrected",
   "household.member_updated",
   "renewal.household_confirmed",
 ]);
