@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronRight, Layers } from "lucide-react";
-import { useState } from "react";
+import { Check, Layers } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { ChecklistItem, CitizenCase, DocumentSummary } from "@avanti/contracts";
-import { placeDocument, type Placement } from "@avanti/core/papers";
+import { paperPlan, placeDocument, type Placement } from "@avanti/core/papers";
 import { ownerSuffix } from "@avanti/core/request-labels";
 import { Button } from "@/components/ui/button";
 import type { CitizenMessages, Widen } from "@/lib/citizen/messages-core";
@@ -128,9 +128,17 @@ export function PlacementPrompt(props: Props) {
       )}
       <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
         {inline.map((item) => (
-          <Choice key={item.id} disabled={busy} onClick={() => void place([item.id])}>
-            {whose ? <span dir="auto">{item.memberName}</span> : <ItemLabel item={item} />}
-          </Choice>
+          <button
+            key={item.id}
+            type="button"
+            disabled={busy}
+            onClick={() => void place([item.id])}
+            className={cn(KEY, "min-h-14 w-full px-4")}
+          >
+            <span className="min-w-0">
+              {whose ? <bdi>{item.memberName}</bdi> : <ItemLabel item={item} />}
+            </span>
+          </button>
         ))}
         <Button
           size="touch"
@@ -209,34 +217,61 @@ function PlacementSheet({
     close(false);
     void onPlace(ids);
   };
-  const choice = (item: ChecklistItem) =>
-    several ? (
-      <label
-        key={item.id}
-        className="flex min-h-14 cursor-pointer items-center gap-3 rounded-(--radius-touch) px-4 py-2.5 font-semibold ring-1 ring-line-strong ring-inset has-checked:bg-stamp-wash has-checked:ring-stamp has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-stamp"
-      >
-        <input
-          type="checkbox"
-          checked={picked.includes(item.id)}
-          onChange={(event) =>
-            setPicked((ids) =>
-              event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id),
+  const answerKey = (item: ChecklistItem, label: ReactNode, named = false) => (
+    <button
+      key={item.id}
+      type="button"
+      aria-label={named ? placeLabel(item) : undefined}
+      aria-pressed={several ? picked.includes(item.id) : undefined}
+      onClick={() =>
+        several
+          ? setPicked((ids) =>
+              ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id],
             )
-          }
-          className="size-5 shrink-0 accent-stamp"
-        />
-        <ItemLabel item={item} />
-      </label>
-    ) : (
-      <Choice key={item.id} onClick={() => answer([item.id])}>
-        <ItemLabel item={item} />
-      </Choice>
-    );
+          : answer([item.id])
+      }
+      className={cn(
+        KEY,
+        named ? "min-h-12 flex-auto justify-center px-3.5" : "min-h-14 w-full px-4",
+      )}
+    >
+      {several && (
+        <span
+          aria-hidden
+          className="grid size-5 shrink-0 place-items-center rounded-sm border-[1.5px] border-line-field bg-surface in-aria-pressed:border-stamp in-aria-pressed:bg-stamp in-aria-pressed:text-on-stamp"
+        >
+          {picked.includes(item.id) && <Check className="size-3.5" strokeWidth={3} />}
+        </span>
+      )}
+      <span className="min-w-0">{label}</span>
+    </button>
+  );
+  // The same order as the page, each paper named once and one key per person: a list of fourteen
+  // look-alike rows is read twice before the right one is found.
   const group = (title: string, list: ChecklistItem[]) =>
     list.length > 0 && (
-      <section className="mt-5 first:mt-0">
-        <h3 className="mb-2 text-sm font-semibold text-ink-2">{title}</h3>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-2">{list.map(choice)}</div>
+      <section className="mt-6 first:mt-0">
+        <h3 className="mb-2.5 text-sm font-semibold text-ink-2">{title}</h3>
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+          {paperPlan(list)
+            .flatMap(({ kinds }) => kinds)
+            .map(({ requirementId, items: same }) => (
+              <li key={`${requirementId}:${same[0]!.id}`}>
+                {same.length === 1 ? (
+                  answerKey(same[0]!, <ItemLabel item={same[0]!} />)
+                ) : (
+                  <div className="rounded-(--radius-touch) p-3.5 ring-1 ring-line ring-inset">
+                    <p className="font-semibold">
+                      <Bidi text={paperTitle(same[0]!.title)} />
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      {same.map((item) => answerKey(item, <bdi>{whoLabel(item)}</bdi>, true))}
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+        </ul>
       </section>
     );
   return (
@@ -277,31 +312,18 @@ function PlacementSheet({
   );
 }
 
-function Choice({
-  children,
-  disabled,
-  onClick,
-}: {
-  children: React.ReactNode;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "flex min-h-14 w-full items-center gap-3 rounded-(--radius-touch) bg-surface px-4 py-2.5 text-start font-semibold ring-1 ring-line-strong transition-[transform,background-color] duration-150 ease-(--ease-out) ring-inset",
-        "hover:bg-sunk active:scale-[0.98] disabled:opacity-45",
-      )}
-    >
-      <span className="min-w-0 flex-1">{children}</span>
-      <ChevronRight className="size-5 shrink-0 text-ink-3 rtl:rotate-180" aria-hidden />
-    </button>
-  );
-}
+/** One answer: a key to press, never a line of text. */
+const KEY =
+  "flex items-center gap-3 rounded-(--radius-touch) bg-surface py-2.5 text-start font-semibold ring-1 ring-line-strong transition-[transform,background-color] duration-150 ease-(--ease-out) ring-inset hover:bg-sunk active:scale-[0.98] disabled:opacity-45 aria-pressed:bg-stamp-wash aria-pressed:ring-stamp";
 
 /** «Tessera sanitaria · Luca», for the line that says where a document went. */
 export const placeLabel = (item: ChecklistItem) =>
   [item.title, ownerSuffix(item)].filter(Boolean).join(" · ");
+
+/** Title without the part that tells one account from another («… · UniCredit»). */
+export const paperTitle = (title: string) => title.split(" · ")[0]!;
+
+/** What tells two items of the same paper apart: the bank, the person, or both. */
+export const whoLabel = (item: ChecklistItem) =>
+  [...item.title.split(" · ").slice(1), ownerSuffix(item)].filter(Boolean).join(" · ") ||
+  paperTitle(item.title);

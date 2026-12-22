@@ -32,12 +32,12 @@ function familyAnswer(q: Question): AnswerValue {
   if (q.id.startsWith("account_type_")) return "deposit";
   if (q.id.startsWith("account_bank_")) return q.id.endsWith("0") ? "Intesa" : "Poste";
   if (q.id.startsWith("account_owner_")) return q.options![q.id.endsWith("0") ? 0 : 1]!.value;
-  if (q.id.startsWith("income_present_"))
-    return q.prompt.includes("Maria") || q.prompt.includes("Luca");
+  if (q.id === "income_members")
+    return q.options!.filter((o) => /Maria|Luca/.test(o.label)).map((o) => o.value);
   if (q.kind === "yes_no") return false;
   if (q.kind === "number") return q.min ?? 0;
   if (q.kind === "single_choice") return q.options![0]!.value;
-  if (q.kind === "multi_choice") return [];
+  if (q.kind === "multi_choice") return [q.options![0]!.value];
   return q.kind === "date" ? "2025-06-01" : "Prova";
 }
 
@@ -142,8 +142,8 @@ test("one photo with two papers goes on both items", async ({ page }) => {
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: "Qui dentro ci sono più documenti" }).click();
   await expect(sheet.getByRole("button", { name: "Conferma" })).toBeDisabled();
-  await sheet.getByRole("checkbox", { name: /tessera sanitaria.*Anna/ }).check();
-  await sheet.getByRole("checkbox", { name: /tessera sanitaria.*Marco/ }).check();
+  await sheet.getByRole("button", { name: /tessera sanitaria.*Anna/ }).click();
+  await sheet.getByRole("button", { name: /tessera sanitaria.*Marco/ }).click();
   await sheet.getByRole("button", { name: "Conferma" }).click();
   await expect(page.getByText(/2 di \d+ pronti/)).toBeVisible();
   const { documents } = await read(page, token);

@@ -49,7 +49,7 @@ import { ActionErrorNotice } from "./action-error";
 import { Bidi } from "./bidi";
 import type { StepProps } from "./citizen-app";
 import { PhotoTips } from "./photo-tips";
-import { MoveDocument, placeLabel, PlacementPrompt } from "./placement";
+import { MoveDocument, paperTitle, placeLabel, PlacementPrompt, whoLabel } from "./placement";
 import { SaveLinkActions } from "./save-link";
 import { onlineRetries } from "@/lib/citizen/online-retry";
 import { rise } from "./motion";
@@ -599,9 +599,6 @@ function PaperText({ item, m }: { item: ChecklistItem; m: M }) {
   );
 }
 
-/** Title without the part that tells one account from another («… · UniCredit»). */
-const paperTitle = (title: string) => title.split(" · ")[0]!;
-
 /**
  * The same paper asked to several people, or for several accounts: explained once, then a line
  * each. Four health cards were four cards of the same words.
@@ -654,9 +651,7 @@ function PaperLine({
   const readiness = readinessOf(item, data);
   const { status, shown, warn, changed } = useStatus(item, readiness);
   const done = readiness !== "todo";
-  const who =
-    [...item.title.split(" · ").slice(1), ownerSuffix(item)].filter(Boolean).join(" · ") ||
-    paperTitle(item.title);
+  const who = whoLabel(item);
   const open = item.status !== "verified" && item.status !== "waived";
   const picker = useFilePicker(api, item.id);
   return (
@@ -668,10 +663,10 @@ function PaperLine({
       <div className="flex items-center gap-3">
         <StatusMark readiness={readiness} warn={warn} shown={shown} changed={changed} />
         <div className="min-w-0 flex-1">
-          <p dir="auto" className="line-clamp-2 leading-snug font-semibold break-words">
-            {who}
+          <p className="line-clamp-2 leading-snug font-semibold break-words">
+            <bdi>{who}</bdi>
           </p>
-          <StatusText item={item} readiness={readiness} status={status} m={m} />
+          <StatusText readiness={readiness} status={status} m={m} />
         </div>
         {open && (
           <div className="relative flex shrink-0 gap-1.5">
@@ -780,26 +775,26 @@ function ItemDetails({
 }
 
 function StatusText({
-  item,
   readiness,
   status,
   m,
 }: {
-  item: ChecklistItem;
   readiness: Readiness;
   status: ChecklistItem["status"];
   m: M;
 }) {
+  // An empty dashed mark next to an upload key says «da caricare» by itself: written on every
+  // line it was the most repeated word on the page. Read aloud, it is still needed.
+  if (status === "missing") return <p className="sr-only">{m.docs.status.missing}</p>;
   return (
     <p
       className={cn(
         "mt-0.5 text-sm font-medium",
-        // «Da caricare» is a step to take, not the citizen's mistake: warn, never danger.
+        // «Da rifare» is a step to take, not the citizen's mistake: warn, never danger.
         readiness === "ready" ? "text-ok" : readiness === "checking" ? "text-ink-3" : "text-warn",
       )}
     >
       {readiness === "checking" ? m.docs.statusChecking : m.docs.status[status]}
-      {!item.required && <span className="font-normal text-ink-3"> · {m.docs.optional}</span>}
     </p>
   );
 }
@@ -901,11 +896,11 @@ function ChecklistCard({
             <Bidi text={item.title} />
           </h3>
           {ownerSuffix(item) && (
-            <p dir="auto" className="text-body-sm break-words text-ink-2">
-              {ownerSuffix(item)}
+            <p className="text-body-sm break-words text-ink-2">
+              <bdi>{ownerSuffix(item)}</bdi>
             </p>
           )}
-          <StatusText item={item} readiness={readiness} status={status} m={m} />
+          <StatusText readiness={readiness} status={status} m={m} />
         </div>
       </div>
       {!compact && (
@@ -1089,6 +1084,9 @@ function AddPageLink({
     </div>
   );
 }
+
+/** Problems of the file itself, whatever paper it turns out to be. */
+const UNUSABLE = new Set(["document.illegible", "document.missing_pages", "document.failed"]);
 
 /** Errors worth another try with the same file; size and format errors are not. */
 const RETRYABLE = new Set<PendingUpload["error"]>(["network", "rate_limited", "internal"]);
@@ -1362,10 +1360,13 @@ function DocumentRow({
           </div>
         </div>
       )}
-      {/* «Letto: sembra a posto» on a paper nobody has placed yet would look like an answer. */}
-      {(!unplaced || doc.citizenCheck.status !== "ok") && (
-        <DocumentCheck doc={doc} api={api} m={m} />
-      )}
+      {!unplaced && <DocumentCheck doc={doc} api={api} m={m} />}
+      {/* Nobody has said what it is yet: only what is wrong with the file itself is worth saying,
+          and «Letto: sembra a posto» would look like an answer. */}
+      {unplaced &&
+        data.findings
+          .filter((f) => f.documentId === doc.id && UNUSABLE.has(f.code))
+          .map((finding) => <FindingLine key={finding.id} finding={finding} />)}
       {unplaced && <PlacementPrompt doc={doc} data={data} api={api} m={m} onPlaced={onPlaced} />}
       {isImage && (
         <Sheet
