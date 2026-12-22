@@ -51,7 +51,7 @@ export function weeklyActions({
     actions.push({
       key: "overdue",
       title: `Prendi ${many(queue.waitingOverdue, "pratica che aspetta", "pratiche che aspettano")} da troppo`,
-      body: "Inviate da più di 2 giorni lavorativi e di nessuno.",
+      body: "In coda da più di 2 giorni lavorativi, senza assegnatario.",
       href: list({ stato: "submitted", assegnatario: "none", ordina: "attesa" }),
       tag: "Attesa lunga",
     });

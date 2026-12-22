@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { useOperator } from "@/lib/console/operator-context";
 import { cn } from "@/lib/cn";
 
@@ -20,8 +21,21 @@ export const PERFORMANCE_VIEWS: { href: Route; label: string; adminOnly?: boolea
 export function PerformanceTabs() {
   const pathname = usePathname();
   const operator = useOperator();
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the last view starts half outside: the one being read is brought in whole.
+  useEffect(() => {
+    const current = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    if (!nav.current || !current) return;
+    const hidden =
+      current.getBoundingClientRect().right - nav.current.getBoundingClientRect().right;
+    if (hidden > 0) nav.current.scrollLeft += hidden + 4;
+  }, [pathname]);
   return (
-    <nav aria-label="Andamento" className="-mx-1 mb-5 [scrollbar-width:none] overflow-x-auto">
+    <nav
+      ref={nav}
+      aria-label="Andamento"
+      className="-mx-1 mb-5 [scrollbar-width:none] overflow-x-auto"
+    >
       <ul className="flex w-max min-w-full gap-5 border-b border-line px-1">
         {PERFORMANCE_VIEWS.filter((view) => !view.adminOnly || operator.role === "admin").map(
           (view) => {

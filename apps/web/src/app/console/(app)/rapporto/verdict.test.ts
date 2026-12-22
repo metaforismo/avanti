@@ -65,6 +65,12 @@ describe("stillMissing", () => {
       "Pratiche avviate: mancano 38 casi su 50.",
     ]);
   });
+  it("does not guess how many are missing when the total is hidden", () => {
+    const thresholds = three("raggiunta", "raggiunta", NONE, null);
+    const [item] = stillMissing(report(true, path(60, 60), path(60, 60), thresholds));
+    expect(item!.text).toMatch(/ne servono 50/);
+    expect(item!.text).not.toMatch(/mancano/);
+  });
   it("an open period is the only thing missing when the cases are there", () => {
     const thresholds = three("raggiunta", "raggiunta", NONE, 80);
     const items = stillMissing(report(true, path(60, 60), path(60, 60), thresholds, true));

@@ -95,7 +95,11 @@ export function stillMissing(report: Pick<PilotReport, "timings" | "total" | "pe
     if (missing > 0)
       items.push({
         key: "starts",
-        text: `Pratiche avviate: mancano ${amount(delivery.sample, delivery.minimumSample)}.`,
+        // Null: the figure is hidden, not small. Saying how many are missing would be a guess.
+        text:
+          delivery.sample === null
+            ? `Pratiche avviate: ne servono ${delivery.minimumSample}, e nessun conteggio sotto 5 che nasconda il totale.`
+            : `Pratiche avviate: mancano ${amount(delivery.sample, delivery.minimumSample)}.`,
         href: null,
       });
     else if (running)

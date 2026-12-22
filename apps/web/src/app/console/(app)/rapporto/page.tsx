@@ -365,8 +365,8 @@ function SampleBar({
         <span className="tabular whitespace-nowrap">
           <span className="font-semibold text-ink">
             {known ? sample : sample === "<5" ? "meno di 5" : "nascosto"}
-          </span>{" "}
-          di {minimum}
+          </span>
+          {known && sample < minimum ? ` di ${minimum}` : `, minimo ${minimum}`}
         </span>
       </p>
       <span aria-hidden className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-sunk">
@@ -441,14 +441,14 @@ function Thresholds({ group, report }: { group: PilotReportGroup; report: PilotR
         </p>
       </div>
       <div className={PANEL}>
-        <ul className="grid divide-y divide-line lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        <ul className="grid divide-y divide-line lg:grid-cols-3 lg:grid-rows-[auto_auto_1fr] lg:divide-x lg:divide-y-0">
           {group.thresholds.map((threshold) => {
             const outcome = OUTCOME[threshold.outcome];
             const copy = THRESHOLD[threshold.id];
             const value = observed(threshold);
             const minimum = threshold.minimumSample;
             return (
-              <li key={threshold.id} className="flex flex-col gap-4 p-5">
+              <li key={threshold.id} className="grid gap-4 p-5 lg:row-span-3 lg:grid-rows-subgrid">
                 <div>
                   <h3 className="font-semibold">{copy.title}</h3>
                   <p className="mt-0.5 text-[0.8125rem] leading-snug text-ink-3">{copy.target}</p>
@@ -464,7 +464,7 @@ function Thresholds({ group, report }: { group: PilotReportGroup; report: PilotR
                     <p className="tabular mt-1 text-2xl leading-tight font-semibold">{value}</p>
                   )}
                 </div>
-                <div className="mt-auto grid gap-4 border-t border-line pt-4">
+                <div className="grid content-start gap-4 border-t border-line pt-4">
                   {threshold.id === "delivery_rate" ? (
                     <SampleBar
                       label="Pratiche avviate"
