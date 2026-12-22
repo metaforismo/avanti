@@ -43,7 +43,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip } from "@/components/ui/tooltip";
 import { layerOpen } from "@/lib/open-layer";
 import { apiFetch, ApiRequestError } from "@/lib/api";
-import { CASE_STATUS, fullName, LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
+import {
+  CASE_STATUS,
+  caseStatusLabel,
+  fullName,
+  LANGUAGE_IT,
+  PRACTICE_SHORT,
+} from "@/lib/console/labels";
 import { forgetCase, rememberCase, useQueueHref } from "@/lib/console/recent-cases";
 import { useOperator } from "@/lib/console/operator-context";
 import { useDownload } from "@/lib/console/use-download";
@@ -802,7 +808,7 @@ export function DossierView({ caseId }: { caseId: string }) {
           >
             {citizenName ?? data.headline}
           </h1>
-          <Pill tone={status.tone}>{status.label}</Pill>
+          <Pill tone={status.tone}>{caseStatusLabel(data.status)}</Pill>
         </div>
         {/* What, which file and who in one line: taking the case sits by the person it is
             assigned to. */}

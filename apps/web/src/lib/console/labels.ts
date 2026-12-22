@@ -25,6 +25,10 @@ export const CASE_STATUS: Record<CaseStatus, { label: string; tone: Tone; hint: 
   closed: { label: "Chiuse", tone: "muted", hint: "Archiviate" },
 };
 
+/** The same states said of one case: the queue's tabs are plural, a dossier is one. */
+export const caseStatusLabel = (status: CaseStatus) =>
+  status === "ready" ? "Pronta" : status === "closed" ? "Chiusa" : CASE_STATUS[status].label;
+
 /** Queue order: what needs an operator first. */
 export const STATUS_ORDER: CaseStatus[] = [
   "submitted",
