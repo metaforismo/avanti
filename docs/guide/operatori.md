@@ -64,7 +64,7 @@ _Nuova pratica_ (in alto a sinistra):
   italiano più la lingua del cittadino).
 - **Mostra al cittadino** apre il QR a schermo intero: chi è seduto davanti a te lo inquadra
   dal tuo monitor.
-- **Compila qui, allo sportello** salta il link: il fascicolo si apre sulle domande e le fate
+- **Compila allo sportello** salta il link: il fascicolo si apre sulle domande e le fate
   insieme (vedi [Quando il cittadino è davanti a te](#quando-il-cittadino-è-davanti-a-te)).
 
 Il link è personale: chi lo ha può vedere la pratica. Non incollarlo in gruppi o email
@@ -120,7 +120,7 @@ nuovo, si sistema dal fascicolo.
 - **Correggere una risposta.** Premi **Correggi**: prima di confermare vedi quali documenti si
   aggiungono e quali non servono più. Il valore di prima resta nella cronologia («3 → 4»). Se una
   voce sparisce i suoi file restano nel fascicolo, tra i non abbinati.
-- **Una pratica intera.** Per chi non ha lo smartphone: _Nuova pratica_ → **Compila qui, allo
+- **Una pratica intera.** Per chi non ha lo smartphone: _Nuova pratica_ → **Compila allo
   sportello**, consegna l’informativa privacy, rispondi alle domande con lui, aggiungi i fogli e
   premi **Inizia la revisione**. Su una pratica che il cittadino ha già iniziato dal telefono trovi
   **Compila allo sportello** in alto.
@@ -267,7 +267,7 @@ durante il pilota.
 **Il cittadino dice che il link non funziona.** Se è scaduto, crea una nuova pratica. Se è
 "non valido", probabilmente non l'ha copiato per intero.
 
-**Il cittadino non ha lo smartphone o non se la sente.** _Nuova pratica_ → **Compila qui, allo
+**Il cittadino non ha lo smartphone o non se la sente.** _Nuova pratica_ → **Compila allo
 sportello**: rispondete insieme alle domande, poi stampagli i documenti che mancano (_Altro_ →
 _Stampa i documenti da portare_). Oppure lavora come sempre: Avanti non è obbligatorio.
 

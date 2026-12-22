@@ -172,7 +172,7 @@ test("a whole case is done from the console alone, from «Nuova pratica» to the
   const dialog = page.getByRole("dialog", { name: "Nuova pratica" });
   await dialog.getByRole("textbox", { name: /^Nome/ }).last().fill("Senza");
   await dialog.getByRole("textbox", { name: "Cognome" }).last().fill("Smartphone");
-  await dialog.getByRole("button", { name: "Compila qui, allo sportello" }).click();
+  await dialog.getByRole("button", { name: "Compila allo sportello" }).click();
 
   await expect(page).toHaveURL(/\/console\/pratiche\/[^/]+\?sportello=1$/);
   await page.getByRole("button", { name: "ISEE ordinario", exact: true }).click();

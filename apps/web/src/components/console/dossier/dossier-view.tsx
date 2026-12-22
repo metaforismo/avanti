@@ -956,7 +956,12 @@ export function DossierView({ caseId }: { caseId: string }) {
           <ConversationSection dossier={data} />
           <AssistantTurnsSection dossier={data} />
         </div>
-        <DossierAside dossier={data} actions={actions} onNotify={() => setNotifying(true)} />
+        <DossierAside
+          dossier={data}
+          actions={actions}
+          atDesk={filling}
+          onNotify={() => setNotifying(true)}
+        />
       </div>
 
       <DossierShortcuts keys={shortcuts} onAsk={canAsk ? openChat : undefined} />

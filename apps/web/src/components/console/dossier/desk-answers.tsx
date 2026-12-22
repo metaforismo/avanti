@@ -167,7 +167,17 @@ function DeskAnswers({
     [dossier.answers],
   );
   // While the interview loads, the answers the dossier already carries hold the place.
-  const known: { question: Question; value: AnswerValue | null }[] = questions ?? [];
+  // Nobody counts the household and then lists it: with the people still to write, the list is
+  // the only question, and the count follows from it.
+  const known = useMemo(() => {
+    const all: Entries = questions ?? [];
+    const peopleOpen = all.some(
+      (entry) => entry.question.kind === "members" && entry.value === null,
+    );
+    return all.filter(
+      (entry) => !(peopleOpen && entry.question.id === "household_count" && entry.value === null),
+    );
+  }, [questions]);
   const open = known.filter((entry) => entry.value === null);
 
   useEffect(() => {
@@ -182,17 +192,17 @@ function DeskAnswers({
         ?.focus({ preventScroll: true });
       return;
     }
-    const from = questions.findIndex((entry) => entry.question.id === target.after);
+    const from = known.findIndex((entry) => entry.question.id === target.after);
     const next =
-      questions.slice(from + 1).find((entry) => entry.value === null) ??
-      questions.find((entry) => entry.value === null);
+      known.slice(from + 1).find((entry) => entry.value === null) ??
+      known.find((entry) => entry.value === null);
     const place = next
       ? list.querySelector(`[data-ask="${CSS.escape(next.question.id)}"]`)
       : list.querySelector(`[data-ask="${PRACTICE}"], [data-finish]`);
     const control = place?.querySelector<HTMLElement>("button, input, select");
     control?.focus({ preventScroll: true });
     place?.scrollIntoView({ block: "nearest" });
-  }, [questions, editing]);
+  }, [questions, known, editing]);
 
   const busy = (id: string) => actions.pending === `answer:${id}`;
   const correct = (id: string, label: string) => (
@@ -613,7 +623,8 @@ function Effect({
       )}
       {others.map((change) => (
         <p key={change.questionId} className="text-ink-2">
-          {change.question}: <Change previous={change.previous} next={change.next} />
+          {change.question.replace(/[?.:]$/, "")}:{" "}
+          <Change previous={change.previous} next={change.next} />
         </p>
       ))}
       {effect.added.length > 0 && (

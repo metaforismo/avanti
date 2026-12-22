@@ -23,9 +23,12 @@ export function DossierAside({
   dossier,
   actions,
   onNotify,
+  atDesk,
 }: {
   dossier: CaseDossier;
   actions: DossierActions;
+  /** The person is here, answering: no reminder to send them. */
+  atDesk: boolean;
   onNotify: () => void;
 }) {
   const { citizen } = dossier;
@@ -58,7 +61,7 @@ export function DossierAside({
             </a>
           )}
         </div>
-        <CitizenNoticeStatus dossier={dossier} onNotify={onNotify} />
+        {!atDesk && <CitizenNoticeStatus dossier={dossier} onNotify={onNotify} />}
         {dossier.citizenLink && (
           <CopyButton
             value={dossier.citizenLink}

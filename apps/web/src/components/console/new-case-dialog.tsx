@@ -195,7 +195,7 @@ function CreateForm({
           loading={pending === "desk"}
           disabled={pending === "link"}
         >
-          Compila qui, allo sportello
+          Compila allo sportello
         </Button>
       </div>
     </form>
