@@ -143,6 +143,15 @@ test("one photo with two papers goes on both items", async ({ page }) => {
   await sheet.getByRole("button", { name: "Qui dentro ci sono più documenti" }).click();
   await expect(sheet.getByRole("button", { name: "Conferma" })).toBeDisabled();
   await sheet.getByRole("button", { name: /tessera sanitaria.*Anna/ }).click();
+  // The file is read meanwhile: the list open on it must not start over.
+  await expect
+    .poll(async () => (await read(page, token)).documents[0]!.status, { timeout: 60_000 })
+    .not.toBe("processing");
+  await expect(tray(page).getByText("Sto controllando il documento…")).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /tessera sanitaria.*Anna/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await sheet.getByRole("button", { name: /tessera sanitaria.*Marco/ }).click();
   await sheet.getByRole("button", { name: "Conferma" }).click();
   await expect(page.getByText(/2 di \d+ pronti/)).toBeVisible();
@@ -236,7 +245,13 @@ for (const language of ["it", "ar", "uk", "fr"] as const)
         })
         .map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`);
       const clipped = Array.from(document.querySelectorAll("button"))
-        .filter((b) => b.scrollWidth > b.clientWidth + 1)
+        // The text, not scrollWidth: a 44 px touch area wider than the word is not a clipped word.
+        .filter((b) => {
+          const text = document.createRange();
+          text.selectNodeContents(b);
+          const [t, r] = [text.getBoundingClientRect(), b.getBoundingClientRect()];
+          return r.width > 0 && !b.matches(".sr-only") && t.width > r.width + 1;
+        })
         .map((b) => `clipped ${b.textContent?.slice(0, 40)}`);
       const page = document.documentElement;
       return [

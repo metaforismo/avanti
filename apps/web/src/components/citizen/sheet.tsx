@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { Dialog as Primitive } from "radix-ui";
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useReturnFocus } from "@/components/ui/return-focus";
 import { cn } from "@/lib/cn";
 import "./citizen.css";
@@ -22,6 +22,7 @@ export function Sheet({
   closeLabel,
   children,
   className,
+  returnTo,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -30,13 +31,15 @@ export function Sheet({
   closeLabel: string;
   children: ReactNode;
   className?: string;
+  /** Where the keyboard goes on close when the button that opened the sheet is no longer there. */
+  returnTo?: RefObject<HTMLElement | null>;
 }) {
   const drag = useSheetDrag(() => {
     onOpenChange(false);
   });
   // Opened from state (no Dialog.Trigger), often by a button whose sheet is still downloading:
   // on close the keyboard goes back to that button, not to <body> (perf audit A1).
-  const focus = useReturnFocus();
+  const focus = useReturnFocus(returnTo);
 
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>

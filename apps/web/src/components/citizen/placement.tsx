@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Layers } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ChecklistItem, CitizenCase, DocumentSummary } from "@avanti/contracts";
 import { paperPlan, placeDocument, type Placement } from "@avanti/core/papers";
 import { ownerSuffix } from "@avanti/core/request-labels";
@@ -45,38 +45,59 @@ function usePlace({ doc, data, api, onPlaced }: Omit<Props, "m">) {
  * file counts for nothing and nothing here looks done (no tick, no green).
  */
 export function PlacementPrompt(props: Props) {
-  const { doc, data, api, m } = props;
   const [choosing, setChoosing] = useState(false);
   const place = usePlace(props);
+  const placement = placementOf(props.doc, props.data);
+  const answers = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={answers} tabIndex={-1} className="outline-none">
+      <PlacementAnswers
+        {...props}
+        placement={placement}
+        onPlace={place}
+        onChoose={() => setChoosing(true)}
+      />
+      {/* One place for the sheet, whatever the question above becomes: when the reading ends while
+          the list is open, what the citizen has already ticked must stay ticked. */}
+      <PlacementSheet
+        {...props}
+        placement={placement}
+        open={choosing}
+        onOpenChange={setChoosing}
+        onPlace={place}
+        returnTo={answers}
+      />
+    </div>
+  );
+}
+
+function PlacementAnswers({
+  doc,
+  data,
+  api,
+  m,
+  placement,
+  onPlace: place,
+  onChoose,
+}: Props & {
+  placement: Placement;
+  onPlace: (ids: string[]) => Promise<void>;
+  onChoose: () => void;
+}) {
   const busy = api.pending === `reassign:${doc.id}`;
-  const placement = placementOf(doc, data);
   const proposed = itemsOf(placement.itemId ? [placement.itemId] : [], data)[0];
   const likely = itemsOf(placement.likely, data);
-  const reading = doc.status === "processing";
-
-  const sheet = (
-    <PlacementSheet
-      {...props}
-      placement={placement}
-      open={choosing}
-      onOpenChange={setChoosing}
-      onPlace={place}
-    />
-  );
-  if (reading)
+  if (doc.status === "processing")
     // The reading takes a few seconds; who knows the answer does not have to wait for it.
     return (
-      <>
-        <Button
-          size="touch"
-          variant="ghost"
-          className="-ms-2 mt-1 px-2 text-stamp"
-          onClick={() => setChoosing(true)}
-        >
-          {m.docs.chooseFromList}
-        </Button>
-        {sheet}
-      </>
+      <Button
+        size="touch"
+        variant="ghost"
+        className="-ms-2 mt-1 px-2 text-stamp"
+        onClick={onChoose}
+      >
+        {m.docs.chooseFromList}
+      </Button>
     );
   if (proposed && placement.reason)
     return (
@@ -106,12 +127,11 @@ export function PlacementPrompt(props: Props) {
             variant="secondary"
             disabled={busy}
             className="min-h-12 flex-auto rounded-(--radius-touch)"
-            onClick={() => setChoosing(true)}
+            onClick={onChoose}
           >
             {m.docs.notThis}
           </Button>
         </div>
-        {sheet}
       </div>
     );
   const inline = likely.length <= INLINE_CHOICES ? likely : [];
@@ -145,12 +165,11 @@ export function PlacementPrompt(props: Props) {
           variant={inline.length ? "ghost" : "tinted"}
           disabled={busy}
           className="min-h-12 rounded-(--radius-touch)"
-          onClick={() => setChoosing(true)}
+          onClick={onChoose}
         >
           {m.docs.chooseFromList}
         </Button>
       </div>
-      {sheet}
     </div>
   );
 }
@@ -192,11 +211,13 @@ function PlacementSheet({
   open,
   onOpenChange,
   onPlace,
+  returnTo,
 }: Props & {
   placement: Placement;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPlace: (ids: string[]) => Promise<void>;
+  returnTo?: RefObject<HTMLElement | null>;
 }) {
   const [several, setSeveral] = useState(false);
   const current = doc.checklistItemId;
@@ -281,6 +302,7 @@ function PlacementSheet({
       title={m.docs.whatIsIt}
       description={doc.fileName}
       closeLabel={m.common.close}
+      returnTo={returnTo}
     >
       {several && <p className="mb-4 text-ink-2">{m.docs.severalHint}</p>}
       {group(m.docs.stillMissing, todo)}

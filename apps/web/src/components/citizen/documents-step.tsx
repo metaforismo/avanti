@@ -663,7 +663,8 @@ function PaperLine({
       <div className="flex items-center gap-3">
         <StatusMark readiness={readiness} warn={warn} shown={shown} changed={changed} />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 leading-snug font-semibold break-words">
+          {/* Never clamped: with two accounts at one bank the owner is what tells them apart. */}
+          <p className="leading-snug font-semibold break-words">
             <bdi>{who}</bdi>
           </p>
           <StatusText readiness={readiness} status={status} m={m} />
@@ -1302,7 +1303,7 @@ function DocumentRow({
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-3">
             {doc.status === "processing" ? (
               <span className="inline-flex items-center gap-1.5">
-                <Spinner className="size-3.5" />
+                <Spinner className="size-3.5 shrink-0" />
                 {m.docs.checking}
               </span>
             ) : (
