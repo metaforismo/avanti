@@ -180,11 +180,6 @@ export function DossierView({ caseId }: { caseId: string }) {
     const next = new URLSearchParams(params);
     next.set("sportello", "1");
     router.replace(`${pathname}?${next}` as Route, { scroll: false });
-    requestAnimationFrame(() => {
-      const section = document.getElementById("answers-section");
-      section?.focus({ preventScroll: true });
-      section?.scrollIntoView({ block: "start" });
-    });
   };
   const [requesting, setRequesting] = useState(false);
   const [reply, setReply] = useState<ReplyContext | null>(null);
@@ -931,9 +926,10 @@ export function DossierView({ caseId }: { caseId: string }) {
             onReply={(question) => void openReply(question)}
           />
           {data.nearReady && <NearReadyPanel dossier={data} actions={actions} />}
-          <FindingsSummary dossier={data} onOpenDocument={actions.openDocument} />
+          {/* While the questions are being answered what is missing changes at every tap. */}
+          {!filling && <FindingsSummary dossier={data} onOpenDocument={actions.openDocument} />}
           {data.status !== "intake" && <CopilotPanel dossier={data} actions={actions} />}
-          {data.facts.length > 0 && (
+          {!filling && data.facts.length > 0 && (
             <section aria-labelledby="facts-title">
               <h2 id="facts-title" className="sr-only">
                 Riepilogo

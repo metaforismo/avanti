@@ -433,7 +433,7 @@ function ChecklistRow({
     desk && (
       <FilePicker
         icon={icon}
-        variant={icon ? "ghost" : "secondary"}
+        variant="ghost"
         label="Aggiungi"
         describe={withMember(item)}
         onFiles={(files) => desk.add(files, item.id)}

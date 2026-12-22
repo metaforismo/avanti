@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { logIn, openCase, startCase, submittedCase } from "./helpers";
+import { finishInterview, logIn, openCase, startCase, submittedCase } from "./helpers";
 
 // Demo credentials created by `pnpm db:seed` (see README); never valid outside local demo data.
 const DEMO = { email: "operatore@demo.avanti.local", password: "DemoAvanti2027!" };
@@ -79,7 +79,7 @@ test("papers brought to the desk go onto their item, and the citizen sees them a
   await expect(camera.getByText(/^1 foto aggiunta a /)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(camera).toHaveCount(0);
-  await expect(page.getByText("dallo sportello", { exact: true })).toHaveCount(3);
+  await expect(page.getByRole("button", { name: /dallo sportello/ })).toHaveCount(3);
 
   // The history says who and what, never the file's name.
   await expect(page.getByText(/^Documento caricato dallo sportello/).first()).toBeVisible();
@@ -102,7 +102,6 @@ test("the citizen still compiling sees the desk's file and cannot delete or move
 }) => {
   await logIn(page, DEMO);
   const token = await startCase(page, "Devo fare l'ISEE, vivo da solo.");
-  const { finishInterview } = await import("./helpers");
   await finishInterview(page, token);
   const { id } = (await (await page.request.get(`/api/c/${token}`)).json()) as { id: string };
   await openCase(page, id);
@@ -110,7 +109,7 @@ test("the citizen still compiling sees the desk's file and cannot delete or move
   const chooser = page.waitForEvent("filechooser");
   await row.getByRole("button", { name: /^Aggiungi: / }).click();
   await (await chooser).setFiles(photo("scansione-sportello.png", "tre"));
-  await expect(page.getByText("dallo sportello", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /dallo sportello/ })).toBeVisible();
 
   const phone = await browser.newContext({ locale: "it-IT" });
   const citizen = await phone.newPage();
@@ -134,33 +133,44 @@ test("a correction shows what it changes, and the history keeps the value before
   );
   await openCase(page, id);
 
-  await page.getByRole("button", { name: /^Correggi: .*(persone|nucleo)/i }).first().click();
+  await page
+    .getByRole("button", { name: /^Correggi: .*(persone|nucleo)/i })
+    .first()
+    .click();
   const people = page.getByRole("group", { name: /./ }).filter({ hasText: "Aggiungi persona" });
   await people.getByRole("button", { name: "Aggiungi persona" }).click();
   await people.getByRole("combobox").last().selectOption("figlio");
-  await people.getByRole("textbox", { name: /^Nome di / }).last().fill("Ada");
-  await people.getByRole("textbox", { name: /^Anno di nascita di / }).last().fill("2015");
+  await people
+    .getByRole("textbox", { name: /^Nome di / })
+    .last()
+    .fill("Ada");
+  await people
+    .getByRole("textbox", { name: /^Anno di nascita di / })
+    .last()
+    .fill("2015");
 
   // Nothing is saved before the effect is on screen.
   await expect(page.getByText(/Si aggiung(e|ono) ai documenti/)).toBeVisible();
   await expect(page.getByText(/· Ada/).first()).toBeVisible();
-  await page.getByRole("button", { name: "Conferma" }).click();
+  await page.getByRole("button", { name: "Conferma", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Ada", exact: true })).toBeVisible();
   const history = page.locator("#dossier-timeline");
   await expect(history.getByText("Risposta corretta allo sportello")).toBeVisible();
   await expect(history).toContainText("da 1 → a 2");
   // The keyboard is back on the control that opened the correction.
-  await expect(page.getByRole("button", { name: /^Correggi: / }).and(page.locator(":focus"))).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: /^Correggi: / }).and(page.locator(":focus")),
+  ).toHaveCount(1);
 });
 
-test("a whole case is done at the desk, with the keyboard alone after the first question", async ({
+test("a whole case is done from the console alone, from «Nuova pratica» to the review", async ({
   page,
 }) => {
   await logIn(page, DEMO);
   await page.getByRole("button", { name: "Nuova pratica" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Nuova pratica" });
-  await dialog.getByRole("textbox", { name: "Nome" }).last().fill("Senza");
+  await dialog.getByRole("textbox", { name: /^Nome/ }).last().fill("Senza");
   await dialog.getByRole("textbox", { name: "Cognome" }).last().fill("Smartphone");
   await dialog.getByRole("button", { name: "Compila qui, allo sportello" }).click();
 
@@ -174,10 +184,15 @@ test("a whole case is done at the desk, with the keyboard alone after the first 
     const ask = page.locator("[data-ask]").first();
     await expect(ask).toBeVisible();
     if (await ask.getByRole("textbox", { name: /^Nome di / }).count()) {
-      await ask.getByRole("textbox", { name: /^Nome di / }).first().fill("Senza");
+      // The name typed in «Nuova pratica» is already there.
+      await expect(ask.getByRole("textbox", { name: "Nome di Senza", exact: true })).toBeVisible();
       await ask.getByRole("button", { name: "Salva" }).click();
     } else if (await ask.getByRole("spinbutton").count()) {
-      await ask.getByRole("spinbutton").fill("1");
+      const number = ask.getByRole("spinbutton");
+      await number.fill((await number.getAttribute("min")) ?? "0");
+      await page.keyboard.press("Enter");
+    } else if (await ask.getByRole("textbox").count()) {
+      await ask.getByRole("textbox").fill("Prova");
       await page.keyboard.press("Enter");
     } else if (await ask.getByRole("button", { name: "No", exact: true }).count())
       await ask.getByRole("button", { name: "No", exact: true }).click();

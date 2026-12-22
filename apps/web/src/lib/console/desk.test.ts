@@ -48,8 +48,8 @@ describe("the household typed at the desk", () => {
     expect(member).not.toHaveProperty("birthDate");
   });
   it("refuses a half-typed year and always has the applicant", () => {
-    const [applicant] = memberDrafts([], null);
-    expect(applicant).toMatchObject({ role: "richiedente" });
+    const [applicant] = memberDrafts([], null, { firstName: "Ada", lastName: null });
+    expect(applicant).toMatchObject({ role: "richiedente", firstName: "Ada", lastName: "" });
     const half = { ...applicant!, firstName: "Ada", yearText: "19" };
     expect(membersFrom([half], 2027).problem?.field).toBe("yearText");
     expect(membersFrom([{ ...emptyDraft("x"), role: "figlio" }], 2027).problem?.field).toBe(

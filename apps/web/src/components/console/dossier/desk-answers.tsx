@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Minus, Plus, Trash2, UserPlus } from "lucide-react";
+import { ArrowRight, Check, Minus, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type {
@@ -27,6 +27,7 @@ import {
   MAX_MEMBERS,
   memberDrafts,
   membersFrom,
+  type Applicant,
   type MemberDraft,
   type MemberProblem,
 } from "@/lib/console/desk";
@@ -138,7 +139,8 @@ function DeskAnswers({
   const section = useRef<HTMLElement>(null);
   // Where the keyboard goes once the list is back from the server: the question after the one
   // just answered, so an interview is typed without touching the mouse.
-  const arrive = useRef<{ after: string } | { on: string } | null>(null);
+  // At the desk the first one is ready as soon as the interview is on screen.
+  const arrive = useRef<{ after: string } | { on: string } | null>(atDesk ? { after: "" } : null);
 
   const save = async (id: string, change: DeskChange, expectedUpdatedAt?: string) => {
     const wasOpen = editing !== id;
@@ -186,7 +188,7 @@ function DeskAnswers({
       questions.find((entry) => entry.value === null);
     const place = next
       ? list.querySelector(`[data-ask="${CSS.escape(next.question.id)}"]`)
-      : list.querySelector("[data-finish]");
+      : list.querySelector(`[data-ask="${PRACTICE}"], [data-finish]`);
     const control = place?.querySelector<HTMLElement>("button, input, select");
     control?.focus({ preventScroll: true });
     place?.scrollIntoView({ block: "nearest" });
@@ -196,13 +198,15 @@ function DeskAnswers({
   const correct = (id: string, label: string) => (
     <Button
       variant="ghost"
-      size="sm"
+      size="icon-sm"
       data-correct={id}
       aria-label={`Correggi: ${label}`}
+      title="Correggi"
       onClick={() => setEditing(id)}
-      className="-me-2 shrink-0 text-ink-3"
+      // 44px to touch around the 32px pencil, without making the row taller.
+      className="-me-2 text-ink-3 after:absolute after:-inset-1.5"
     >
-      Correggi
+      <Pencil className="size-4" aria-hidden />
     </Button>
   );
   const stop = (id: string) => {
@@ -260,6 +264,7 @@ function DeskAnswers({
             key={id}
             question={question}
             interview={known}
+            applicant={contact}
             busy={busy(id)}
             onSave={saveAnswer}
             onSkip={
@@ -374,17 +379,25 @@ const CHIPS_MAX = 7;
 function Ask({
   question,
   interview,
+  applicant,
   busy,
   onSave,
   onSkip,
 }: {
   question: Question;
   interview: Entries;
+  applicant: Applicant;
   busy: boolean;
   onSave: (value: AnswerValue) => Promise<boolean>;
   onSkip?: () => void;
 }) {
-  const [draft, setDraft] = useState<AnswerValue | null>(null);
+  // One person living alone, already named: the row is complete as it opens.
+  const [draft, setDraft] = useState<AnswerValue | null>(() =>
+    question.kind === "members"
+      ? membersFrom(householdDrafts(question, interview, applicant), new Date().getFullYear())
+          .members
+      : null,
+  );
   const tap = isTap(question);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -400,6 +413,7 @@ function Ask({
       <Answer
         question={question}
         interview={interview}
+        applicant={applicant}
         value={draft}
         onChange={(value) => {
           if (busy) return;
@@ -688,10 +702,21 @@ function EffectList({
   );
 }
 
+function householdDrafts(question: Question, interview: Entries, applicant?: Applicant) {
+  const stored = interview.find((entry) => entry.question.id === question.id)?.value;
+  const count = interview.find((entry) => entry.question.id === "household_count")?.value;
+  return memberDrafts(
+    (stored ?? []) as MemberInput[],
+    typeof count === "number" ? count : null,
+    applicant,
+  );
+}
+
 /** The control for a question, whatever its kind. `value` null: nothing valid yet. */
 function Answer({
   question,
   interview,
+  applicant,
   value,
   onChange,
   autoFocus = false,
@@ -699,6 +724,7 @@ function Answer({
 }: {
   question: Question;
   interview: Entries;
+  applicant?: Applicant;
   value: AnswerValue | null;
   onChange: (value: AnswerValue | null) => void;
   autoFocus?: boolean;
@@ -708,12 +734,9 @@ function Answer({
   const label = `q-${question.id}`;
   const options = question.options ?? [];
   if (question.kind === "members") {
-    const stored = interview.find((entry) => entry.question.id === question.id)?.value;
-    const count = interview.find((entry) => entry.question.id === "household_count")?.value;
     return (
       <Household
-        initial={(stored ?? []) as MemberInput[]}
-        expected={typeof count === "number" ? count : null}
+        start={() => householdDrafts(question, interview, applicant)}
         labelledBy={label}
         autoFocus={autoFocus}
         onChange={onChange}
@@ -868,21 +891,19 @@ const PROBLEM: Record<MemberProblem["field"], string> = {
 
 /** The people of the household in rows, as on the paper form: who, name, surname, year. */
 function Household({
-  initial,
-  expected,
+  start,
   labelledBy,
   autoFocus,
   onChange,
   children,
 }: {
-  initial: MemberInput[];
-  expected: number | null;
+  start: () => MemberDraft[];
   labelledBy: string;
   autoFocus: boolean;
   onChange: (value: MemberInput[] | null) => void;
   children?: ReactNode;
 }) {
-  const [drafts, setDrafts] = useState(() => memberDrafts(initial, expected));
+  const [drafts, setDrafts] = useState(start);
   const counter = useRef(0);
   const list = useRef<HTMLUListElement>(null);
   const year = new Date().getFullYear();

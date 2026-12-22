@@ -28,7 +28,14 @@ export type MemberDraft = {
 
 export const MAX_MEMBERS = 20;
 
-export function memberDrafts(stored: MemberInput[], expected: number | null): MemberDraft[] {
+/** Name already typed for the contact, so the applicant is not asked for it twice. */
+export type Applicant = { firstName: string | null; lastName: string | null };
+
+export function memberDrafts(
+  stored: MemberInput[],
+  expected: number | null,
+  applicant?: Applicant,
+): MemberDraft[] {
   const drafts = stored.map((member, index): MemberDraft => ({
     key: member.id ?? `stored-${index}`,
     role: member.role,
@@ -38,7 +45,12 @@ export function memberDrafts(stored: MemberInput[], expected: number | null): Me
     stored: member,
   }));
   if (!drafts.some((draft) => draft.role === "richiedente"))
-    drafts.unshift({ ...emptyDraft("applicant"), role: "richiedente" });
+    drafts.unshift({
+      ...emptyDraft("applicant"),
+      role: "richiedente",
+      firstName: applicant?.firstName ?? "",
+      lastName: applicant?.lastName ?? "",
+    });
   while (expected && drafts.length < Math.min(expected, MAX_MEMBERS))
     drafts.push(emptyDraft(`new-${drafts.length}`));
   return drafts;
