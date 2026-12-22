@@ -265,6 +265,16 @@ Console e cittadino:
   Con movimento ridotto restano dissolvenze di 120 ms. La barra di avanzamento dei documenti
   nella coda anima `scaleX`, non la larghezza.
 
+**Compila** (`/console/pratiche/[id]/compila`, `components/console/workbench`). La DSU si scrive in un
+altro programma, quindi la pagina è fatta per essere lasciata e ripresa cento volte: il campo da fare è
+sempre nello stesso punto, sul biglietto di «Avanti!» (il quadro al posto del numero, il valore al posto
+del nome), con un solo tasto pieno che chiama il prossimo. Sotto, il modello intero: un quadro aperto,
+gli altri una riga con quanti campi sono fatti, quanti mancano (anello tratteggiato, `danger`) e quanti
+sono da controllare (triangolo, `warn`). Un dubbio resta un dubbio anche dopo la copia: il triangolo non
+diventa una spunta. Niente si anima tra un campo e l'altro (si ripete decine di volte per pratica).
+Da 56 rem il documento ha il suo riquadro; sotto, o nella finestra in primo piano, prende il posto
+dell'elenco quando il campo si legge lì.
+
 Sito pubblico (`app/(site)/site.css`, caricato solo lì):
 
 **Coreografia dell'hero**, ritardi di partenza: titolo e frase sono già lì al primo disegno

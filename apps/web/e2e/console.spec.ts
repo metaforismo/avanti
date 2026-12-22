@@ -191,18 +191,17 @@ for (const gate of [
   });
 }
 
-test("a ready case opens the DSU sheet, ready to copy into the CAF's software", async ({
-  page,
-}) => {
+test("a ready case says what its DSU still misses, quadro by quadro", async ({ page }) => {
   await page.goto("/console/accedi");
   await logIn(page, DEMO);
   await openFirstReadyCase(page);
 
-  const sheet = page.locator("details", { hasText: "Prospetto DSU" });
-  await expect(sheet.getByText(/· quadro A$/).first()).toBeVisible();
-  await sheet.getByRole("button", { name: "Da copiare" }).click();
-  await expect(sheet.getByRole("button", { name: /^Copia Nome$/ }).first()).toBeVisible();
-  await expect(sheet.getByText("Manca", { exact: true })).toHaveCount(0);
+  // The fields are on the workbench (console-workbench.spec.ts); here, one line per quadro.
+  const summary = page.getByRole("region", { name: "Prospetto DSU" });
+  await expect(summary.getByRole("link", { name: /^Quadro / })).toHaveCount(10);
+  await summary.getByRole("link", { name: /^Quadro FC1/ }).click();
+  await expect(page).toHaveURL(/\/compila\?quadro=FC1$/);
+  await expect(page.getByRole("group", { name: /^Quadro FC1, / })).toBeVisible();
 });
 
 test("a lost citizen link is replaced and the old one stops working", async ({

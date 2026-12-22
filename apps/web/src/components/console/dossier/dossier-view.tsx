@@ -31,7 +31,6 @@ import type {
   ReplyDraftResponse,
   ReviewChecklistItemRequest,
   UpdateCaseRequest,
-  UpdateMemberRequest,
 } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -59,7 +58,7 @@ import { NearReadyPanel } from "./near-ready-panel";
 import { DossierChat } from "./dossier-chat";
 import { DocumentViewer } from "./document-viewer";
 import { DossierAside } from "./dossier-aside";
-import { DsuSheetSection } from "./dsu-sheet-section";
+import { DsuSummary, workbenchPath } from "./dsu-summary";
 import { FamilyErasureDialog } from "./family-erasure-dialog";
 import { ErasureRequestNotice } from "./erasure-request-notice";
 import { NewLinkDialog } from "./new-link-dialog";
@@ -92,13 +91,6 @@ export type DossierActions = {
   /** `key` separates background saves (notes) from button spinners. */
   update: (input: UpdateCaseRequest, key?: string) => Promise<boolean>;
   openDocument: (doc: DocumentSummary) => void;
-  /** Fiscal code or surname of a member, typed by the operator in the DSU sheet. */
-  updateMember: (
-    memberId: string,
-    input: Omit<UpdateMemberRequest, "expectedUpdatedAt">,
-  ) => Promise<boolean>;
-  /** Confirms or discards a value the AI read from a document for the DSU sheet. */
-  decidePrefill: (fieldId: string, decision: "accept" | "reject") => Promise<boolean>;
   /** Near-ready actions; every one carries the version the suggestion was computed on. */
   nearReady: (
     action: "evaluate" | "blind-review" | "decision" | "final-decision",
@@ -389,25 +381,6 @@ export function DossierView({ caseId }: { caseId: string }) {
           }),
         ),
       ),
-    decidePrefill: (fieldId, decision) =>
-      succeeded(
-        mutate(`prefill:${fieldId}`, async () => {
-          await startReview();
-          return apiFetch(`${base}/ai/dsu-prefill/${encodeURIComponent(fieldId)}/${decision}`, {
-            method: "POST",
-          });
-        }),
-      ),
-    updateMember: (memberId, input) =>
-      succeeded(
-        mutate(`member:${memberId}`, async () => {
-          const expectedUpdatedAt = await startReview();
-          return apiFetch(`${base}/members/${encodeURIComponent(memberId)}`, {
-            method: "PATCH",
-            body: { ...input, expectedUpdatedAt },
-          });
-        }),
-      ),
     review: (itemId, input) =>
       mutate(`review:${itemId}`, async () => {
         const expectedUpdatedAt = await startReview();
@@ -479,6 +452,7 @@ export function DossierView({ caseId }: { caseId: string }) {
     i: data.status !== "closed" && data.status !== "intake" ? () => void openRequest() : undefined,
     p: canReady && !pending ? () => void markReady() : undefined,
     n: () => mayLeave() && void next.go(),
+    c: data.dsuSheet ? () => mayLeave() && router.push(workbenchPath(data.id)) : undefined,
   };
   const exportAs = async (format: "pdf" | "json") => {
     setError(null);
@@ -897,7 +871,7 @@ export function DossierView({ caseId }: { caseId: string }) {
             </section>
           )}
           <ChecklistSection dossier={data} actions={actions} />
-          <DsuSheetSection dossier={data} actions={actions} />
+          <DsuSummary dossier={data} mayLeave={mayLeave} />
           <AnswersSection dossier={data} />
           <ConversationSection dossier={data} />
           <AssistantTurnsSection dossier={data} />
@@ -1112,7 +1086,7 @@ export function DossierView({ caseId }: { caseId: string }) {
   );
 }
 
-type Shortcuts = Partial<Record<"v" | "i" | "p" | "n", () => void>>;
+type Shortcuts = Partial<Record<"v" | "i" | "p" | "n" | "c", () => void>>;
 
 /**
  * «Letti da Avanti 5 · confermati 2»: how much of the dossier is still Avanti's reading (the
