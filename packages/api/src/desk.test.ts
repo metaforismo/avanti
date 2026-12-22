@@ -509,8 +509,10 @@ it("records when the citizen answers again what the desk had corrected", async (
   const turn = (body: unknown) => citizen(token, "/turn", { body });
   expect((await turn({ type: "edit", questionId: "housing" })).status).toBe(200);
   expect((await turn({ type: "answer", questionId: "housing", value: "owned" })).status).toBe(200);
-  const line = (await dossier(id)).timeline.filter((entry) => entry.changes).at(-1)!;
-  expect(line.actor).toBe("citizen");
+  // Both corrections may fall in the same millisecond, where their order is not defined.
+  const line = (await dossier(id)).timeline.find(
+    (entry) => entry.changes && entry.actor === "citizen",
+  )!;
   expect(line.changes).toHaveLength(1);
   expect(line.changes![0]).toMatchObject({ questionId: "housing" });
   expect(line.changes![0]!.previous).not.toBe(line.changes![0]!.next);
