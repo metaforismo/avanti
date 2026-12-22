@@ -86,7 +86,7 @@ async function writeCase(
     throw new ApiFailure(
       "conflict",
       409,
-      "Il mese di questa pratica è già nel rapporto: i suoi dati non cambiano più.",
+      "Il mese di questa pratica è già nel rapporto: tempo e risposta non cambiano più.",
     );
   const answered = (values.completeAtFirst ?? existing?.completeAtFirst ?? null) !== null;
   const set = { ...facts(row), ...values, ...closure(row, answered) };

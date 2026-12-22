@@ -344,7 +344,7 @@ function TimeDialog({
     >
       <form onSubmit={onSubmit} noValidate className="grid gap-4">
         <div>
-          <label htmlFor={id} className="text-sm font-semibold">
+          <label htmlFor={id} className="block text-sm font-semibold">
             Minuti
           </label>
           <Input

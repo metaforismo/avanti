@@ -207,8 +207,8 @@ function Progress({ data }: { data: PilotTimingsOverview }) {
             <p className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-semibold">{path.name}</span>
               <span className="text-sm text-ink-3">
-                <span className="tabular text-xl font-semibold text-ink">{path.timed}</span> di{" "}
-                {minimum}
+                <span className="tabular text-xl font-semibold text-ink">{path.timed}</span>
+                {path.timed < minimum ? ` di ${minimum}` : `, minimo ${minimum}`}
               </span>
             </p>
             <ProgressBar
@@ -539,11 +539,16 @@ function Row({
   );
 }
 
+/** Enough to see the row just written and find a recent slip. */
+const RECENT_SHOWN = 8;
+
 function Recent({ data, onRemoved }: { data: PilotTimingsOverview; onRemoved: () => void }) {
   const { offices } = useOperator();
   const title = useRef<HTMLHeadingElement>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const shown = all ? data.recent : data.recent.slice(0, RECENT_SHOWN);
   const remove = async (row: UsualCase) => {
     setRemoving(row.id);
     setError(null);
@@ -583,7 +588,7 @@ function Recent({ data, onRemoved }: { data: PilotTimingsOverview; onRemoved: ()
         </p>
       ) : (
         <ul className={cn(PANEL, "mt-4 divide-y divide-line")}>
-          {data.recent.map((row) => (
+          {shown.map((row) => (
             <li key={row.id} className="flex min-h-15 items-center gap-3 py-2 ps-4 pe-2">
               <div className="min-w-0 flex-1">
                 <p className="text-sm">
@@ -622,6 +627,16 @@ function Recent({ data, onRemoved }: { data: PilotTimingsOverview; onRemoved: ()
             </li>
           ))}
         </ul>
+      )}
+      {data.recent.length > RECENT_SHOWN && (
+        <Button
+          variant="ghost"
+          className="mt-2"
+          aria-expanded={all}
+          onClick={() => setAll((value) => !value)}
+        >
+          {all ? "Mostra solo i più recenti" : `Mostra gli ultimi ${data.recent.length}`}
+        </Button>
       )}
     </section>
   );

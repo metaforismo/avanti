@@ -590,6 +590,7 @@ describe("organization administration", () => {
       await (await request("/settings", "GET", undefined, admin)).json(),
     );
     expect(current).toEqual({
+      pilotTimings: false,
       mfaRequired: false,
       nearReadyMode: "shadow",
       nearReadyCriticalThreshold: 0.98,
@@ -625,6 +626,7 @@ describe("organization administration", () => {
     );
     expect(edited.status).toBe(200);
     expect(OrganizationSettings.parse(await edited.json())).toEqual({
+      pilotTimings: false,
       mfaRequired: false,
       nearReadyMode: "shadow",
       nearReadyCriticalThreshold: 0.98,
