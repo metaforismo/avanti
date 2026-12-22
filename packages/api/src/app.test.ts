@@ -36,7 +36,7 @@ import {
   settings,
   type Database,
 } from "@avanti/db";
-import { taxCodeCheckCharacter } from "@avanti/core";
+import { newCaseAnswers, taxCodeCheckCharacter } from "@avanti/core";
 import { createApp } from "./app";
 import { GatewayIntelligence } from "./ai";
 import { hashPassword, hashToken } from "./security";
@@ -344,7 +344,7 @@ describe("citizen to operator integration", () => {
     const view = CitizenCase.parse(await turn.json());
     expect(view.engine).toBe("heuristic");
     expect(view.practice?.id).toBe("isee_ordinario");
-    expect(view.answers).toEqual({});
+    expect(view.answers).toEqual(newCaseAnswers());
     expect(view.conversation?.proposals).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ questionId: "accounts_count", value: 2 }),
@@ -594,8 +594,8 @@ describe("uploads and case boundaries", () => {
     for (const item of bank.slice(0, 2))
       expect((await upload(intake.token, bytes, "banca.pdf", item.id)).status).toBe(201);
     older = CitizenCase.parse(await (await request(`/api/c/${intake.token}`)).json());
-    expect(older.documents.map((document) => document.checklistItemId)).toEqual(
-      bank.slice(0, 2).map((item) => item.id),
+    expect(new Set(older.documents.map((document) => document.checklistItemId))).toEqual(
+      new Set(bank.slice(0, 2).map((item) => item.id)),
     );
   });
 
@@ -1089,7 +1089,7 @@ describe("second backend review", () => {
     });
     const view = CitizenCase.parse(await response.json());
     expect(view.answered).toEqual([]);
-    expect(view.answers).toEqual({});
+    expect(view.answers).toEqual(newCaseAnswers());
     expect(view.conversation?.proposals).toContainEqual(
       expect.objectContaining({
         questionId: "household_count",

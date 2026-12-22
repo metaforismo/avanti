@@ -19,7 +19,7 @@ const sources = {
     "Utilisez le document que vous avez. Sans nationalité italienne, le passeport de votre pays convient. Si vous n’avez que le titre de séjour, envoyez-le : le guichet vous dit s’il suffit.",
     "Usa el documento que tienes. Si no tienes la nacionalidad italiana, sirve el pasaporte de tu país. Si solo tienes el permiso de residencia, súbelo: la ventanilla te dice si basta.",
     "Folosește documentul pe care îl ai. Dacă nu ai cetățenia italiană, este bun pașaportul țării tale. Dacă ai doar permisul de ședere, încarcă-l: ghișeul îți spune dacă ajunge.",
-    "Використайте документ, який маєте. Якщо у вас немає громадянства Італії, підійде паспорт вашої країни. Якщо є лише посвідка на проживання, завантажте її: у відділенні скажуть, чи цього досить.",
+    "Використайте документ, який маєте. Якщо не маєте громадянства Італії, підійде паспорт своєї країни. Якщо є лише посвідка на проживання, завантажте її: у відділенні скажуть, чи цього досить.",
     "استخدم الوثيقة التي لديك. إن لم تكن إيطالي الجنسية فجواز سفر بلدك مناسب. إن كان لديك تصريح الإقامة فقط فحمّله: يخبرك الشباك إن كان كافيًا.",
     "আপনার কাছে যে নথি আছে সেটি দিন। ইতালির নাগরিক না হলে নিজের দেশের পাসপোর্ট চলবে। শুধু থাকার অনুমতিপত্র থাকলে সেটি আপলোড করুন: কাউন্টার বলবে তাতে হবে কি না।",
   ],
@@ -56,10 +56,10 @@ const sources = {
   // Poste issues one certificate per tax code, for every product of that person
   // (poste.it, «Rilascio certificazione ai fini ISEE»).
   accountCertificate: [
-    "Nell’area clienti della banca o su poste.it, oppure allo sportello: chiedi la certificazione per l’ISEE con i dati {year}. Vale anche per i conti chiusi. Alle Poste il foglio è uno per persona, per tutti i suoi conti e libretti.",
+    "Nell’area clienti della banca o su poste.it, oppure allo sportello: chiedi la certificazione per l’ISEE con i dati {year}. Vale anche per i conti chiusi. Alle Poste il foglio è uno per persona, con tutti i conti e i libretti.",
     "In your bank’s customer area or on poste.it, or at the branch: ask for the ISEE certificate with {year} data. Closed accounts count too. The post office gives one sheet per person, for all their accounts and savings books.",
     "Dans l’espace client de la banque ou sur poste.it, ou au guichet : demandez le certificat pour l’ISEE avec les données {year}. Les comptes fermés comptent aussi. La Poste donne une feuille par personne, pour tous ses comptes et livrets.",
-    "En el área de clientes del banco o en poste.it, o en la oficina: pide el certificado para el ISEE con los datos de {year}. También cuentan las cuentas cerradas. En Poste es una hoja por persona, para todas sus cuentas y libretas.",
+    "En el área de clientes del banco o en poste.it, o en la oficina: pide el certificado para el ISEE con los datos de {year}. También cuentan las cuentas cerradas. En Poste es una hoja por persona, con todas las cuentas y libretas.",
     "În contul online al băncii sau pe poste.it, ori la ghișeu: cere certificatul pentru ISEE cu datele din {year}. Contează și conturile închise. La Poste este o singură foaie de persoană, pentru toate conturile și libretele ei.",
     "В онлайн-кабінеті банку чи на poste.it або у відділенні: попросіть довідку для ISEE з даними за {year}. Закриті рахунки теж враховуються. Пошта дає один аркуш на особу, на всі її рахунки та ощадні книжки.",
     "في حسابك على موقع البنك أو على poste.it أو في الفرع: اطلب شهادة ISEE ببيانات {year}. الحسابات المغلقة محسوبة أيضًا. يعطي البريد ورقة واحدة لكل شخص عن كل حساباته ودفاتره.",
