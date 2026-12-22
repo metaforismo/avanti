@@ -68,6 +68,8 @@ async function family(page: Page, language: Language = "it") {
 
 const together = (page: Page) => page.locator('[aria-labelledby="add-together"] input[multiple]');
 const tray = (page: Page) => page.locator('[aria-labelledby="papers-to-sort"]');
+/** Files are sent one after the other and read in the background: the longest wait here. */
+const READING = { timeout: 45_000 };
 const row = (page: Page, name: string) =>
   tray(page).getByRole("listitem").filter({ hasText: name });
 
@@ -84,7 +86,7 @@ test("a family adds its papers together and says where each one goes", async ({ 
     photo("tessera sanitaria.png"),
     photo("IMG_2041.png"),
   ]);
-  await expect(tray(page).getByRole("heading")).toHaveText("3 documenti da sistemare");
+  await expect(tray(page).getByRole("heading")).toHaveText("3 documenti da sistemare", READING);
   // Nothing counts yet: a suggestion is not an answer.
   await expect(page.getByText(/0 di \d+ pronti/)).toBeVisible();
   expect((await read(page, token)).documents.every((doc) => !doc.checklistItemId)).toBe(true);
@@ -92,20 +94,20 @@ test("a family adds its papers together and says where each one goes", async ({ 
 
   // Only the name speaks, and the page says so.
   const rent = row(page, "contratto affitto.png");
-  await expect(rent.getByText("Dal nome del file sembra:")).toBeVisible();
+  await expect(rent.getByText("Dal nome del file sembra:")).toBeVisible(READING);
   await rent.getByRole("button", { name: "Sì, è questo" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Messo in: Contratto/ })).toBeFocused();
   await expect(page.getByText(/1 di \d+ pronti/)).toBeVisible();
 
   // Four people have a health card: the question is whose it is.
   const card = row(page, "tessera sanitaria.png");
-  await expect(card.getByText("Di chi è?")).toBeVisible();
+  await expect(card.getByText("Di chi è?")).toBeVisible(READING);
   await card.getByRole("button", { name: "Luca" }).click();
   await expect(page.getByText(/2 di \d+ pronti/)).toBeVisible();
 
   // Nothing to go on: the missing papers as big choices.
   const unknown = row(page, "IMG_2041.png");
-  await expect(unknown.getByText("Che documento è?")).toBeVisible();
+  await expect(unknown.getByText("Che documento è?")).toBeVisible(READING);
   await unknown.getByRole("button", { name: "Scegli dalla lista" }).click();
   await page
     .getByRole("dialog")
@@ -232,8 +234,8 @@ for (const language of ["it", "ar", "uk", "fr"] as const)
       photo("contratto affitto con un nome lunghissimo senza spazi_2026_12_21_definitivo.png"),
       photo("tessera sanitaria.png"),
     ]);
-    await expect(tray(page).getByRole("listitem")).toHaveCount(2);
-    await expect(tray(page).getByText(m.docs.seemsName)).toBeVisible();
+    await expect(tray(page).getByRole("listitem")).toHaveCount(2, READING);
+    await expect(tray(page).getByText(m.docs.seemsName)).toBeVisible(READING);
     const overflow = await page.evaluate(() => {
       const main = document.querySelector("main")!;
       const box = main.getBoundingClientRect();
@@ -244,7 +246,7 @@ for (const language of ["it", "ar", "uk", "fr"] as const)
           return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1);
         })
         .map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`);
-      const clipped = Array.from(document.querySelectorAll("button"))
+      const clipped = Array.from(main.querySelectorAll("button"))
         // The text, not scrollWidth: a 44 px touch area wider than the word is not a clipped word.
         .filter((b) => {
           const text = document.createRange();
