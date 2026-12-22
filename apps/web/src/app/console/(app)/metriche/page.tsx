@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, useState } from "react";
 import type { Route } from "next";
 import { ArrowRight, Check } from "lucide-react";
 import type { CaseListResponse, Metrics, PilotTimingsOverview } from "@avanti/contracts";
@@ -75,8 +75,8 @@ function MetricsView() {
     });
   };
 
+  const [now] = useState(() => Date.now());
   const paths = useMemo(() => {
-    const now = Date.now();
     // `days` calendar days that end `ago` days before today, both ends included.
     const metrics = (length: number, ago = 0) => {
       const end = now - ago * 86_400_000;
@@ -97,7 +97,7 @@ function MetricsView() {
       from: new Date(now - 6 * 86_400_000),
       to: new Date(now),
     };
-  }, [days, officeId]);
+  }, [now, days, officeId]);
   const office = operator.offices.find((o) => o.id === officeId);
   const week = useResource<Metrics>(paths.week);
   const before = useResource<Metrics>(paths.before);

@@ -84,12 +84,12 @@ Per il report pubblico: aggregati che non identifichino persone, niente celle pi
 L'admin del CAF può esportare il rapporto aggregato con
 `GET /api/reports/pilot?from=2027-01-01&to=2027-03-31`, aggiungendo
 `office=<id>` per una sede e `format=csv` o `format=pdf` per foglio di calcolo o
-stampa A4. JSON è il formato predefinito. Date incluse in Europe/Rome, massimo
-un anno; ogni export entra nel registro attività. Nessun nominativo, contatto,
+stampa A4. JSON è il formato predefinito. Solo mesi interi in Europe/Rome, al
+massimo dodici; ogni export entra nel registro attività. Nessun nominativo, contatto,
 risposta o documento cittadino. [Contratto, esempio e metodo](../API.md#rapporto-del-pilota).
 
 Per sede e totale sono dichiarati avvii, loro prime consegne, conversione,
-completezza alla consegna, integrazioni, tempi con campione, lingue e tipi.
+completezza alla consegna, integrazioni, minuti di lavoro con campione, lingue e tipi.
 Abbandoni restano fra gli avvii; reinvii non aggiungono consegne. Il rapporto
 include tutti i tipi di pratica e non filtra la sola coorte ISEE ordinario:
 la distribuzione per tipo serve a dichiarare questa differenza dal protocollo.
