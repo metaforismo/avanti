@@ -213,6 +213,7 @@ export const ro: M = {
     forMember: "pentru {name}",
     checking: "Verific documentul…",
     uploading: "Se încarcă…",
+    fromDesk: "Adăugat de ghișeu",
     checkOk: "Citit: pare în regulă.",
     received: "Primit: îl verifică un operator.",
     keep: "E corect așa",

@@ -204,6 +204,7 @@ export const en: M = {
     forMember: "for {name}",
     checking: "Checking the document…",
     uploading: "Uploading…",
+    fromDesk: "Added by the desk",
     checkOk: "Read: looks fine.",
     received: "Received: an operator will check it.",
     keep: "It's correct",

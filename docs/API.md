@@ -195,28 +195,45 @@ login/logout e modifiche operatore. Se Next normalizza il nome host dell’URL, 
 anche l’header Host effettivo con lo stesso protocollo. Se manca Origin, è accettato soltanto
 `Sec-Fetch-Site: same-origin`; un Origin presente e diverso resta rifiutato.
 
-| Metodo | Percorso                                 | Input                         | Risposta                                          |
-| ------ | ---------------------------------------- | ----------------------------- | ------------------------------------------------- |
-| POST   | `/auth/login`                            | `LoginRequest`                | `Operator` + cookie                               |
-| POST   | `/auth/logout`                           | —                             | `{ok:true}`, sessione revocata                    |
-| GET    | `/auth/me`                               | —                             | `Operator`                                        |
-| GET    | `/cases`                                 | `CaseListQuery`               | `CaseListResponse`                                |
-| POST   | `/cases`                                 | `CreateCaseRequest`           | 201 `CreateCaseResponse`, link mostrato una volta |
-| POST   | `/cases/:id/link`                        | `Id` (path), nessun body      | `RegenerateLinkResponse`, URL mostrato una volta  |
-| GET    | `/cases/:id`                             | —                             | `CaseDossier`, senza transizione di stato         |
-| GET    | `/cases/:id/dsu-sheet`                   | `Id`                          | `DsuSheet` o `null`, audit `dsu_sheet.viewed`     |
-| GET    | `/cases/:id/citizen-handoff`             | `Id`                          | `CitizenHandoff`, documenti da portare bilingue   |
-| POST   | `/cases/:id/citizen-handoff/events`      | `RecordCitizenHandoffRequest` | 204, evento in cronologia senza testo             |
-| PATCH  | `/cases/:id`                             | `UpdateCaseRequest`           | `CaseDossier`                                     |
-| POST   | `/cases/assign`                          | `AssignCasesRequest`          | `AssignCasesResponse`, solo admin                 |
-| POST   | `/cases/:id/checklist/:itemId/review`    | `ReviewChecklistItemRequest`  | `CaseDossier`                                     |
-| POST   | `/cases/:id/requests`                    | `RequestFromCitizenRequest`   | `CaseDossier`                                     |
-| GET    | `/cases/:id/export?format=json`          | `ExportFormat` json o pdf     | allegato completo, evento audit di accesso        |
-| GET    | `/cases/:id/documents/:docId/file`       | —                             | allegato autorizzato, evento audit di accesso     |
-| GET    | `/cases/:id/documents/archive`           | `Id`                          | ZIP degli originali, audit senza dati personali   |
-| GET    | `/metrics?from=2027-01-01&to=2027-01-31` | `MetricsQuery`                | `Metrics`                                         |
+| Metodo | Percorso                                 | Input                                | Risposta                                          |
+| ------ | ---------------------------------------- | ------------------------------------ | ------------------------------------------------- |
+| POST   | `/auth/login`                            | `LoginRequest`                       | `Operator` + cookie                               |
+| POST   | `/auth/logout`                           | —                                    | `{ok:true}`, sessione revocata                    |
+| GET    | `/auth/me`                               | —                                    | `Operator`                                        |
+| GET    | `/cases`                                 | `CaseListQuery`                      | `CaseListResponse`                                |
+| POST   | `/cases`                                 | `CreateCaseRequest`                  | 201 `CreateCaseResponse`, link mostrato una volta |
+| POST   | `/cases/:id/link`                        | `Id` (path), nessun body             | `RegenerateLinkResponse`, URL mostrato una volta  |
+| GET    | `/cases/:id`                             | —                                    | `CaseDossier`, senza transizione di stato         |
+| GET    | `/cases/:id/dsu-sheet`                   | `Id`                                 | `DsuSheet` o `null`, audit `dsu_sheet.viewed`     |
+| GET    | `/cases/:id/citizen-handoff`             | `Id`                                 | `CitizenHandoff`, documenti da portare bilingue   |
+| POST   | `/cases/:id/citizen-handoff/events`      | `RecordCitizenHandoffRequest`        | 204, evento in cronologia senza testo             |
+| PATCH  | `/cases/:id`                             | `UpdateCaseRequest`                  | `CaseDossier`                                     |
+| POST   | `/cases/assign`                          | `AssignCasesRequest`                 | `AssignCasesResponse`, solo admin                 |
+| POST   | `/cases/:id/checklist/:itemId/review`    | `ReviewChecklistItemRequest`         | `CaseDossier`                                     |
+| POST   | `/cases/:id/requests`                    | `RequestFromCitizenRequest`          | `CaseDossier`                                     |
+| GET    | `/cases/:id/export?format=json`          | `ExportFormat` json o pdf            | allegato completo, evento audit di accesso        |
+| GET    | `/cases/:id/documents/:docId/file`       | —                                    | allegato autorizzato, evento audit di accesso     |
+| POST   | `/cases/:id/documents`                   | multipart come `/c/:token/documents` | `CaseDossier`, 201 o 200 se il file c’era già     |
+| PATCH  | `/cases/:id/documents/:docId`            | `ReassignDocumentRequest`            | `CaseDossier`, anche per i file del cittadino     |
+| DELETE | `/cases/:id/documents/:docId`            | —                                    | `CaseDossier`, solo per i file dello sportello    |
+| GET    | `/cases/:id/answers`                     | —                                    | `CaseInterview`, domande in italiano              |
+| POST   | `/cases/:id/answers/preview`             | `UpdateAnswersRequest`               | `AnswersPreview`, nessuna scrittura               |
+| PATCH  | `/cases/:id/answers`                     | `UpdateAnswersRequest`               | `UpdateAnswersResponse`                           |
+| GET    | `/cases/:id/documents/archive`           | `Id`                                 | ZIP degli originali, audit senza dati personali   |
+| GET    | `/metrics?from=2027-01-01&to=2027-01-31` | `MetricsQuery`                       | `Metrics`                                         |
 
 Una password temporanea scaduta (7 giorni dalla creazione o dal reset) dà 401 con il messaggio «La password temporanea è scaduta…», solo se la password è corretta; altrimenti il messaggio resta quello uniforme. Le richieste JSON oltre 256 KB ricevono 413 «Richiesta troppo grande.».
+
+**Modalità sportello.** L’operatore scrive il contenuto al posto del cittadino. Caricamento, limiti,
+controlli e analisi passano dalla stessa funzione dell’upload del cittadino (`document-upload.ts`).
+Il documento porta `desk.operatorName` (al cittadino arriva `null`) e il cittadino riceve 409 se prova
+a spostarlo o eliminarlo. `PATCH /cases/:id/answers` richiede `expectedUpdatedAt` e accetta una
+modifica per volta (`practice`, `answer`, `skip`, `contact`); l’upload non lo richiede perché aggiunge
+e non sovrascrive. Entrambi accettano `Idempotency-Key`. Una pratica `closed` risponde 409, quella di
+un altro CAF 404. Una scrittura riporta `submitted` e `ready` in `in_review`, e anche `needs_citizen`
+quando la richiesta indicava dei documenti e non ne manca più nessuno; una «quasi pronta» calcolata
+prima viene ritirata. `PATCH /cases/:id` accetta `intake → in_review`: le domande devono essere
+complete e serve il nome, come per l’invio del cittadino.
 
 `GET /cases/:id/documents/archive` restituisce tutti gli originali della pratica in un solo
 ZIP (`application/zip`, `Cache-Control: no-store`), per caricarli nel gestionale del CAF.

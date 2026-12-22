@@ -209,6 +209,7 @@ export const es: M = {
     forMember: "de {name}",
     checking: "Revisando el documento…",
     uploading: "Subiendo…",
+    fromDesk: "Añadido por la ventanilla",
     checkOk: "Leído: parece correcto.",
     received: "Recibido: lo revisará un operador.",
     keep: "Está bien así",

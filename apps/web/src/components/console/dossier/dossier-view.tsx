@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Archive,
   Check,
+  ClipboardPen,
   FileQuestion,
   ChevronDown,
   Download,
@@ -67,7 +68,8 @@ import { FindingsSummary } from "./findings-summary";
 import { RequestDialog, type ReplyContext } from "./request-dialog";
 import { CitizenQuestions } from "./citizen-questions";
 import { CitizenNoticeDialog, printPath, type IssuedLink } from "../citizen-notice";
-import { AnswersSection, AssistantTurnsSection, ConversationSection } from "./secondary-sections";
+import { AnswersSection } from "./desk-answers";
+import { AssistantTurnsSection, ConversationSection } from "./secondary-sections";
 import { isTyping } from "../shortcuts-dialog";
 import { useNextCase } from "./use-next-case";
 import { readyGate, readyGateSentence } from "@/lib/console/ready-gate";
@@ -96,6 +98,18 @@ export type DossierActions = {
     action: "evaluate" | "blind-review" | "decision" | "final-decision",
     input: Record<string, unknown>,
   ) => Promise<boolean>;
+  /**
+   * A write from the desk (a file, an answer), behind the page's other writes: `run` gets the
+   * version they left. Without a `key` it is quiet: it reports its own progress and failures.
+   */
+  desk: (
+    run: (seen: CaseDossier) => Promise<CaseDossier>,
+    key?: string,
+  ) => Promise<CaseDossier | null>;
+  /** Moves a file to an item of the checklist (null: to none). */
+  matchDocument: (docId: string, itemId: string | null) => Promise<CaseDossier | null>;
+  /** Only for a file the desk added: the citizen's are rejected, not deleted. */
+  removeDocument: (docId: string) => Promise<CaseDossier | null>;
   pending: string | null;
   /** Why the last action failed, for surfaces that cover the page (the document viewer). */
   error: string | null;
@@ -150,6 +164,14 @@ export function DossierView({ caseId }: { caseId: string }) {
     // Opening adds a history entry (Back closes it); moving between documents or closing replaces it.
     if (doc && !viewingId) router.push(href, { scroll: false });
     else router.replace(href, { scroll: false });
+  };
+  // The operator fills the case with the person in front of them: in the URL, so a reload in
+  // the middle of an interview comes back to it.
+  const atDesk = params.get("sportello") === "1";
+  const openDesk = () => {
+    const next = new URLSearchParams(params);
+    next.set("sportello", "1");
+    router.replace(`${pathname}?${next}` as Route, { scroll: false });
   };
   const [requesting, setRequesting] = useState(false);
   const [reply, setReply] = useState<ReplyContext | null>(null);
@@ -207,18 +229,22 @@ export function DossierView({ caseId }: { caseId: string }) {
 
   const succeeded = (task: Promise<CaseDossier | null>) => task.then((done) => done !== null);
 
-  function mutate(key: string, run: () => Promise<CaseDossier | unknown>) {
+  function mutate(key: string | null, run: () => Promise<CaseDossier | unknown>) {
+    // At once, not when its turn comes: behind a scan going up the click would look lost.
+    if (key) setPending(key);
     const task = queue.current.then(() => perform(key, run));
     queue.current = task;
     return task;
   }
 
   async function perform(
-    key: string,
+    key: string | null,
     run: () => Promise<CaseDossier | unknown>,
   ): Promise<CaseDossier | null> {
-    setPending(key);
-    setError(null);
+    if (key) {
+      setPending(key);
+      setError(null);
+    }
     try {
       const result = await run();
       if (result && typeof result === "object" && "checklist" in result) {
@@ -244,7 +270,7 @@ export function DossierView({ caseId }: { caseId: string }) {
       else setError("Operazione non riuscita. Riprova.");
       return null;
     } finally {
-      setPending(null);
+      if (key) setPending(null);
     }
   }
 
@@ -372,6 +398,18 @@ export function DossierView({ caseId }: { caseId: string }) {
       },
     },
     openDocument: setViewing,
+    desk: (run, key) => mutate(key ?? null, () => run(current())),
+    matchDocument: (docId, itemId) =>
+      mutate(`match:${docId}`, () =>
+        apiFetch(`${base}/documents/${encodeURIComponent(docId)}`, {
+          method: "PATCH",
+          body: { checklistItemId: itemId },
+        }),
+      ),
+    removeDocument: (docId) =>
+      mutate(`remove:${docId}`, () =>
+        apiFetch(`${base}/documents/${encodeURIComponent(docId)}`, { method: "DELETE" }),
+      ),
     nearReady: (action, input) =>
       succeeded(
         mutate(`near:${action}`, () =>
@@ -468,6 +506,16 @@ export function DossierView({ caseId }: { caseId: string }) {
     openIssues > 0 && (data.status === "submitted" || data.status === "in_review");
   const nextPrimary = data.status === "needs_citizen" || data.status === "closed";
   const flow: FlowAction[] = [
+    ...(data.status === "intake" && !atDesk
+      ? [
+          {
+            id: "desk" as const,
+            label: "Compila allo sportello",
+            icon: ClipboardPen,
+            primary: false,
+          },
+        ]
+      : []),
     ...(data.status !== "closed" && data.status !== "intake"
       ? [
           {
@@ -508,11 +556,14 @@ export function DossierView({ caseId }: { caseId: string }) {
   const mobileMain = flow.find((action) => action.primary) ?? null;
   // Gets the control that ran it: focus goes back there when a confirmation is cancelled.
   const runFlow = (id: FlowAction["id"], opener: HTMLElement | null) => {
-    if (id === "request") void openRequest();
+    if (id === "desk") openDesk();
+    else if (id === "request") void openRequest();
     else if (id === "ready") void markReady();
     else askClose(opener);
   };
   const canAsk = data.status !== "intake";
+  // At the desk the questions come first: the documents to ask for depend on the answers.
+  const filling = atDesk && data.status === "intake";
   const openChat = () => setChatOpen(true);
   const assignedName = data.assignee
     ? assignedToMe
@@ -597,7 +648,8 @@ export function DossierView({ caseId }: { caseId: string }) {
             <MenuItem onSelect={() => void setStatus("in_review")}>Riapri la pratica</MenuItem>
           ) : (
             <>
-              {data.status === "ready" && (
+              {/* From «in attesa del cittadino» too: they came to the desk instead of answering. */}
+              {(data.status === "ready" || data.status === "needs_citizen") && (
                 <MenuItem onSelect={() => void setStatus("in_review")}>Torna in revisione</MenuItem>
               )}
               <MenuItem onSelect={() => setNewLink(true)}>Nuovo link per il cittadino…</MenuItem>
@@ -848,9 +900,10 @@ export function DossierView({ caseId }: { caseId: string }) {
             onReply={(question) => void openReply(question)}
           />
           {data.nearReady && <NearReadyPanel dossier={data} actions={actions} />}
-          <FindingsSummary dossier={data} onOpenDocument={actions.openDocument} />
+          {/* While the questions are being answered what is missing changes at every tap. */}
+          {!filling && <FindingsSummary dossier={data} onOpenDocument={actions.openDocument} />}
           {data.status !== "intake" && <CopilotPanel dossier={data} actions={actions} />}
-          {data.facts.length > 0 && (
+          {!filling && data.facts.length > 0 && (
             <section aria-labelledby="facts-title">
               <h2 id="facts-title" className="sr-only">
                 Riepilogo
@@ -870,13 +923,19 @@ export function DossierView({ caseId }: { caseId: string }) {
               </dl>
             </section>
           )}
+          {filling && <AnswersSection dossier={data} actions={actions} atDesk />}
           <ChecklistSection dossier={data} actions={actions} />
           <DsuSummary dossier={data} mayLeave={mayLeave} />
-          <AnswersSection dossier={data} />
+          {!filling && <AnswersSection dossier={data} actions={actions} atDesk={false} />}
           <ConversationSection dossier={data} />
           <AssistantTurnsSection dossier={data} />
         </div>
-        <DossierAside dossier={data} actions={actions} onNotify={() => setNotifying(true)} />
+        <DossierAside
+          dossier={data}
+          actions={actions}
+          atDesk={filling}
+          onNotify={() => setNotifying(true)}
+        />
       </div>
 
       <DossierShortcuts keys={shortcuts} onAsk={canAsk ? openChat : undefined} />
@@ -1154,7 +1213,7 @@ function DossierShortcuts({ keys, onAsk }: { keys: Shortcuts; onAsk?: () => void
 }
 
 type FlowAction = {
-  id: "request" | "ready" | "close";
+  id: "desk" | "request" | "ready" | "close";
   label: string;
   icon: typeof Send;
   primary: boolean;

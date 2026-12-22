@@ -213,6 +213,7 @@ export const it = {
     forMember: "di {name}",
     checking: "Sto controllando il documento…",
     uploading: "Caricamento in corso…",
+    fromDesk: "Aggiunto dallo sportello",
     checkOk: "Letto: sembra a posto.",
     received: "Ricevuto: lo controlla l’operatore.",
     keep: "È giusto così",

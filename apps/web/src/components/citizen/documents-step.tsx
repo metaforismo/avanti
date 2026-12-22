@@ -74,7 +74,8 @@ export function DocumentsStep({ api, data, m, goTo, token }: StepProps) {
     left("home") > 0 && format(m.docs.leftHome, { n: left("home") }),
     left("request") > 0 && format(m.docs.leftRequest, { n: left("request") }),
   ].filter((part): part is string => Boolean(part));
-  const unplaced = data.documents.filter((doc) => !doc.checklistItemId);
+  // A paper the desk added and has not matched yet is the desk's to sort, not the citizen's.
+  const unplaced = data.documents.filter((doc) => !doc.checklistItemId && !doc.desk);
   const [placed, setPlaced] = useState<string | null>(null);
   const placedRef = useRef<HTMLParagraphElement>(null);
   const onPlaced = (items: ChecklistItem[]) => {
@@ -1309,6 +1310,7 @@ function DocumentRow({
             ) : (
               <>
                 <span>
+                  {doc.desk ? `${m.docs.fromDesk} · ` : ""}
                   <span dir="ltr">{formatSize(doc.sizeBytes, data.language)}</span>
                   {doc.pages && doc.pages > 1
                     ? ` · ${plural(data.language, doc.pages, m.docs.pages)}`
@@ -1322,12 +1324,13 @@ function DocumentRow({
                 )}
               </>
             )}
-            {!unplaced && !decided && (
+            {!unplaced && !decided && !doc.desk && (
               <MoveDocument doc={doc} data={data} api={api} m={m} onPlaced={onPlaced} />
             )}
           </p>
         </div>
-        {!confirming && (
+        {/* What the desk added is the desk's to move or delete (the API refuses it too). */}
+        {!confirming && !doc.desk && (
           <button
             ref={trashRef}
             type="button"

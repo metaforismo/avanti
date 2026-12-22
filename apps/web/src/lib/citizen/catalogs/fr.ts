@@ -215,6 +215,7 @@ export const fr: M = {
     forMember: "de {name}",
     checking: "Vérification du document…",
     uploading: "Envoi en cours…",
+    fromDesk: "Ajouté par le guichet",
     checkOk: "Lu : semble correct.",
     received: "Reçu : un opérateur le vérifiera.",
     keep: "C’est bon comme ça",

@@ -16,6 +16,7 @@ import {
   cases,
   documents,
   messages,
+  answerChanges,
   checklistReviews,
   events,
   consumeRateLimit,
@@ -154,6 +155,7 @@ export async function exportOrganization(
         memberId: documents.memberId,
         status: documents.status,
         analysis: documents.analysis,
+        uploadedByOperatorId: documents.uploadedByOperatorId,
       })
       .from(documents)
       .innerJoin(cases, eq(documents.caseId, cases.id))
@@ -242,6 +244,12 @@ export async function exportOrganization(
         .where(caseFilter)
         .orderBy(dossierChatTurns.createdAt, dossierChatTurns.id),
       checklistReviews: reviews,
+      answerChanges: await tx
+        .select(getTableColumns(answerChanges))
+        .from(answerChanges)
+        .innerJoin(cases, eq(answerChanges.caseId, cases.id))
+        .where(caseFilter)
+        .orderBy(answerChanges.at, answerChanges.eventId, answerChanges.position),
       events: await tx
         .select()
         .from(events)

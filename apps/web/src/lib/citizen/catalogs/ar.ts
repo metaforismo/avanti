@@ -220,6 +220,7 @@ export const ar: M = {
     forMember: "الخاص بـ {name}",
     checking: "أتحقق من الوثيقة…",
     uploading: "جارٍ الرفع…",
+    fromDesk: "أضافه الشباك",
     checkOk: "تمت القراءة: يبدو سليمًا.",
     received: "تم الاستلام: سيتحقق منه موظف.",
     keep: "هذا صحيح",

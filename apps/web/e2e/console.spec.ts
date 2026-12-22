@@ -217,7 +217,7 @@ test("a lost citizen link is replaced and the old one stops working", async ({
   const oldLink = (await page.getByRole("dialog").locator("[translate=no]").innerText()).trim();
   await page.getByRole("link", { name: "Apri il fascicolo" }).click();
 
-  await page.getByRole("button", { name: "Altro" }).click();
+  await page.getByRole("button", { name: "Altro", exact: true }).click();
   await page.getByRole("menuitem", { name: "Nuovo link per il cittadino…" }).click();
   await page.getByRole("button", { name: "Crea il nuovo link" }).click();
   const issued = page.getByRole("dialog", { name: "Nuovo link creato" });

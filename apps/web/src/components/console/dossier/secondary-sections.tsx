@@ -1,40 +1,6 @@
 import type { CaseDossier } from "@avanti/contracts";
-import { SectionHeader } from "@/components/ui/page-header";
 import { formatDateTime } from "@/lib/console/labels";
 import { MessageBubble } from "./message-bubble";
-
-export function AnswersSection({ dossier }: { dossier: CaseDossier }) {
-  if (dossier.answers.length === 0) return null;
-  const sections = new Map<string, CaseDossier["answers"]>();
-  for (const answer of dossier.answers) {
-    sections.set(answer.section, [...(sections.get(answer.section) ?? []), answer]);
-  }
-  return (
-    <section aria-labelledby="answers-title">
-      <SectionHeader id="answers-title" title="Risposte del cittadino" />
-      <div className="mt-4 grid gap-5">
-        {[...sections.entries()].map(([section, answers]) => (
-          <div key={section}>
-            <h3 className="mb-2 text-sm font-semibold text-ink-2">{section}</h3>
-            <dl className="divide-y divide-line rounded-md border border-line bg-surface">
-              {answers.map((answer) => (
-                <div
-                  key={answer.questionId}
-                  className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
-                >
-                  <dt className="text-ink-2">{answer.question}</dt>
-                  <dd dir="auto" className="font-semibold">
-                    {answer.answer}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 const ROLE_LABEL = {
   citizen: "Cittadino",

@@ -30,7 +30,7 @@ import { AiIntelligence } from "./ai";
 import { createApp } from "./app";
 import { MemoryStorage } from "./storage";
 import { hashToken } from "./security";
-import { MAX_CASE_DOCUMENTS } from "./citizen";
+import { MAX_CASE_DOCUMENTS } from "./document-upload";
 import { createHash } from "node:crypto";
 import { IDEMPOTENCY_RETENTION_MS, fingerprint } from "./idempotency";
 

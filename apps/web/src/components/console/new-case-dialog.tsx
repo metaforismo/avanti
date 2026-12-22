@@ -1,6 +1,8 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import type { CreateCaseResponse, Language, PracticeId, PracticeSummary } from "@avanti/contracts";
 import { LANGUAGES } from "@avanti/contracts/constants";
@@ -38,7 +40,7 @@ export function NewCaseDialog({
       description={
         created
           ? "Manda il link al cittadino: lo apre dal telefono, senza registrarsi."
-          : "Crea il fascicolo e invia al cittadino il link per compilarlo."
+          : "Il cittadino la compila dal telefono, o la fate insieme qui."
       }
     >
       {created ? (
@@ -49,6 +51,7 @@ export function NewCaseDialog({
           <FamilySearch onOpen={() => onOpenChange(false)} />
           <CreateForm
             onCreated={(response, phone, language) => setCreated({ response, phone, language })}
+            onDesk={() => onOpenChange(false)}
           />
         </div>
       )}
@@ -58,13 +61,17 @@ export function NewCaseDialog({
 
 function CreateForm({
   onCreated,
+  onDesk,
 }: {
   onCreated: (response: CreateCaseResponse, phone: string | undefined, language: Language) => void;
+  /** The case is filled here, with the person in front: the dossier opens on its questions. */
+  onDesk: () => void;
 }) {
   const operator = useOperator();
+  const router = useRouter();
   const [practices, setPractices] = useState<PracticeSummary[]>([]);
   const [practicesFailed, setPracticesFailed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState<"link" | "desk" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -76,10 +83,12 @@ function CreateForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const way = submitter?.dataset.way === "desk" ? "desk" : "link";
     const text = (key: string) => String(form.get(key) ?? "").trim() || undefined;
     const phone = text("phone");
     const language = (text("language") as Language | undefined) ?? "it";
-    setPending(true);
+    setPending(way);
     setError(null);
     try {
       const response = await apiFetch<CreateCaseResponse>("/api/cases", {
@@ -91,9 +100,14 @@ function CreateForm({
           citizen: { firstName: text("firstName"), lastName: text("lastName"), phone },
         },
       });
-      onCreated(response, phone, language);
+      if (way === "desk") {
+        router.push(
+          `/console/pratiche/${encodeURIComponent(response.case.id)}?sportello=1` as Route,
+        );
+        onDesk();
+      } else onCreated(response, phone, language);
     } catch (err) {
-      setPending(false);
+      setPending(null);
       setError(err instanceof ApiRequestError ? err.message : "Creazione non riuscita. Riprova.");
     }
   }
@@ -168,9 +182,22 @@ function CreateForm({
         {(p) => <Input {...p} name="phone" type="tel" inputMode="tel" autoComplete="off" />}
       </Field>
       {error && <Notice tone="danger">{error}</Notice>}
-      <Button type="submit" size="lg" loading={pending} className="mt-1">
-        Crea e ottieni il link
-      </Button>
+      <div className="mt-1 grid gap-2 sm:grid-cols-2">
+        <Button type="submit" size="lg" loading={pending === "link"} disabled={pending === "desk"}>
+          Crea e ottieni il link
+        </Button>
+        {/* For who has no smartphone, or came with the papers already in hand. */}
+        <Button
+          type="submit"
+          data-way="desk"
+          variant="secondary"
+          size="lg"
+          loading={pending === "desk"}
+          disabled={pending === "link"}
+        >
+          Compila allo sportello
+        </Button>
+      </div>
     </form>
   );
 }

@@ -263,6 +263,11 @@ export const DocumentSummary = z.object({
    * after the citizen uploads a replacement and the item is no longer «rejected».
    */
   rejectedAt: IsoDateTime.nullable().optional(),
+  /**
+   * Set when the desk added the file for someone who came with paper. The citizen sees it but
+   * cannot delete or move it. Only the console learns who: for the citizen the name is null.
+   */
+  desk: z.object({ operatorName: z.string().nullable() }).nullable().optional(),
 });
 export type DocumentSummary = z.infer<typeof DocumentSummary>;
 
@@ -770,6 +775,15 @@ export const AssignCasesResponse = z.object({
 });
 export type AssignCasesResponse = z.infer<typeof AssignCasesResponse>;
 
+/** One answer before and after, readable, in Italian. */
+export const AnswerChange = z.object({
+  questionId: z.string(),
+  question: z.string(),
+  previous: z.string().nullable(),
+  next: z.string().nullable(),
+});
+export type AnswerChange = z.infer<typeof AnswerChange>;
+
 export const TimelineEvent = z.object({
   id: Id,
   at: IsoDateTime,
@@ -778,6 +792,11 @@ export const TimelineEvent = z.object({
   type: z.string(),
   /** Localized (Italian) description for the operator. */
   label: z.string(),
+  /**
+   * What a correction changed, in words. Kept with the case and deleted with it: the audit log
+   * records only that a correction happened. Null previous: added; null next: removed.
+   */
+  changes: z.array(AnswerChange).optional(),
 });
 export type TimelineEvent = z.infer<typeof TimelineEvent>;
 
@@ -1140,6 +1159,66 @@ export const UpdateMemberRequest = z
   });
 export type UpdateMemberRequest = z.infer<typeof UpdateMemberRequest>;
 
+/**
+ * One change to what the citizen declared, made by the operator with the person at the desk.
+ * One at a time on purpose: each answer opens or closes other questions, and the operator
+ * confirms the effect of each on the checklist.
+ */
+export const DeskChange = z.discriminatedUnion("type", [
+  /** Only while the case has no practice: changing it would discard every answer. */
+  z.object({ type: z.literal("practice"), practiceId: PracticeId }).strict(),
+  z
+    .object({
+      type: z.literal("answer"),
+      questionId: z.string().min(1).max(160),
+      value: AnswerValue,
+    })
+    .strict(),
+  /** Leaves an optional question without an answer. */
+  z.object({ type: z.literal("skip"), questionId: z.string().min(1).max(160) }).strict(),
+  z.object({ type: z.literal("contact"), contact: CitizenContact }).strict(),
+]);
+export type DeskChange = z.infer<typeof DeskChange>;
+
+/** PATCH /cases/:id/answers, and POST /cases/:id/answers/preview for its effect without saving. */
+export const UpdateAnswersRequest = z
+  .object({
+    /** Required by the API; use updatedAt from the dossier and reload on 409. */
+    expectedUpdatedAt: IsoDateTime.optional(),
+    change: DeskChange,
+  })
+  .strict();
+export type UpdateAnswersRequest = z.infer<typeof UpdateAnswersRequest>;
+
+/** GET /cases/:id/answers: the interview as the desk fills it, in Italian. */
+export const CaseInterview = z.object({
+  updatedAt: IsoDateTime,
+  questions: z.array(z.object({ question: Question, value: AnswerValue.nullable() })),
+});
+export type CaseInterview = z.infer<typeof CaseInterview>;
+
+const ChecklistEffect = z.object({
+  title: z.string(),
+  memberName: z.string().nullable(),
+  required: z.boolean(),
+  /** Files on an item that disappears: they stay in the dossier, unmatched. */
+  documents: z.number().int().nonnegative(),
+});
+export const AnswersPreview = z.object({
+  updatedAt: IsoDateTime,
+  changes: z.array(AnswerChange),
+  added: z.array(ChecklistEffect),
+  removed: z.array(ChecklistEffect),
+  /** Questions the change opens, or asks again because their answer depended on it. */
+  questions: z.array(z.string()),
+  /** True when a dossier marked ready goes back under review. */
+  reopensReview: z.boolean(),
+});
+export type AnswersPreview = z.infer<typeof AnswersPreview>;
+
+export const UpdateAnswersResponse = z.object({ case: CaseDossier, interview: CaseInterview });
+export type UpdateAnswersResponse = z.infer<typeof UpdateAnswersResponse>;
+
 export const ReviewChecklistItemRequest = z.object({
   /** Required by the API for writes; use updatedAt from the dossier and reload on 409. */
   expectedUpdatedAt: IsoDateTime.optional(),
@@ -1345,6 +1424,8 @@ export const AuditAction = z.enum([
   "case.link_regenerated",
   "answer.updated",
   "answer.edited",
+  "answer.desk_added",
+  "answer.corrected",
   "language.updated",
   "review.started",
   "review.completed",
@@ -1352,6 +1433,7 @@ export const AuditAction = z.enum([
   "citizen.question",
   "document.kept",
   "document.uploaded",
+  "document.desk_uploaded",
   "document.analyzed",
   "document.reassigned",
   "document.deleted",

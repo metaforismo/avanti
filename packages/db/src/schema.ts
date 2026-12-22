@@ -320,6 +320,9 @@ export const documents = pgTable(
     citizenKeptAt: instant("citizen_kept_at"),
     /** When the desk rejected the item this file was for: it never goes back into the archive. */
     rejectedAt: instant("rejected_at"),
+    /** The operator who added it at the desk; null when the citizen sent it. No FK, as for
+     * the audit's actor: losing the account must not turn the file into the citizen's. */
+    uploadedByOperatorId: text("uploaded_by_operator_id"),
     analysisLeaseToken: text("analysis_lease_token"),
     analysisLeaseUntil: instant("analysis_lease_until"),
   },
@@ -333,6 +336,31 @@ export const documents = pgTable(
     check("documents_status_check", sql`${t.status} in ('processing', 'analyzed', 'failed')`),
     check("documents_size_check", sql`${t.sizeBytes} >= 0`),
     check("documents_pages_check", sql`${t.pages} is null or ${t.pages} > 0`),
+  ],
+);
+
+/**
+ * What an answer said before a correction. The values are the citizen's data: they live with the
+ * case and go with it, while `events` only records that a correction happened.
+ */
+export const answerChanges = pgTable(
+  "answer_changes",
+  {
+    /** The event of the timeline these lines belong to. */
+    eventId: text("event_id").notNull(),
+    caseId: text("case_id")
+      .notNull()
+      .references(() => cases.id, { onDelete: "cascade" }),
+    questionId: text("question_id").notNull(),
+    question: text("question").notNull(),
+    previous: text("previous"),
+    next: text("next"),
+    position: integer("position").notNull(),
+    at: instant("at").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.questionId] }),
+    index("answer_changes_case_idx").on(t.caseId, t.at),
   ],
 );
 

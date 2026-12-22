@@ -64,6 +64,8 @@ _Nuova pratica_ (in alto a sinistra):
   italiano più la lingua del cittadino).
 - **Mostra al cittadino** apre il QR a schermo intero: chi è seduto davanti a te lo inquadra
   dal tuo monitor.
+- **Compila allo sportello** salta il link: il fascicolo si apre sulle domande e le fate
+  insieme (vedi [Quando il cittadino è davanti a te](#quando-il-cittadino-è-davanti-a-te)).
 
 Il link è personale: chi lo ha può vedere la pratica. Non incollarlo in gruppi o email
 condivise.
@@ -95,13 +97,37 @@ Si legge dall'alto in basso:
    Cliccando una riga arrivi alla voce.
 2. **Riepilogo** e **Documenti** per persona: per ogni voce _Verifica_, _Rifiuta_ (con un motivo
    che il cittadino legge tradotto) o _Non serve_. Il simbolo ↺ annulla la decisione.
-3. **Risposte del cittadino** e **Conversazione**, con il testo originale accanto alla traduzione.
+3. **Risposte** e **Conversazione**, con il testo originale accanto alla traduzione.
 
 A destra: contatti, tempi misurati, **note interne** (solo per gli operatori, si salvano da sole)
 e la cronologia.
 
 La revisione — e il cronometro — partono alla tua prima azione, non quando apri la pratica: puoi
 dare un'occhiata senza falsare i tempi.
+
+### Quando il cittadino è davanti a te
+
+Ha portato i fogli, o ti dice che una risposta è sbagliata: non serve rifiutare e chiedere di
+nuovo, si sistema dal fascicolo.
+
+- **Aggiungere i documenti.** Trascina i file sulla voce giusta, premi **Aggiungi**, oppure usa
+  **Webcam** per fotografare i fogli uno dopo l’altro. Formati e limiti sono quelli del cittadino
+  (PDF, JPG, PNG, WebP, HEIC, 4 MB a file). Se lasci un file fuori dalle voci finisce tra i
+  **Documenti non abbinati** e, quando Avanti lo riconosce, propone la voce.
+- Ogni file aggiunto così porta la scritta **dallo sportello** e il tuo nome. Il cittadino lo vede
+  nel suo link ma non può toglierlo; tu puoi spostarlo o eliminarlo aprendolo. I file del cittadino
+  si spostano e si rifiutano, non si eliminano.
+- **Correggere una risposta.** Premi **Correggi**: prima di confermare vedi quali documenti si
+  aggiungono e quali non servono più. Il valore di prima resta nella cronologia («3 → 4»). Se una
+  voce sparisce i suoi file restano nel fascicolo, tra i non abbinati.
+- **Una pratica intera.** Per chi non ha lo smartphone: _Nuova pratica_ → **Compila allo
+  sportello**, consegna l’informativa privacy, rispondi alle domande con lui, aggiungi i fogli e
+  premi **Inizia la revisione**. Su una pratica che il cittadino ha già iniziato dal telefono trovi
+  **Compila allo sportello** in alto.
+
+Se un documento richiesto arriva a mano mentre la pratica è in **Attesa cittadino**, la pratica
+torna **In revisione** da sola quando non manca più niente di ciò che avevi chiesto. Una pratica
+**Pronta** modificata torna in revisione. Una pratica chiusa va prima riaperta.
 
 ### Controllo automatico dei documenti
 
@@ -259,14 +285,14 @@ durante il pilota.
 **Il cittadino dice che il link non funziona.** Se è scaduto, crea una nuova pratica. Se è
 "non valido", probabilmente non l'ha copiato per intero.
 
-**Il cittadino non ha lo smartphone o non se la sente.** Apri il suo link sul tuo computer e
-compilalo insieme a lui, poi stampagli i documenti da portare (_Altro_ → _Stampa i documenti da
-portare_). Oppure lavora come sempre: Avanti non è obbligatorio.
+**Il cittadino non ha lo smartphone o non se la sente.** _Nuova pratica_ → **Compila allo
+sportello**: rispondete insieme alle domande, poi stampagli i documenti che mancano (_Altro_ →
+_Stampa i documenti da portare_). Oppure lavora come sempre: Avanti non è obbligatorio.
 
 **Ho sbagliato a rifiutare un documento.** Premi ↺ sulla voce per annullare la decisione.
 
-**Un documento è finito sulla voce sbagliata.** Il cittadino può spostarlo; se serve, chiedigli
-un'integrazione indicando la voce giusta.
+**Un documento è finito sulla voce sbagliata.** Aprilo e scegli la voce giusta in **Voce della
+checklist**.
 
 ## Verifica in due passaggi
 

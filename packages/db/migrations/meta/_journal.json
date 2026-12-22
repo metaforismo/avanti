@@ -225,6 +225,13 @@
       "when": 1792365508866,
       "tag": "0031_citizen_erasure_request",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797890164210,
+      "tag": "0032_desk",
+      "breakpoints": true
     }
   ]
 }
