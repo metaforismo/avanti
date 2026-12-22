@@ -191,7 +191,7 @@ test("a field shows its document, and a document its fields", async ({ page }) =
   await page.getByRole("button", { name: /Saldo al 31 dicembre/ }).click();
   const documents = page.getByRole("region", { name: "Documento" });
   const active = documents.locator('button[aria-pressed="true"]');
-  await expect(active).toContainText(/Saldo/);
+  await expect(active).toContainText(/Attestazione della banca/);
   await expect(documents.locator("iframe:visible")).toHaveAttribute("src", /^blob:.*#page=1/);
 
   await documents
