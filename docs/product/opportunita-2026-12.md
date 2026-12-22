@@ -330,6 +330,10 @@ serve toccare `packages/contracts` (va motivato nella PR) o aggiungere una migra
   netti» con mediana e numerosità; con 49 resta «dati insufficienti». (b) Le righe del percorso
   abituale non accettano nomi o codici fiscali (validazione). (c) Export CSV del registro senza dati
   personali.
+- **Stato (21 dicembre).** Costruito, spento per default. L'export non è riga per riga ma per mese,
+  sportello e percorso, su mesi chiusi: con periodi liberi due file sottratti davano i tempi di una
+  persona. Il risultato di marzo arriva il 12 aprile. Scelte e punti legali in
+  [tempi-lavoro.md](../research/tempi-lavoro.md).
 
 ### P11 · Meno domande per le famiglie e attese oneste all'ingresso
 

@@ -232,6 +232,13 @@
       "when": 1797890164210,
       "tag": "0032_desk",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797915417896,
+      "tag": "0033_pilot_timings",
+      "breakpoints": true
     }
   ]
 }

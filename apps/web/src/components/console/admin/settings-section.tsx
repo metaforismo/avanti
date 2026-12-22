@@ -27,7 +27,7 @@ import { Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiFetch, ApiRequestError } from "@/lib/api";
-import { useOperator } from "@/lib/console/operator-context";
+import { useOperator, useReloadOperator } from "@/lib/console/operator-context";
 import { useResource } from "@/lib/console/use-resource";
 import { useHashTarget } from "@/lib/console/use-hash-target";
 import { useWarnBeforeUnload } from "@/lib/use-warn-before-unload";
@@ -37,6 +37,13 @@ const HEADING = {
   titleId: "settings-title",
   title: "Parametri",
   lead: "Valgono per tutto il CAF e per le pratiche create da adesso.",
+};
+
+/** Links from the first steps, the report and the pages of numbers, and the field they mean. */
+const HASH_FIELDS: Record<string, string> = {
+  "#baseline": "baselineMinutesPerCase",
+  "#quasi-pronta": "nearReadyMode",
+  "#pilota": "pilotTimings",
 };
 
 /** The form as it reads now. Switches by their state: a disabled one is not in FormData. */
@@ -103,12 +110,15 @@ function SettingsForm({
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const conflictRef = useRef<HTMLDivElement>(null);
-  // Links from the first steps, the report and the metrics land on the field to fill in.
-  useHashTarget(["#baseline", "#quasi-pronta"], form, () =>
-    window.location.hash === "#baseline"
-      ? (form.current?.elements.namedItem("baselineMinutesPerCase") as HTMLInputElement | null)
-      : (form.current?.elements.namedItem("nearReadyMode") as HTMLSelectElement | null),
+  useHashTarget(
+    Object.keys(HASH_FIELDS),
+    form,
+    () =>
+      form.current?.elements.namedItem(
+        HASH_FIELDS[window.location.hash] ?? "",
+      ) as HTMLElement | null,
   );
+  const reloadOperator = useReloadOperator();
   // «Non ancora salvate» compares with what the server has: typing a value back to what it was
   // clears the warning, and so does another tab saving the same value.
   const dirtyNow = () => isDirty(initial, readForm(form.current, initial));
@@ -183,6 +193,8 @@ function SettingsForm({
         body: { ...changes, expected } satisfies PatchSettingsRequest,
       });
       onSaved(fresh);
+      // The dossier shows the timer from the operator profile.
+      if (changes.pilotTimings !== undefined) reloadOperator();
       // Typed while saving: those edits are not on the server yet.
       const stillSame = !isDirty(fresh, readForm(form.current, fresh));
       setState(stillSame ? "saved" : "dirty");
@@ -278,7 +290,7 @@ function SettingsForm({
           <SettingGroup title="Pratiche e conservazione">
             <ValueRow
               label="Minuti per pratica prima di Avanti"
-              hint="Misurati su una settimana normale: Metriche e Rapporto li mostrano accanto ai tempi in console, come dato dichiarato. Facoltativo."
+              hint="Una stima vostra: il rapporto la riporta come dato dichiarato e non la usa in nessun confronto. Facoltativo."
               error={errors.baselineMinutesPerCase}
             >
               {(p) => (
@@ -431,6 +443,15 @@ function SettingsForm({
                 />
               )}
             </ValueRow>
+          </SettingGroup>
+
+          <SettingGroup id="pilota" title="Pilota">
+            <ToggleRow
+              name="pilotTimings"
+              defaultChecked={initial.pilotTimings}
+              label="Registro dei tempi"
+              hint="Un cronometro nel fascicolo e una domanda alla chiusura, per misurare se Avanti fa risparmiare lavoro. Non registra chi ha lavorato né quando. Prima di accenderlo informate gli operatori e sentite il vostro consulente del lavoro (art. 4 dello Statuto dei lavoratori)."
+            />
           </SettingGroup>
 
           <SettingGroup title="Sicurezza degli accessi">

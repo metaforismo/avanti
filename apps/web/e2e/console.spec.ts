@@ -420,8 +420,9 @@ test("the pilot report is for administrators and downloads as a PDF", async ({ p
   await expect(page).toHaveURL(/\/console\/accedi/);
 
   await logIn(page, ADMIN);
+  await page.getByRole("link", { name: "Andamento" }).click();
   await page.getByRole("link", { name: "Rapporto del pilota" }).click();
-  await expect(page.getByRole("heading", { name: "Le tre soglie del pilota" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Non si può ancora dire/ })).toBeVisible();
   // Ten demo cases are far from the 50 the protocol requires: no threshold may claim an outcome.
   await expect(page.getByText("Dati insufficienti")).toHaveCount(3);
 
@@ -470,18 +471,4 @@ test("changing someone's access asks first, naming the person", async ({ page })
   await confirm.getByRole("button", { name: "Annulla" }).click();
   await expect(confirm).toBeHidden();
   await expect(actions).toBeVisible();
-});
-
-test("an impossible report period is explained and nothing is downloaded", async ({ page }) => {
-  await logIn(page, ADMIN);
-  await page.getByRole("link", { name: "Rapporto del pilota" }).click();
-  await expect(page.getByRole("heading", { name: "Le tre soglie del pilota" })).toBeVisible();
-  let requests = 0;
-  page.on("request", (r) => r.url().includes("/api/reports/pilot") && requests++);
-  await page.getByLabel("Dal", { exact: true }).fill("2027-03-01");
-  await page.getByLabel("Al", { exact: true }).fill("2027-01-01");
-  await page.getByLabel("Al", { exact: true }).press("Enter");
-  await expect(page.getByText("La data di inizio viene dopo quella di fine.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Scarica PDF" })).toBeDisabled();
-  expect(requests).toBe(0);
 });

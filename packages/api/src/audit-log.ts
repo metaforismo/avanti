@@ -51,6 +51,8 @@ const labels: Partial<Record<AuditAction, string>> = {
   "quick_reply.reordered": "Risposte rapide riordinate",
   "settings.updated": "Impostazioni dell’organizzazione aggiornate",
   "near_ready.resumed": "Suggerimento «quasi pronta» riattivato dopo una sospensione",
+  "pilot_timings.enabled": "Registro dei tempi del pilota acceso",
+  "pilot_timings.disabled": "Registro dei tempi del pilota spento",
   "office.created": "Sportello creato",
   "office.updated": "Sportello aggiornato",
   "organization.bootstrapped": "Organizzazione e primo amministratore creati",

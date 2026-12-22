@@ -310,6 +310,18 @@ quando l'admin chiude la richiesta senza cancellare; sparisce con la pratica qua
 La bozza mai inviata il cittadino la cancella da solo, con `case.citizen_deleted` (attore
 cittadino) al posto di `case.deleted`. [Decisione](decisions/citizen-data-rights.md).
 
+## Registro dei tempi del pilota (0033)
+
+`0033_pilot_timings`, generata con drizzle-kit, aggiunge `settings.pilot_timings` (false per
+default) e la tabella `pilot_timings`: CAF, sportello, percorso (`avanti`/`abituale`), tipo di
+pratica, secondi, origine, risposta sul primo appuntamento, categorie mancanti, esito, lunedì della
+settimana, numero interno facoltativo. **Nessuna colonna per l'operatore, nessun istante**: vedi
+[ricerca](research/tempi-lavoro.md). `case_id` è unico e diventa null quando la pratica è cancellata;
+una riga non ancora definitiva si cancella con la pratica. I vincoli rifiutano un codice che non sia
+due lettere e quattro cifre, minuti oltre 600 e categorie mancanti con «aveva tutto». Il job di
+retention cancella mesi interi dopo 52 settimane. L'export del CAF contiene gli aggregati mensili
+(`pilotRegister`), mai le righe. Dopo la pubblicazione del mese una riga non cambia più.
+
 ## Versione del contenuto per «quasi pronta» (0026)
 
 `0026_near_ready_content_version`, generata con drizzle-kit e completata in coda con SQL

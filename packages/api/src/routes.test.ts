@@ -81,7 +81,6 @@ describe("metrics over historical review events", () => {
       null,
     );
     expect(metrics.casesReady).toBe(1);
-    expect(metrics.avgReviewMinutes).toBe(10);
     expect(metrics.needsCitizenRate).toBe(0);
     expect(metrics.casesStarted).toBe(0);
     expect(metrics.casesSubmitted).toBe(1);
@@ -109,7 +108,6 @@ describe("metrics over historical review events", () => {
       30,
     );
     expect(metrics.casesReady).toBe(1);
-    expect(metrics.avgReviewMinutes).toBe(30);
     expect(metrics.baselineMinutesPerCase).toBe(30);
   });
 
@@ -120,7 +118,7 @@ describe("metrics over historical review events", () => {
     expect(metricsRange("2028-01-01", "2028-12-31").end.toISOString()).toBe(
       "2028-12-31T23:00:00.000Z",
     );
-    expect(calculateMetrics("2027-01-01", "2027-01-01", [], [], null).avgReviewMinutes).toBeNull();
+    expect(calculateMetrics("2027-01-01", "2027-01-01", [], [], null).avgCitizenMinutes).toBeNull();
   });
 });
 

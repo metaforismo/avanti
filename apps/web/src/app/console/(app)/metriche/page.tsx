@@ -2,25 +2,24 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, type ReactNode } from "react";
+import { Suspense, useMemo, useState } from "react";
 import type { Route } from "next";
-import type { Metrics } from "@avanti/contracts";
+import { ArrowRight, Check } from "lucide-react";
+import type { CaseListResponse, Metrics, PilotTimingsOverview } from "@avanti/contracts";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Pill } from "@/components/ui/pill";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DailyChart } from "@/components/console/daily-chart";
-import {
-  CALENDAR_TIMES_NOTE,
-  formatMinutes,
-  LANGUAGE_IT,
-  PRACTICE_SHORT,
-} from "@/lib/console/labels";
+import { LANGUAGE_IT, PRACTICE_SHORT } from "@/lib/console/labels";
 import { PANEL, PanelTitle } from "@/components/console/admin/panel";
+import { PerformanceTabs } from "@/components/console/performance-tabs";
 import { useOperator } from "@/lib/console/operator-context";
 import { useResource } from "@/lib/console/use-resource";
+import { change, weekAnswer, weeklyActions } from "@/lib/console/weekly-actions";
 import { cn } from "@/lib/cn";
 
 const RANGES = [
@@ -75,303 +74,289 @@ function MetricsView() {
       scroll: false,
     });
   };
-  const setDays = (value: number) => setParam("giorni", value === 30 ? "" : String(value));
-  const setOfficeId = (value: string) => setParam("sportello", value);
 
-  const { path, from, to } = useMemo(() => {
-    const end = new Date();
-    const start = new Date(end.getTime() - (days - 1) * 86_400_000);
-    const q = new URLSearchParams({ from: isoDay(start), to: isoDay(end) });
-    if (officeId) q.set("officeId", officeId);
-    return { path: `/api/metrics?${q.toString()}`, from: start, to: end };
-  }, [days, officeId]);
+  const [now] = useState(() => Date.now());
+  const paths = useMemo(() => {
+    // `days` calendar days that end `ago` days before today, both ends included.
+    const metrics = (length: number, ago = 0) => {
+      const end = now - ago * 86_400_000;
+      const q = new URLSearchParams({
+        from: isoDay(new Date(end - (length - 1) * 86_400_000)),
+        to: isoDay(new Date(end)),
+      });
+      if (officeId) q.set("officeId", officeId);
+      return `/api/metrics?${q}`;
+    };
+    const queue = new URLSearchParams({ limit: "1" });
+    if (officeId) queue.set("officeId", officeId);
+    return {
+      week: metrics(7),
+      before: metrics(7, 7),
+      period: metrics(days),
+      queue: `/api/cases?${queue}`,
+      from: new Date(now - 6 * 86_400_000),
+      to: new Date(now),
+    };
+  }, [now, days, officeId]);
   const office = operator.offices.find((o) => o.id === officeId);
-  const metrics = useResource<Metrics>(path);
-  const data = metrics.data;
-  const report =
-    operator.role === "admin" ? (
-      <Link href="/console/rapporto" className="font-semibold text-stamp hover:underline">
-        Rapporto del pilota
-      </Link>
-    ) : (
-      "Rapporto del pilota"
-    );
+  const week = useResource<Metrics>(paths.week);
+  const before = useResource<Metrics>(paths.before);
+  const period = useResource<Metrics>(paths.period);
+  const queue = useResource<CaseListResponse>(paths.queue);
+  const register = useResource<PilotTimingsOverview>(
+    operator.pilotTimings ? "/api/pilot-timings" : null,
+  );
+  const failed = [week, before, queue].find((r) => r.status === "error" && !r.data);
 
   return (
     <PageContainer width="wide">
+      <PerformanceTabs />
       <PageHeader
         className="items-start"
-        title="Metriche"
+        title="Questa settimana"
         lead={
           <>
             <span className="tabular whitespace-nowrap">
-              {shortDay.format(from)} – {shortDayYear.format(to)}
+              {shortDay.format(paths.from)} – {shortDayYear.format(paths.to)}
             </span>
             {" · "}
-            {office?.name ?? "tutti gli sportelli"} · conteggi esatti, per uso interno
+            {office?.name ?? "tutti gli sportelli"}
           </>
         }
         actions={
-          <>
-            {operator.offices.length > 1 && (
-              <Select
-                value={officeId}
-                onChange={(e) => setOfficeId(e.target.value)}
-                aria-label="Sportello"
-                compact
-                className="h-8 text-sm"
-              >
-                <option value="">Tutti gli sportelli</option>
-                {operator.offices.map((office) => (
-                  <option key={office.id} value={office.id}>
-                    {office.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-            <SegmentedControl
-              label="Periodo"
-              value={String(days)}
-              options={RANGE_OPTIONS}
-              onChange={(value) => setDays(Number(value))}
-            />
-          </>
+          operator.offices.length > 1 && (
+            <Select
+              value={officeId}
+              onChange={(e) => setParam("sportello", e.target.value)}
+              aria-label="Sportello"
+              compact
+              className="h-8 text-sm"
+            >
+              <option value="">Tutti gli sportelli</option>
+              {operator.offices.map((office) => (
+                <option key={office.id} value={office.id}>
+                  {office.name}
+                </option>
+              ))}
+            </Select>
+          )
         }
       />
 
-      {metrics.status === "error" && !data ? (
+      {failed ? (
         <Notice
           tone="danger"
           size="page"
           className="mt-6"
-          title="Metriche non disponibili."
+          title="Numeri non disponibili."
           action={
-            <Button variant="secondary" onClick={() => void metrics.reload()}>
+            <Button
+              variant="secondary"
+              onClick={() => [week, before, queue].forEach((r) => r.reload())}
+            >
               Riprova
             </Button>
           }
         />
-      ) : !data ? (
-        <MetricsSkeleton />
+      ) : !week.data || !before.data || !queue.data ? (
+        <WeekSkeleton />
       ) : (
         <div
-          aria-busy={metrics.refreshing || undefined}
+          aria-busy={week.refreshing || undefined}
           className={cn(
-            "mt-6 grid gap-4 transition-opacity duration-150 lg:grid-cols-3",
-            metrics.refreshing && "opacity-60",
+            "mt-6 grid gap-8 transition-opacity duration-150",
+            week.refreshing && "opacity-60",
           )}
         >
-          <TimePanel metrics={data} admin={operator.role === "admin"} />
-          <CasesPanel metrics={data} report={report} />
-          <DailyChart daily={data.daily} className="lg:col-span-2" />
-          <WhoPanel metrics={data} />
+          <section aria-labelledby="week-title" className="grid gap-5">
+            <h2
+              id="week-title"
+              className="max-w-3xl text-xl leading-snug font-semibold text-balance"
+            >
+              {weekAnswer(week.data, queue.data.waitingOverdue)}
+            </h2>
+            <WeekNumbers week={week.data} before={before.data} />
+          </section>
+          <Actions
+            queue={queue.data}
+            register={register.data}
+            registerOn={operator.pilotTimings}
+            admin={operator.role === "admin"}
+            office={officeId}
+          />
         </div>
       )}
+
+      <section aria-labelledby="period-title" className="mt-10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="period-title" className="text-lg font-semibold">
+            Pratiche nel periodo
+          </h2>
+          <SegmentedControl
+            label="Periodo"
+            value={String(days)}
+            options={RANGE_OPTIONS}
+            onChange={(value) => setParam("giorni", value === "30" ? "" : value)}
+          />
+        </div>
+        {period.status === "error" && !period.data ? (
+          <Notice
+            tone="danger"
+            className="mt-4"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => void period.reload()}>
+                Riprova
+              </Button>
+            }
+          >
+            Grafico non disponibile.
+          </Notice>
+        ) : !period.data ? (
+          <div aria-hidden className="mt-4 grid gap-4 lg:grid-cols-3">
+            <Skeleton className="h-96 rounded-md lg:col-span-2" />
+            <Skeleton className="h-96 rounded-md" />
+          </div>
+        ) : (
+          <div
+            aria-busy={period.refreshing || undefined}
+            className={cn(
+              "mt-4 grid gap-4 transition-opacity duration-150 lg:grid-cols-3",
+              period.refreshing && "opacity-60",
+            )}
+          >
+            <DailyChart daily={period.data.daily} className="lg:col-span-2" />
+            <WhoPanel metrics={period.data} />
+          </div>
+        )}
+      </section>
     </PageContainer>
   );
 }
 
 /** The final layout with grey bars where the figures go: nothing moves when the data lands. */
-function MetricsSkeleton() {
+function WeekSkeleton() {
   return (
-    <div className="mt-6 grid gap-4 lg:grid-cols-3">
+    <div className="mt-6 grid gap-8">
       <p role="status" className="sr-only">
-        Caricamento metriche
+        Caricamento della settimana
       </p>
-      <div className={cn(PANEL, "p-5 lg:col-span-2")}>
-        <PanelTitle>Tempo per pratica</PanelTitle>
-        <div className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
-          {[0, 1].map((i) => (
-            <div key={i}>
-              <Skeleton className="h-[1.875rem] w-24" />
-              <Skeleton className="mt-2 h-4 w-40" />
-            </div>
-          ))}
-        </div>
-        <div className="mt-6 grid gap-4">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-5" />
-          ))}
-        </div>
+      <div className="grid gap-5">
+        <Skeleton className="h-7 w-full max-w-xl" />
+        <Skeleton className="h-28 rounded-md" />
       </div>
-      <div className={cn(PANEL, "p-5")}>
-        <PanelTitle>Pratiche nel periodo</PanelTitle>
-        <div className="mt-4 grid gap-6">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-9" />
-          ))}
-        </div>
-      </div>
-      <Skeleton className="h-96 rounded-md lg:col-span-2" />
-      <Skeleton className="h-96 rounded-md" />
+      <Skeleton className="h-48 rounded-md" />
     </div>
   );
 }
 
-/**
- * The screen's answer: how long the desk's review takes in the console, measured, beside the
- * minutes the CAF declared for before Avanti. Never their difference: the review is calendar
- * time with pauses, the declared figure is an estimate, and the pilot report says the same.
- */
-function TimePanel({ metrics, admin }: { metrics: Metrics; admin: boolean }) {
-  const review = metrics.avgReviewMinutes === null ? null : Math.round(metrics.avgReviewMinutes);
-  const baseline =
-    metrics.baselineMinutesPerCase === null ? null : Math.round(metrics.baselineMinutesPerCase);
-  const settingsLink = (label: string) =>
-    admin ? (
-      <Link
-        href="/console/impostazioni#baseline"
-        className="font-semibold text-stamp hover:underline"
-      >
-        {label}
-      </Link>
-    ) : (
-      label
-    );
-
-  const rows = [
-    { label: "Revisione dell’operatore", value: review, bar: "bg-stamp", strong: true },
-    { label: "Prima di Avanti (dichiarato)", value: baseline, bar: "bg-ink-3", strong: false },
+/** Four numbers, each saying where it comes from: counted by Avanti, or only checked by it. */
+function WeekNumbers({ week, before }: { week: Metrics; before: Metrics }) {
+  const tiles = [
     {
-      label: "Dalla creazione al primo invio",
-      value: metrics.avgCitizenMinutes === null ? null : Math.round(metrics.avgCitizenMinutes),
-      bar: "bg-line-strong",
-      strong: false,
-    },
-  ];
-  const max = Math.max(1, ...rows.map((row) => row.value ?? 0));
-
-  return (
-    <section aria-labelledby="time-title" className={cn(PANEL, "flex flex-col p-5 lg:col-span-2")}>
-      <PanelTitle id="time-title">Tempo per pratica</PanelTitle>
-      <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
-        <div className="flex flex-col">
-          <dt className="order-2 mt-2 text-sm text-ink-2">
-            Revisione in console <span className="text-ink-3">· misurata</span>
-          </dt>
-          <dd className="tabular order-1 text-[1.875rem] leading-none font-semibold">
-            {formatMinutes(review)}
-          </dd>
-        </div>
-        <div className="flex flex-col">
-          <dt className="order-2 mt-2 text-sm text-ink-2">
-            Prima di Avanti <span className="text-ink-3">· dichiarato</span>
-          </dt>
-          <dd
-            className={cn(
-              "tabular order-1 text-[1.875rem] leading-none font-semibold text-ink-2",
-              baseline === null && "text-ink-3",
-            )}
-          >
-            {formatMinutes(baseline)}
-          </dd>
-        </div>
-      </dl>
-      <ul className="my-4 grid min-h-32 flex-1 content-evenly gap-y-3">
-        {rows.map((row) => (
-          <li
-            key={row.label}
-            className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[13rem_minmax(0,1fr)_4.5rem]"
-          >
-            <span className={cn("text-sm", row.strong ? "font-semibold text-ink" : "text-ink-2")}>
-              {row.label}
-            </span>
-            <span
-              aria-hidden
-              className="col-span-2 row-start-2 h-2 overflow-hidden rounded-full bg-sunk sm:col-span-1 sm:col-start-2 sm:row-start-1"
-            >
-              {row.value !== null && (
-                <span
-                  className={cn("block h-full origin-left rounded-full", row.bar)}
-                  style={{ transform: `scaleX(${row.value / max})` }}
-                />
-              )}
-            </span>
-            <span
-              className={cn(
-                "tabular text-end text-sm",
-                row.value === null ? "text-ink-3" : "font-semibold text-ink",
-              )}
-            >
-              {formatMinutes(row.value)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-auto border-t border-line pt-4 text-[0.8125rem] leading-snug text-ink-3">
-        {review === null && "Nessuna revisione conclusa nel periodo. "}
-        {CALENDAR_TIMES_NOTE}{" "}
-        {baseline === null ? (
-          <>
-            «Prima di Avanti» manca:{" "}
-            {admin
-              ? settingsLink("scrivi i minuti per pratica")
-              : "li imposta un amministratore del CAF"}
-            .
-          </>
-        ) : (
-          <>
-            «Prima di Avanti» sono i minuti dichiarati dal CAF {settingsLink("nelle impostazioni")},
-            non misurati.
-          </>
-        )}
-      </p>
-    </section>
-  );
-}
-
-/** Four counts of the period as key-value rows: what is counted on the left, the figure right. */
-function CasesPanel({ metrics, report }: { metrics: Metrics; report: ReactNode }) {
-  const rows = [
-    {
-      label: "Avviate",
-      note: "Create nel periodo, anche se abbandonate",
-      value: numbers.format(metrics.casesStarted),
+      label: "Arrivate",
+      value: numbers.format(week.casesSubmitted),
+      note: change(week.casesSubmitted, before.casesSubmitted),
+      source: "Misurato",
     },
     {
-      label: "Inviate allo sportello",
-      note: "Primo invio del cittadino",
-      value: numbers.format(metrics.casesSubmitted),
+      label: "Segnate pronte",
+      value: numbers.format(week.casesReady),
+      note: change(week.casesReady, before.casesReady),
+      source: "Misurato",
+    },
+    {
+      label: "Rimandate al cittadino",
+      value: percent(week.needsCitizenRate),
+      note:
+        before.needsCitizenRate === null
+          ? "delle arrivate, almeno una volta"
+          : `delle arrivate; ${percent(before.needsCitizenRate)} nei 7 giorni prima`,
+      source: "Misurato",
     },
     {
       label: "Complete al primo invio",
-      note: "Senza problemi bloccanti all’arrivo",
-      value: percent(metrics.completeAtFirstSubmission),
-    },
-    {
-      label: "Con richiesta di integrazione",
-      note: "Rimandate al cittadino almeno una volta",
-      value: percent(metrics.needsCitizenRate),
+      value: percent(week.completeAtFirstSubmission),
+      note:
+        before.completeAtFirstSubmission === null
+          ? "senza problemi segnalati da Avanti"
+          : `${percent(before.completeAtFirstSubmission)} nei 7 giorni prima`,
+      source: "Controllo automatico",
     },
   ];
   return (
-    <section aria-labelledby="cases-title" className={cn(PANEL, "flex flex-col p-5")}>
-      <PanelTitle id="cases-title">Pratiche nel periodo</PanelTitle>
-      <dl className="mt-1 flex-1 divide-y divide-line">
-        {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between gap-4 py-3">
-            {/* The note belongs to the term: a <dd> inside a <div> of its own breaks the list. */}
-            <dt className="min-w-0">
-              <span className="block text-sm font-semibold text-ink">{row.label}</span>
-              <span className="block text-[0.8125rem] leading-snug text-ink-3">{row.note}</span>
-            </dt>
-            <dd
-              className={cn(
-                "tabular shrink-0 text-2xl leading-none font-semibold",
-                row.value === "—" && "text-base text-ink-3",
-              )}
-            >
-              {row.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {/* The same counts differ on purpose in the report: say so where the counts are. */}
-      <p className="mt-2 border-t border-line pt-4 text-[0.8125rem] leading-snug text-ink-3">
-        Il {report}, da condividere, accorpa lingue e tipi sotto 5 pratiche in «altre», nasconde i
-        dati che li renderebbero ricavabili e conta gli invii fra le pratiche avviate nel periodo:
-        lì gli stessi dati possono comparire come «—» o più bassi.
-      </p>
+    <dl
+      className={cn(
+        PANEL,
+        "grid grid-cols-2 lg:grid-cols-4 [&>*]:border-line lg:[&>*+*]:border-s max-lg:[&>*:nth-child(even)]:border-s max-lg:[&>*:nth-child(n+3)]:border-t",
+      )}
+    >
+      {tiles.map((tile) => (
+        <div key={tile.label} className="flex flex-col px-4 py-4 sm:px-5">
+          <dt className="text-sm text-ink-2">{tile.label}</dt>
+          <dd
+            className={cn(
+              "tabular mt-1 text-[1.75rem] leading-tight font-semibold",
+              tile.value === "—" && "text-base leading-[2.1875rem] text-ink-3",
+            )}
+          >
+            {tile.value}
+          </dd>
+          <dd className="mt-1 text-[0.8125rem] leading-snug text-ink-3">{tile.note}</dd>
+          <dd className="mt-auto pt-2 text-[0.8125rem] leading-snug text-ink-3">{tile.source}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Actions({
+  queue,
+  register,
+  registerOn,
+  admin,
+  office,
+}: {
+  queue: CaseListResponse;
+  register: PilotTimingsOverview | null;
+  registerOn: boolean;
+  admin: boolean;
+  office: string;
+}) {
+  const actions = weeklyActions({ queue, register, registerOn, admin, office });
+  return (
+    <section aria-labelledby="actions-title">
+      <h2 id="actions-title" className="text-lg font-semibold">
+        Cosa fare adesso
+      </h2>
+      {actions.length === 0 ? (
+        <p className="mt-3 flex items-center gap-2 text-sm text-ink-2">
+          <Check className="size-4 text-ok" aria-hidden />
+          Niente di urgente: nessuna attesa lunga e nessuna pratica pronta da chiudere.
+        </p>
+      ) : (
+        <ol className={cn(PANEL, "mt-3 divide-y divide-line overflow-hidden")}>
+          {actions.map((action) => (
+            <li key={action.key}>
+              <Link
+                href={action.href as Route}
+                className="group flex min-h-16 items-center gap-4 px-4 py-3 transition-colors duration-100 hover:bg-sunk/60 focus-visible:ring-2 focus-visible:ring-stamp focus-visible:outline-none focus-visible:ring-inset sm:px-5"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-ink">
+                    {action.title}
+                    {action.tag && <Pill tone="warn">{action.tag}</Pill>}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-ink-2">{action.body}</span>
+                </span>
+                <ArrowRight
+                  className="rtl-flip size-4 shrink-0 text-ink-3 transition-transform duration-150 ease-(--ease-out) group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

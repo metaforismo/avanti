@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ClipboardCheck,
   Activity,
   AlertTriangle,
   BarChart3,
@@ -46,6 +45,7 @@ import { isTyping, ShortcutsDialog } from "./shortcuts-dialog";
 import { CommandPalette, type PaletteHandle } from "./command-palette";
 import { initialsOf } from "@/lib/console/initials";
 import { useRecentCases } from "@/lib/console/recent-cases";
+import { PERFORMANCE_VIEWS } from "./performance-tabs";
 import "./console-theme.css";
 import "./motion.css";
 
@@ -74,9 +74,9 @@ const NAV: NavItem[] = [
   },
   {
     href: "/console/metriche",
-    label: "Metriche",
+    label: "Andamento",
     icon: BarChart3,
-    match: (p) => p.startsWith("/console/metriche"),
+    match: (p) => /^\/console\/(metriche|rapporto|tempi)/.test(p),
   },
   {
     href: "/console/sportelli",
@@ -89,13 +89,6 @@ const NAV: NavItem[] = [
     label: "Impostazioni",
     icon: Settings,
     match: (p) => p.startsWith("/console/impostazioni"),
-    adminOnly: true,
-  },
-  {
-    href: "/console/rapporto",
-    label: "Rapporto del pilota",
-    icon: ClipboardCheck,
-    match: (p) => p.startsWith("/console/rapporto"),
     adminOnly: true,
   },
   {
@@ -449,7 +442,15 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         onNewCase={() => setCreating(true)}
         onShortcuts={() => setShortcuts(true)}
         operatorId={operator.id}
-        pages={visible.map(({ href, label, icon }) => ({ href, label, icon }))}
+        pages={visible.flatMap(({ href, label, icon }) => [
+          { href, label, icon },
+          // One entry in the sidebar, but each of its views can be asked for by name.
+          ...(href === "/console/metriche"
+            ? PERFORMANCE_VIEWS.filter(
+                (view) => view.href !== href && (!view.adminOnly || operator.role === "admin"),
+              ).map((view) => ({ href: view.href, label: view.label, icon }))
+            : []),
+        ])}
       />
     </OperatorProvider>
   );

@@ -110,7 +110,7 @@ export function FirstSteps({
     baseline: {
       icon: Timer,
       title: "Misura i tempi di oggi",
-      body: "Quanti minuti richiede una pratica senza Avanti? Lo vedrai accanto ai tempi misurati.",
+      body: "Quanti minuti richiede una pratica senza Avanti? Una stima vostra: il rapporto la riporta come dichiarata.",
       action: { label: "Scrivi i minuti per pratica", href: "/console/impostazioni#baseline" },
       doneAction: { label: "Modifica", href: "/console/impostazioni#baseline" },
     },
@@ -123,7 +123,7 @@ export function FirstSteps({
     guide: {
       icon: BookOpen,
       title: "Leggi la guida",
-      body: "Dieci minuti: la coda, il fascicolo, le integrazioni, le metriche.",
+      body: "Dieci minuti: la coda, il fascicolo, le integrazioni, l’andamento.",
       action: { label: "Apri la guida", href: "/console/aiuto" },
       doneAction: { label: "Riapri", href: "/console/aiuto" },
     },

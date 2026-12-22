@@ -33,7 +33,7 @@
 | 3      | Configurare sede/accessi personali, retention/link, QR e canale assistenza; prova link perso e recupero                          | Team + admin CAF             | Accessi corretti, stampa e recupero link riusciti; niente password condivise             |
 | 4      | Formazione di un'ora: caso completo, anno sbagliato, documento ambiguo, integrazione, export, cittadino senza smartphone         | Team + tutti gli operatori   | Ogni operatore completa un caso fittizio; guida breve a disposizione                     |
 | 5      | Prova con mediatore della lingua prioritaria; simulare mancanti, foto difficili e modalità assistita                             | Operatore + mediatore + team | Comprensione dei termini critici verificata; percorso umano disponibile                  |
-| 6      | Avviare registro tempi del percorso abituale su casi consecutivi; fissare regole di assegnazione e motivi di esclusione          | CAF                          | Timer con pause e schema condiviso; versione regole congelata                            |
+| 6      | Avviare registro tempi del percorso abituale su casi consecutivi; fissare regole di assegnazione e motivi di esclusione          | CAF                          | Casi nel registro dei tempi; versione regole congelata                                   |
 | 7      | Continuare baseline; simulare errori AI/servizio, documento in analisi e ritorno al flusso normale                               | CAF + team                   | Nessun cittadino obbligato a finire via Avanti; escalation provata                       |
 | 8      | Continuare baseline; verifica manuale coerenza registro, denominatori e costi supporto                                           | Referente + team             | Eventi mancanti segnalati, nessun contenuto documentale nei report                       |
 | 9      | Continuare baseline; prova exit con export amministrativo e file binari su dati sintetici                                        | Team + admin CAF             | Restituzione leggibile dal CAF, elenco file/hash coerente, cancellazione/restore provati |
@@ -47,7 +47,7 @@ Tre sedi in 2–3 organizzazioni, almeno due gestionali, una con domanda concret
 
 Assegnazione proposta: inviti ai due percorsi in modo casuale nella stessa sede/settimana, senza rifiutare il servizio ordinario. Se non praticabile, blocchi alternati prestabiliti; confrontare lingua richiesta, complessità e operatori, dichiarando selezione residua. **Obiettivo operativo di raccolta:** almeno 100 inviti per sede, circa 50 per percorso, poi continuare nei cap concordati. Non è un calcolo di potenza statistica; numerosità effettiva e precisione dipendono dalla baseline. I due gruppi contano inviti, non solo persone che hanno completato con successo.
 
-La console misura intervalli creazione–invio e revisione–pronto, che includono pause. Per il costo del lavoro usare un **timer separato con pause**, sommando accoglienza, aiuto, controllo, contatti, integrazioni, export e copia nel gestionale. È una procedura del pilota, non una funzione aggiunta al prodotto. [Semantica KPI dell'API](../API.md#metriche-e-limiti).
+La console misura intervalli creazione–invio e revisione–pronto, che includono pause. Per il costo del lavoro c'è il **registro dei tempi** (console, _Andamento_ → _Registro dei tempi_): un cronometro nel fascicolo e un modulo per i casi del percorso abituale. È spento finché il CAF non lo accende: prima vengono l'informativa agli operatori e la verifica sull'art. 4 dello Statuto dei lavoratori ([ricerca e punti da decidere](../research/tempi-lavoro.md)). Accoglienza, telefonate e aiuto fuori dal fascicolo vanno aggiunti a mano con _Correggi_. [Semantica KPI dell'API](../API.md#metriche-e-limiti).
 
 | Metrica                 | Definizione / denominatore                                                                                                    | Obiettivo proposto / regola                                                                                                      |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,32 +84,38 @@ Per il report pubblico: aggregati che non identifichino persone, niente celle pi
 L'admin del CAF può esportare il rapporto aggregato con
 `GET /api/reports/pilot?from=2027-01-01&to=2027-03-31`, aggiungendo
 `office=<id>` per una sede e `format=csv` o `format=pdf` per foglio di calcolo o
-stampa A4. JSON è il formato predefinito. Date incluse in Europe/Rome, massimo
-un anno; ogni export entra nel registro attività. Nessun nominativo, contatto,
+stampa A4. JSON è il formato predefinito. Solo mesi interi in Europe/Rome, al
+massimo dodici; ogni export entra nel registro attività. Nessun nominativo, contatto,
 risposta o documento cittadino. [Contratto, esempio e metodo](../API.md#rapporto-del-pilota).
 
 Per sede e totale sono dichiarati avvii, loro prime consegne, conversione,
-completezza alla consegna, integrazioni, tempi con campione, lingue e tipi.
+completezza alla consegna, integrazioni, minuti di lavoro con campione, lingue e tipi.
 Abbandoni restano fra gli avvii; reinvii non aggiungono consegne. Il rapporto
 include tutti i tipi di pratica e non filtra la sola coorte ISEE ordinario:
 la distribuzione per tipo serve a dichiarare questa differenza dal protocollo.
 Inviti mai aperti, percorso di controllo, assistenza fuori app e dati cancellati
 non sono ricostruiti dal rapporto. Il totale riguarda gli sportelli selezionati.
 
-La baseline è il tempo manuale dichiarato nelle impostazioni correnti del CAF.
 La soglia ≥70% è valutabile con almeno **50 avvii**, periodo concluso e dati
 pubblicabili, senza arrotondamenti. Il minimo operativo riprende l'obiettivo di
 circa 50 casi per percorso; non è un calcolo di potenza statistica. Sotto il
 minimo o con dati oscurati, esito «dati insufficienti», non «fallimento».
 
-Per ≥5 minuti netti e +15 punti al primo appuntamento, il rapporto dichiara
-«dati insufficienti»: creazione–invio e revisione–pronto includono attese, mentre
-completezza automatica al primo invio non equivale alla verifica dell'operatore.
-Non sono registrati campione/periodo della baseline, timer attivi, handoff e
-baseline di completezza. Allegare al confronto il registro del protocollo con
-pause, assistenza, copia nel gestionale e giudizio umano; il rapporto non importa
-né inventa queste misure. Anche una baseline presente non basta a dimostrare
-risparmio netto. Le tre soglie e il motivo dell'esito compaiono nei tre formati.
+Per ≥5 minuti netti e +15 punti al primo appuntamento il rapporto usa il **registro dei tempi**:
+solo ISEE ordinario, stessi mesi, almeno **50 casi per percorso**. Con 49 da una parte l'esito
+resta «dati insufficienti» e nessuna differenza è mostrata. Per ogni percorso dichiara casi con il
+tempo, mediana, quartili e quota di chi al primo appuntamento aveva tutto; per Avanti anche quante
+pratiche sono senza tempo e quante interrotte. La soglia dei minuti si decide sulle mediane; la media
+è esportata solo per la stima economica (**DA DECIDERE** se decidere sulla media). I minuti dichiarati
+nelle impostazioni restano nel rapporto come stima e non entrano in nessuna differenza.
+
+Il registro entra nel rapporto **un mese intero alla volta**, due settimane dopo la sua ultima
+settimana, e poi non cambia: gennaio l'8 febbraio, febbraio l'8 marzo, marzo il 12 aprile. A fine
+marzo le due soglie si leggono quindi su gennaio e febbraio. Mesi di uno sportello con meno di 5 casi
+contano solo nel totale, o in nessun numero se restano sotto 5 anche insieme: è il modo di non poter
+ricavare il tempo di una persona confrontando due rapporti ([perché](../research/tempi-lavoro.md)).
+Il CSV del registro (_Come contiamo_ → _scarica il registro per mese_) dà gli stessi gruppi, mai i
+singoli casi.
 
 Celle positive sotto 5 mostrate come **<5**; zero resta zero. Quote, medie,
 campioni e totali che permetterebbero di ricostruire celle piccole sono oscurati

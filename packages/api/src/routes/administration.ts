@@ -89,6 +89,7 @@ function settingsView(row?: typeof settings.$inferSelect): OrganizationSettings 
     notifyOperatorDigest: row?.notifyOperatorDigest ?? false,
     notifyCitizenReminders: row?.notifyCitizenReminders ?? false,
     citizenReminderDays: row?.citizenReminderDays ?? [3, 4],
+    pilotTimings: row?.pilotTimings ?? false,
   };
 }
 function temporaryPassword(): string {
@@ -176,6 +177,15 @@ export function mountAdministrationRoutes(app: App, s: Services) {
         .where(eq(settings.organizationId, actor.organizationId))
         .returning();
       await recordActivity(tx, actor.organizationId, actor.id, "settings.updated", s.clock());
+      // Who turned the register on, and when: the CAF may have to show it (art. 4 L. 300/1970).
+      if (changes.pilotTimings !== undefined)
+        await recordActivity(
+          tx,
+          actor.organizationId,
+          actor.id,
+          changes.pilotTimings ? "pilot_timings.enabled" : "pilot_timings.disabled",
+          s.clock(),
+        );
       if (resume)
         await recordActivity(tx, actor.organizationId, actor.id, "near_ready.resumed", s.clock());
       return updated;

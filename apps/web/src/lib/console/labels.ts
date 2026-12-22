@@ -4,6 +4,7 @@ import type {
   Language,
   PracticeId,
   Severity,
+  UsualCase,
 } from "@avanti/contracts";
 import { MISSING } from "@/components/ui/missing";
 
@@ -137,13 +138,19 @@ export function timeAgo(iso: string, now = Date.now()) {
 
 export const formatDateTime = (iso: string) => dateTime.format(new Date(iso));
 
-/**
- * What the console's times mean, in the same words on Metriche and in the pilot report: the
- * review is calendar time, pauses included, so it is shown beside the declared minutes and never
- * subtracted from them. The net saving is what the pilot's stopwatch measures.
- */
-export const CALENDAR_TIMES_NOTE =
-  "I tempi sono di calendario: non si confrontano con i minuti di lavoro, il risparmio netto si misura con il cronometro durante il pilota.";
+/** Kinds of document in the checklist's words: all that is ever recorded of a missing paper. */
+export const MISSING_GROUP_IT: Record<UsualCase["missing"][number], string> = {
+  identita: "Documento d’identità",
+  nucleo: "Dati del nucleo",
+  casa: "Casa e affitto",
+  redditi: "Redditi",
+  patrimonio_mobiliare: "Conti e risparmi",
+  patrimonio_immobiliare: "Immobili",
+  veicoli: "Veicoli",
+  lavoro: "Lavoro",
+  soggiorno: "Soggiorno",
+  altro: "Altro",
+};
 
 export function formatMinutes(minutes: number | null) {
   if (minutes === null || !Number.isFinite(minutes)) return "—";

@@ -4,22 +4,18 @@ import { logIn, openCase, openFirstReadyCase, submittedCase } from "./helpers";
 // Demo credentials created by `pnpm db:seed`; never valid outside local demo data.
 const OPERATOR = { email: "operatore@demo.avanti.local", password: "DemoAvanti2027!" };
 const ADMIN = { email: "admin@demo.avanti.local", password: OPERATOR.password };
-const CALENDAR = /I tempi sono di calendario: non si confrontano con i minuti di lavoro/;
 
-test("Metriche and the report read the times the same way, never as a saving", async ({ page }) => {
+test("neither view of «Andamento» shows a saving from the minutes the CAF declared", async ({
+  page,
+}) => {
   await logIn(page, ADMIN);
-  await page.goto("/console/metriche");
-  const time = page.getByRole("region", { name: "Tempo per pratica" });
-  await expect(time).toContainText("Revisione in console");
-  await expect(time).toContainText("Prima di Avanti");
-  await expect(time).toContainText(CALENDAR);
-  // No difference of minutes from the declared baseline, in either sign.
-  await expect(page.getByText(/[−-]\s?\d+\s?min/)).toHaveCount(0);
-  await expect(page.getByText(/rispetto a prima di Avanti/)).toHaveCount(0);
-
-  await page.goto("/console/rapporto");
-  await expect(page.getByRole("heading", { name: "Le tre soglie del pilota" })).toBeVisible();
-  await expect(page.getByText(CALENDAR)).toBeVisible();
+  for (const path of ["/console/metriche", "/console/rapporto"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    // No difference of minutes, in either sign: the demo has no measured cases.
+    await expect(page.getByText(/[−-]\s?\d+\s?min|min in (meno|più)/)).toHaveCount(0);
+    await expect(page.getByText(/rispetto a prima di Avanti/)).toHaveCount(0);
+  }
 });
 
 test("the report keeps the total and pools the small languages into «Altre lingue»", async ({

@@ -15,7 +15,6 @@ function group(
     deliveryRate: measurement,
     completeness: { ...measurement, complete: null, missing: 0 },
     integrations: { requests: 0, cases: 0 },
-    times: [],
     byLanguage: [],
     byPractice: [],
     thresholds: [],

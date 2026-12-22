@@ -123,7 +123,10 @@ function policy(path: string, method: string): Policy | null {
     method === "POST"
   )
     return RATE_POLICIES.translate;
-  if (method === "GET" && ["/api/reports/pilot", "/api/reports/near-ready"].includes(path))
+  if (
+    method === "GET" &&
+    ["/api/reports/pilot", "/api/reports/pilot/register", "/api/reports/near-ready"].includes(path)
+  )
     return RATE_POLICIES.export;
   if (method === "GET" && path === "/api/audit/export.csv") return RATE_POLICIES.export;
   if (method === "GET" && /^\/api\/cases\/[^/]+\/export$/.test(path)) return RATE_POLICIES.export;
